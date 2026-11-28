@@ -29,7 +29,9 @@
     "closeCardsOnSpeedChange": true,
     "stuckMessageSeconds": 1.5,
     "messageSeconds": 2.3,
-    "nearWiltDarkness": 54
+    "nearWiltDarkness": 54,
+    "clockLateHours": 3,
+    "clockMilestoneHours": [6, 12, 18]
   },
   "levels": [
     { "number": 1, "durationSeconds": 120, "addedSeeds": 3, "lightRange": 2, "targetVitality": 105 }

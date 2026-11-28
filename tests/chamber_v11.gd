@@ -23,9 +23,9 @@ func _run() -> void:
 	await _frames(3)
 	game = current_scene
 	hud = game.get_node("Hud/Root")
-	var clock := hud.get_node("Clock") as Label
+	var clock := hud.get_node("Clock")
 	var hint := hud.get_node("Hint") as Label
-	if not _check((hud.get_node("Level") as Label).text == "第 1 天" and clock.text == "第 1 天　00:00", "day label and the clock at 00:00"):
+	if not _check((hud.get_node("Level") as Label).text == "第 1 天" and game.call("ClockTextForTest") == "00:00" and not hud.has_node("TimeBar") and not hud.has_node("Timer"), "day label, the clock at 00:00, no countdown or time bar"):
 		return
 	if not _check((hud.get_node("Journal/JournalText") as Label).text.contains("时限　24 小时"), "the journal gives the limit as 24 hours"):
 		return
@@ -62,15 +62,17 @@ func _run() -> void:
 	game.call("SetPlantForTest", 12, 2, 0.0, 89.6, true, 0)
 	_click_control(hud.get_node("Pause"))   # 开始
 	await _frames(2)
+	if not _check(game.call("ClockBeatForTest") == "Start", "starting the day gives the clock a start beat"):
+		return
 	game.call("AdvanceForTest", 30.0 / 4.0 - 0.2)   # dark plants lose some, C3 dies
 	await _frames(3)
 	if not _check(game.call("HasRemainsViewForTest", 12) and game.call("HasRemainsForTest", 12), "C3 withers to death and leaves remains"):
 		return
-	if not _check(clock.text.begins_with("第 1 天　01:"), "the clock runs with the day (1:xx after ~7 s)"):
+	if not _check(game.call("ClockTextForTest").begins_with("01:") and game.call("ClockBeatForTest") == "Hour", "the clock runs with the day (1:xx after ~7 s) and beats on the hour"):
 		return
 	game.call("AdvanceForTest", 30.0 - game.call("ElapsedSeconds"))
 	await _frames(2)
-	if not _check(clock.text == "第 1 天　06:00", "30 s of game time is 06:00"):
+	if not _check(game.call("ClockTextForTest") == "06:00" and game.call("ClockBeatForTest") == "Milestone", "30 s of game time is 06:00, a milestone beat"):
 		return
 	# The field: lit A1 and a lit mother on B1, two plants in the dark.
 	for p in [[0, 2, 20.0, 0.0, false, 0], [1, 3, 6.0, 10.0, false, 0], [18, 2, 20.0, 30.0, false, 0], [16, 1, 12.0, 20.0, false, 0]]:
@@ -150,8 +152,17 @@ func _run() -> void:
 		if not _check(log.has(id), "sound event %s was requested" % id):
 			return
 
+	game.call("AdvanceForTest", 105.2 - game.call("ElapsedSeconds"))
+	await _frames(2)
+	if not _check(game.call("ClockTextForTest").begins_with("21:") and game.call("ClockBeatForTest") == "Late", "the last hours beat in warning colour"):
+		return
 	game.call("AdvanceForTest", 200.0)
 	await _frames(3)
+	if not _check(not (hud.get_node("Result") as Control).visible, "the result waits while 24:00 flashes"):
+		return
+	await _wait(0.8)
+	if not _check(game.call("ClockBeatForTest") == "End" and game.call("ClockTextForTest") == "24:00", "the day ends at 24:00 with an end beat"):
+		return
 	var result := hud.get_node("Result") as Control
 	if not _check(result.visible and (result.find_child("ResultTitle", true, false) as Label).text == "第 1 天　未达标", "the failed day says 第 1 天　未达标"):
 		return
@@ -160,12 +171,12 @@ func _run() -> void:
 	if not _check(game.call("OpenCardSlots").is_empty(), "cards are hidden at the result"):
 		return
 	log = game.call("SoundLog")
-	if not _check(log.has("E5") and log.has("settle"), "result sound and music fade-out"):
+	if not _check(log.has("E6") and log.has("settle"), "result sound and music ducks"):
 		return
 	await _capture("v11-result.png")
 	_click_control(result.find_child("Retry", true, false))
 	await _frames(2)
-	if not _check(not result.visible and clock.text == "第 1 天　00:00" and game.call("SoundLog").has("E6"), "replaying the day starts it again"):
+	if not _check(not result.visible and game.call("ClockTextForTest") == "00:00" and game.call("ClockBeatForTest") == "" and game.call("SoundLog").has("E7"), "replaying the day starts it again"):
 		return
 	print("PASS subsystem V1.1 interface")
 	quit(0)

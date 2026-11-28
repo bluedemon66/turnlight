@@ -21,10 +21,10 @@ func _run() -> void:
 	await _frames(3)
 	game = current_scene
 	hud = game.get_node("Hud/Root")
-	var timer := hud.get_node("Timer") as Label
+	var timer := hud.get_node("Clock")
 	var score := hud.get_node("Score") as Label
 	var seeds := hud.get_node("Seeds") as Button
-	if not _check(timer.text == "2:00" and score.text == "生机  0 / 105" and seeds.text == "种子 ×3", "level 1 starts with full clock, no vitality and three seeds"):
+	if not _check(game.call("ClockTextForTest") == "00:00" and score.text == "生机  0 / 105" and seeds.text == "种子 ×3", "level 1 starts with full clock, no vitality and three seeds"):
 		return
 	if not _check((hud.get_node("Level") as Label).text == "第 1 天" and not (hud.get_node("Cam") as Label).visible, "level 1 shows few camera clues"):
 		return
@@ -64,7 +64,7 @@ func _run() -> void:
 	await _capture("04-turned.png")
 
 	game.call("AdvanceForTest", 200.0)
-	await _frames(3)
+	await _wait(0.8)   # 24:00 flashes twice before the result
 	var result := hud.get_node("Result") as Control
 	var title := result.find_child("ResultTitle", true, false) as Label
 	if not _check(result.visible and title.text.begins_with("第 1 天"), "time up shows the result card"):

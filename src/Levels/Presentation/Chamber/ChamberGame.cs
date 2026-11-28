@@ -17,8 +17,6 @@ public partial class ChamberGame : Node
     private const string ConfigPath = "res://data/camera-levels.json";
     private static readonly double[] Speeds = { .5, 1, 2 };
 
-    // Placement of the 24-hour clock. Not decided yet (监控画面案): beside the countdown for now.
-    private static readonly Rect2 ClockSpot = new(404, 52, 260, 32);
 
     private LevelDemoConfig _config = null!;
     private LevelSimulation _game = null!;
@@ -27,8 +25,10 @@ public partial class ChamberGame : Node
     private CameraFrame _frame = null!;
     private SoundDirector _sound = null!;
 
-    private Label _rec = null!, _cam = null!, _day = null!, _level = null!, _timer = null!, _clock = null!, _score = null!, _hint = null!;
-    private MeterBar _timeBar = null!, _scoreBar = null!;
+    private Label _rec = null!, _cam = null!, _day = null!, _level = null!, _score = null!, _hint = null!;
+    private MeterBar _scoreBar = null!;
+    private ClockFace _clock = null!;
+    private int _seenHour;
     private Button _seeds = null!, _shovel = null!, _pause = null!, _speed = null!, _restart = null!, _journalTab = null!;
     private PanelContainer _journal = null!;
     private Label _journalText = null!;
@@ -69,6 +69,8 @@ public partial class ChamberGame : Node
     // For scripted checks (tests/*.gd): where a pit is on screen, and the rules state.
     public Vector2 CellScreen(int slot) => _view.Screen(_view.CellCenter(slot, -ChamberView.PitDepth));
     public double ElapsedSeconds() => _game.ElapsedSeconds;
+    public string ClockTextForTest() => _clock.Text;
+    public string ClockBeatForTest() => _clock.LastBeat?.ToString() ?? "";
     public bool IsSlotLit(int slot) => _game.IsLit(slot);
     public int LampTargetSlot() => _game.LampTarget;
     public Vector2 LampPositionForTest() => new(_game.LampPosition.X, _game.LampPosition.Y);
@@ -139,8 +141,8 @@ public partial class ChamberGame : Node
         hud.AddChild(root);
         BuildHud(root);
         ResetInterface();
+        _sound.SetStage(SoundDirector.StageOf(_game.Level.Number));
         _sound.SetLoop(Sfx.A1, true);
-        _sound.StartMusic();
     }
 
     private void BuildHud(Control root)
@@ -155,10 +157,7 @@ public partial class ChamberGame : Node
         _day = Add(root, ChamberStyle.Text("Day", "", 14, ChamberStyle.Muted, ChamberStyle.Mono), right - 220, 18, 220, 22);
         _day.HorizontalAlignment = HorizontalAlignment.Right;
         _level = Add(root, ChamberStyle.Text("Level", "", 32, ChamberStyle.Cream), 40, 44, 150, 48);
-        _timer = Add(root, ChamberStyle.Text("Timer", "", 30, ChamberStyle.Cream), 212, 42, 160, 44);
-        _timeBar = Add(root, new MeterBar { Name = "TimeBar" }, 212, 88, 172, 6);
-        _clock = Add(root, ChamberStyle.Text("Clock", "", 22, ChamberStyle.Cream with { A = .9f }),
-            ClockSpot.Position.X, ClockSpot.Position.Y, ClockSpot.Size.X, ClockSpot.Size.Y);
+        _clock = Add(root, new ClockFace(), 212, 42, 172, 52);
         _score = Add(root, ChamberStyle.Text("Score", "", 28, ChamberStyle.Cream), right - 320, 42, 320, 44);
         _scoreBar = Add(root, new MeterBar { Name = "ScoreBar" }, right - 320, 88, 320, 7);
 
@@ -185,6 +184,7 @@ public partial class ChamberGame : Node
             _shoveling = !_shoveling;
             _sowing = false;
             _messageTime = 0;
+            _sound.Play(Sfx.D7);
             Refresh();
         };
         _restart = Add(root, ChamberStyle.Button("Restart", "重来"), right - 82, size.Y - 74, 82, 42);
@@ -234,6 +234,7 @@ public partial class ChamberGame : Node
             if (!_game.TryStartNext(_config.Levels[_game.Level.Number])) return;
             ResetInterface();
             _sound.Resume();
+            _sound.SetStage(SoundDirector.StageOf(_game.Level.Number));
         };
         _retry.Pressed += Restart;
     }
@@ -277,6 +278,8 @@ public partial class ChamberGame : Node
     private void ResetInterface()
     {
         _overlay.ResetPlants();
+        _clock.Calm();
+        _seenHour = 0;
         CloseAllCards();
         _message = "";
         _messageTime = 0;
@@ -297,8 +300,8 @@ public partial class ChamberGame : Node
     {
         _game.RestartCurrent();
         ResetInterface();
-        _sound.Resume();   // after a result: the next track; during play: nothing changes
-        _sound.Play(Sfx.E6);
+        _sound.Resume();   // the music keeps its place; after a result it comes back up
+        _sound.Play(Sfx.E7);
     }
 
     private void ToggleClock()
@@ -306,6 +309,7 @@ public partial class ChamberGame : Node
         if (_readyToStart)
         {
             _readyToStart = false;
+            _clock.Play(ClockFace.Beat.Start);
             _sound.Play(Sfx.E1);
         }
         else
@@ -389,7 +393,11 @@ public partial class ChamberGame : Node
             else if (_game.TryPlant(slot))
             {
                 sown = true;
-                if (_readyToStart) _sound.Play(Sfx.E1);
+                if (_readyToStart)
+                {
+                    _sound.Play(Sfx.E1);
+                    _clock.Play(ClockFace.Beat.Start);
+                }
                 _readyToStart = false;
                 _sowing = _game.AvailableSeeds > 0;
                 Notify($"已在 {Plot(slot)} 播种。");
@@ -419,6 +427,8 @@ public partial class ChamberGame : Node
         else if (_game.TryShovel(slot))
         {
             Notify($"已铲除 {Plot(slot)}。");
+            _sound.Play(Sfx.D8);
+            Remember();   // the shovel's own sound covers what disappeared (no C6)
             _shoveling = _game.RewardPoints >= _game.Rules.ShovelCost;
         }
         else Refuse("奖励点不够，不能用铲子。");
@@ -428,7 +438,10 @@ public partial class ChamberGame : Node
     {
         if (_paused) Refuse("已暂停。点「继续」后可以收割。");
         else if (_game.TryHarvest(slot))
+        {
             Notify($"已收割 {Plot(slot)}，得到 {_game.Rules.HarvestSeeds} 颗种子。");
+            _sound.Play(Sfx.D9);
+        }
         Refresh();
     }
 
@@ -464,6 +477,7 @@ public partial class ChamberGame : Node
     {
         _pinned.Remove(slot);
         _closedByHand.Add(slot);
+        _sound.Play(Sfx.F3);
         Refresh();
     }
 
@@ -575,18 +589,13 @@ public partial class ChamberGame : Node
         _cam.Visible = _day.Visible = revealed;
         _rec.Position = new Vector2(revealed ? 112 : 40, 18);
         _rec.Modulate = new Color(1, 1, 1, Time.GetTicksMsec() / 600 % 2 == 0 || over ? 1 : .35f);
-        int remaining = Math.Max(0, (int)Math.Ceiling(_game.RemainingSeconds - 1e-6));
         if (revealed)
         {
             int clock = (int)_game.ElapsedSeconds + 42 * 60;
             _day.Text = $"DAY {number:000}   {clock / 3600:00}:{clock / 60 % 60:00}:{clock % 60:00}";
         }
         _level.Text = $"第 {number} 天";
-        _timer.Text = $"{remaining / 60}:{remaining % 60:00}";
-        _timer.AddThemeColorOverride("font_color", remaining <= 15 && !over ? ChamberStyle.Warn : ChamberStyle.Cream);
-        _timeBar.Value = (float)(_game.RemainingSeconds / _game.Level.DurationSeconds);
-        _timeBar.QueueRedraw();
-        _clock.Text = ClockText();
+        RefreshClock();
 
         double target = _game.Level.TargetVitality;
         _score.Text = $"生机  {_game.Vitality:0.#} / {target:0.#}";
@@ -617,17 +626,35 @@ public partial class ChamberGame : Node
         _overlay.Selected = Selected;
         _overlay.Render(_game);
         RefreshHint(over);
-        RefreshResult(over);
+        RefreshResult(over && !_clock.Flashing);   // 24:00 flashes twice first
         PlaySounds();
         _frame.QueueRedraw();
     }
 
-    /// <summary>「第 1 天　06:00」: the day's game time mapped onto 24 hours (5 s per hour at 120 s).</summary>
-    private string ClockText()
+    /// <summary>The day's game time mapped onto 24 hours (5 s per hour at 120 s), in minutes.</summary>
+    private int ClockMinutes()
     {
         double fraction = Math.Clamp(_game.ElapsedSeconds / _game.Level.DurationSeconds, 0, 1);
-        int minutes = (int)Math.Floor(fraction * Ui.HoursPerDay * 60 + 1e-6);
-        return $"第 {_game.Level.Number} 天　{minutes / 60:00}:{minutes % 60:00}";
+        return (int)Math.Floor(fraction * Ui.HoursPerDay * 60 + 1e-6);
+    }
+
+    /// <summary>「06:00」 and its beats: each full hour, the milestone hours, the last hours, the end.</summary>
+    private void RefreshClock()
+    {
+        int minutes = ClockMinutes();
+        int hour = minutes / 60;
+        double lateFrom = Ui.HoursPerDay - Ui.ClockLateHours;
+        _clock.Show(minutes, hour >= lateFrom, !_readyToStart, TimeRuns, _paused);
+        if (hour > _seenHour)
+        {
+            ClockFace.Beat beat = hour >= Ui.HoursPerDay ? ClockFace.Beat.End
+                : hour >= lateFrom ? ClockFace.Beat.Late
+                : Array.IndexOf(Ui.Milestones, hour) >= 0 ? ClockFace.Beat.Milestone
+                : ClockFace.Beat.Hour;
+            _clock.Play(beat);
+            if (beat == ClockFace.Beat.Late) _sound.Play(Sfx.E4);
+        }
+        _seenHour = hour;
     }
 
     private void RefreshHint(bool over)
@@ -685,6 +712,8 @@ public partial class ChamberGame : Node
             var now = _game.Slots[slot];
             if (before != null && now == null && _game.Remains[slot] != null && _seenRemains[slot] == null)
                 _sound.Play(Sfx.C5);
+            if (before == null && now == null && _seenRemains[slot] != null && _game.Remains[slot] == null)
+                _sound.Play(Sfx.C6);
             if (before == null || now == null) continue;
             if (now.Stage > before.Stage) _sound.Play(now.Stage == GrowthStage.Mother ? Sfx.C2 : Sfx.C1);
             if (now.SeedsProduced > before.SeedsProduced) _sound.Play(Sfx.D5);
@@ -696,7 +725,7 @@ public partial class ChamberGame : Node
         if (cell != _seenLampCell) _sound.Play(Sfx.B1);
         if (_seenStatus == LevelRunStatus.Playing && _game.Status != LevelRunStatus.Playing)
         {
-            _sound.Play(_game.Status == LevelRunStatus.Won ? Sfx.E4 : Sfx.E5);
+            _sound.Play(_game.Status == LevelRunStatus.Won ? Sfx.E5 : Sfx.E6);
             _sound.Settle();
         }
         int hover = _overlay.Hover;

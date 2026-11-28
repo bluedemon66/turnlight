@@ -15,7 +15,13 @@ public sealed record InterfaceSettings(
     bool CloseCardsOnSpeedChange = true,
     double StuckMessageSeconds = 1.5,
     double MessageSeconds = 2.3,
-    double NearWiltDarkness = 54);
+    double NearWiltDarkness = 54,
+    double ClockLateHours = 3,
+    int[]? ClockMilestoneHours = null)
+{
+    /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
+    public int[] Milestones => ClockMilestoneHours ?? new[] { 6, 12, 18 };
+}
 
 public sealed record LevelDemoConfig(int GridSize, GrowthRules Rules, LevelDefinition[] Levels,
     InterfaceSettings? Interface = null)
