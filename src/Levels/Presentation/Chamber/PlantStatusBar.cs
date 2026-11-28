@@ -82,10 +82,10 @@ public partial class PlantStatusBar : Node2D
     /// Take the plant's state. <paramref name="pictureHeight"/> is the plant's current picture
     /// height above the soil. <paramref name="snap"/> skips every transition (new plant, restart).
     /// </summary>
-    public void Sync(LevelPlant plant, GrowthRules rules, bool lit, float pictureHeight, bool snap)
+    public void Sync(LevelPlant plant, GrowthRules rules, bool lit, float pictureHeight, bool snap, double? goalOverride = null)
     {
         var rule = rules.Stages[(int)plant.Stage];
-        double goal = rule.GrowthToNext ?? (rules.FirstSeedGrowth + plant.SeedsProduced * rules.SeedGrowthIncrement);
+        double goal = goalOverride ?? rule.GrowthToNext ?? (rules.FirstSeedGrowth + plant.SeedsProduced * rules.SeedGrowthIncrement);
         bool stageUp = _synced && (plant.Stage > _stage || plant.SeedsProduced > _seeds);
         _seedPop = stageUp && plant.Stage == GrowthStage.Mother && _stage == GrowthStage.Mother;
 

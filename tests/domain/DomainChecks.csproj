@@ -12,5 +12,7 @@
     <Compile Include="../../src/Persistence/**/*.cs" LinkBase="Persistence" />
     <None Include="../../data/levels-demo.json" Link="levels-demo.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../data/camera-levels.json" Link="camera-levels.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../data/species.json" Link="species.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../data/days.json" Link="days.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

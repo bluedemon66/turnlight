@@ -24,9 +24,14 @@ func _run() -> void:
 	var timer := hud.get_node("Clock")
 	var score := hud.get_node("Score") as Label
 	var seeds := hud.get_node("Seeds") as Button
-	if not _check(game.call("ClockTextForTest") == "00:00" and score.text == "生机  0 / 105" and seeds.text == "种子 ×3", "level 1 starts with full clock, no vitality and three seeds"):
+	if not _check(game.call("ClockTextForTest") == "00:00" and score.text == "生机  0 / 45" and seeds.text == "种子 ×2", "day 1 (预实验) starts at 00:00 with two seeds and target 45"):
 		return
-	if not _check((hud.get_node("Level") as Label).text == "第 1 天" and not (hud.get_node("Cam") as Label).visible, "level 1 shows few camera clues"):
+	# Day 2 is the standard level; the debug jump puts it on its (empty) opening field.
+	game.call("JumpToDayForTest", 2)
+	await _frames(2)
+	if not _check(score.text == "生机  0 / 105" and seeds.text == "种子 ×3", "day 2 (标准关) has three seeds and target 105"):
+		return
+	if not _check((hud.get_node("Level") as Label).text == "第 2 天" and not (hud.get_node("Cam") as Label).visible, "day 2 shows few camera clues"):
 		return
 	await _capture("01-start.png")
 
@@ -67,7 +72,7 @@ func _run() -> void:
 	await _wait(0.8)   # 24:00 flashes twice before the result
 	var result := hud.get_node("Result") as Control
 	var title := result.find_child("ResultTitle", true, false) as Label
-	if not _check(result.visible and title.text.begins_with("第 1 天"), "time up shows the result card"):
+	if not _check(result.visible and title.text.begins_with("第 2 天"), "time up shows the result card"):
 		return
 	await _capture("05-result.png")
 	print("PASS one-beam chamber levels UI")

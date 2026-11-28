@@ -90,10 +90,10 @@ func _run() -> void:
 	if not _check(open.has(12) and open.has(1) and open[open.size() - 1] == 1, "two clicked cards stay open; the last one is on top"):
 		return
 	var remains_card := hud.get_node("Cards/Card12")
-	if not _check((remains_card.find_child("CardTitle", true, false) as Label).text == "C3 · 残骸", "the remains card says 残骸"):
+	if not _check((remains_card.find_child("CardTitle", true, false) as Label).text == "C3 · 苜蓿残骸", "the remains card says 残骸 (of the species)"):
 		return
 	var harvest := hud.get_node("Cards/Card1").find_child("Harvest", true, false) as Button
-	if not _check(harvest.visible and not harvest.disabled and harvest.text.contains("3"), "the mother card has a harvest button"):
+	if not _check(harvest.visible and not harvest.disabled and harvest.text.contains("2"), "the mother card has a harvest button"):
 		return
 	await _capture("v11-overview.png")
 
@@ -103,6 +103,9 @@ func _run() -> void:
 	await _frames(2)
 	if not _check(game.call("HasRemainsForTest", 12) and hint.text.contains("残骸"), "cannot sow on remains"):
 		return
+	# The shovel costs 1 reward point (关卡具体数值 4.3): give the test a few.
+	game.call("SetPointsForTest", 5)
+	await _frames(1)
 	_click_control(hud.get_node("Shovel"))
 	await _frames(1)
 	if not _check((hud.get_node("Shovel") as Button).text == "已选  铲子", "the shovel button arms the shovel"):
@@ -120,7 +123,7 @@ func _run() -> void:
 
 	_click_control(harvest)
 	await _frames(2)
-	if not _check(game.call("SeedsForTest") == seeds_before + 3 and game.call("IsPitEmptyForTest", 1), "harvest: +3 seeds, the mother is gone without remains"):
+	if not _check(game.call("SeedsForTest") == seeds_before + 2 and game.call("IsPitEmptyForTest", 1), "harvest: +2 seeds, the mother is gone without remains"):
 		return
 	_click_control(hud.get_node("Cards/Card1").find_child("Close", true, false))
 	_mouse_to(Vector2(640, 700))

@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Numerics;
 using OneBeam.Levels.Domain;
 
@@ -9,8 +13,8 @@ internal static class SubsystemV11Checks
 {
     public static void Run(GrowthRules rules, LevelDefinition level, int n)
     {
-        Check(rules is { DiagonalMove: true, LeaveRemains: true, RemainsDays: 3, HarvestSeeds: 3, ShovelCost: 0 },
-            "standard config: diagonal moves, remains for 3 days, harvest 3 seeds, free shovel");
+        Check(rules is { DiagonalMove: true, LeaveRemains: true, RemainsDays: 3, HarvestSeeds: 2, ShovelCost: 1 },
+            "config: diagonal moves, remains for 3 days, harvest 2 seeds, the shovel costs 1 point (关卡具体数值 1.1)");
         Diagonal(rules, level, n);
         RemainsAndShovel(rules, level, n);
         Harvest(rules, level, n);
@@ -40,7 +44,8 @@ internal static class SubsystemV11Checks
     private static void RemainsAndShovel(GrowthRules rules, LevelDefinition level, int n)
     {
         int corner = n * n - 1;
-        var sim = new LevelSimulation(rules, level with { AddedSeeds = 5 }, n);
+        // A free shovel here; what it costs is checked below and in CampaignChecks.
+        var sim = new LevelSimulation(rules with { ShovelCost = 0 }, level with { AddedSeeds = 5 }, n);
         Check(sim.TryPlant(corner) && sim.TryPlant(12), "two seeds out of the light");
         sim.Advance(37);
         Check(sim.Slots[corner] == null && sim.Remains[corner] == new LevelRemains(GrowthStage.Seed, 1),
@@ -85,7 +90,7 @@ internal static class SubsystemV11Checks
     {
         int corner = n * n - 1;
         var days = Enumerable.Range(1, 4).Select(d => level with { Number = d, TargetVitality = 0 }).ToArray();
-        var sim = new LevelSimulation(rules, days[0], n);
+        var sim = new LevelSimulation(rules with { ShovelCost = 0 }, days[0], n);
         Check(sim.TryPlant(corner), "seed in the dark on day 1");
         sim.Advance(level.DurationSeconds);
         Check(sim.Status == LevelRunStatus.Won && sim.Remains[corner] != null, "day 1 ends with remains");

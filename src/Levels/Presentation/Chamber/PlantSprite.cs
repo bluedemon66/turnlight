@@ -52,6 +52,9 @@ public partial class PlantSprite : Node2D
     /// <summary>A wilted seed has no picture of its own; it just darkens.</summary>
     public bool DarkSeed { get; set; }
 
+    /// <summary>Vertical stretch of the plant picture (a bamboo or vine taller by its nodes).</summary>
+    public float Stretch { get; set; } = 1;
+
     /// <summary>No breathing or sway (remains).</summary>
     public bool Still { get; set; }
 
@@ -78,7 +81,7 @@ public partial class PlantSprite : Node2D
 
     /// <summary>Height above the soil of the picture at <paramref name="index"/>, in screen pixels.</summary>
     public float VisibleHeight(int index) =>
-        index == Seed ? _species.SeedOrigin.Y * SeedScale : Profiles[index][0].Y * PixelScale;
+        index == Seed ? _species.SeedOrigin.Y * SeedScale : Profiles[index][0].Y * PixelScale * Stretch;
 
     /// <summary>Show a picture; animate the change unless this is the first state or <paramref name="animate"/> is false.</summary>
     public void Show(int index, bool animate)
@@ -307,7 +310,7 @@ public partial class PlantSprite : Node2D
             float wind = bend * bend * response;
             float wobble = wind * (sway * 10 + Mathf.Sin(seconds * 2 - rise / rootY * 2) * 2.1f);
             float widen = rowScale * (1 + breath * .012f * wind);
-            float y = -rise * (1 + .025f * breath * bend * response) * s;
+            float y = -rise * (1 + .025f * breath * bend * response) * s * Stretch;
             float fold = index == Mother && _species.SideFold ? branchFold * Smooth((rootY - row) / 145) : 0;
             return ((cx + wobble - sourceX * widen) * s, s * widen, y, fold);
         }
