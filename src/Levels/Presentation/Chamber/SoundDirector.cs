@@ -283,9 +283,10 @@ public partial class SoundDirector : Node
         }
 
         // A2: a small tick of the warm glass dome every 20-40 s while the day runs.
+        // (The A1 room hum and B4 light hum were taken out on 11-28: too noisy. Their ids stay.)
         if (Now < _nextDomeTick) return;
         _nextDomeTick = Now + Range(DomeTickMin, DomeTickMax);
-        if (!_paused && !_settled && _loopsWanted.Contains(Sfx.A1)) Play(Sfx.A2);
+        if (!_paused && !_settled && _stage > 0) Play(Sfx.A2);
     }
 
     private AudioStream? Stream(Sfx id)

@@ -143,7 +143,6 @@ public partial class ChamberGame : Node
         BuildHud(root);
         ResetInterface();
         _sound.SetStage(SoundDirector.StageOf(_game.Level.Number));
-        _sound.SetLoop(Sfx.A1, true);
     }
 
     private void BuildHud(Control root)
@@ -757,7 +756,6 @@ public partial class ChamberGame : Node
         int hover = _overlay.Hover;
         if (_sowing && hover != _seenHover && hover >= 0 && _game.IsPitEmpty(hover)) _sound.Play(Sfx.D2);
         _seenHover = hover;
-        _sound.SetLoop(Sfx.B4, _game.Status == LevelRunStatus.Playing);
         Remember();
     }
 }

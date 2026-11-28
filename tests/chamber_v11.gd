@@ -148,9 +148,11 @@ func _run() -> void:
 	await _frames(1)
 
 	var log: Array = game.call("SoundLog")
-	for id in ["B3", "E1", "C5", "F1", "D1", "D4", "E3", "E2", "pause", "resume", "loop+A1", "loop+B4", "D6"]:
+	for id in ["B3", "E1", "C5", "F1", "D1", "D4", "E3", "E2", "pause", "resume", "D6"]:
 		if not _check(log.has(id), "sound event %s was requested" % id):
 			return
+	if not _check(not log.has("loop+A1") and not log.has("loop+B4"), "no room hum or light hum (taken out as too noisy)"):
+		return
 
 	game.call("AdvanceForTest", 105.2 - game.call("ElapsedSeconds"))
 	await _frames(2)

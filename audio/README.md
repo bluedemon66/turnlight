@@ -9,12 +9,12 @@
 | 编号 | 来源 | 原名 |
 | --- | --- | --- |
 | B1 | 爱给网 | 滑轨(slidetpt) |
-| A1 | Mixkit | Cinematic room tone loop |
+| A1 | — | 已删（11-28，底噪太吵） |
 | A2 | Kenney interface-sounds | glass_001 |
 | A3 | Mixkit | Water drop splashes in cave |
 | B2 | Kenney interface-sounds | switch_002 |
 | B3 | Mixkit | Mechanical glitch |
-| B4 | Mixkit | Low electricity humming |
+| B4 | — | 已删（11-28，底噪太吵） |
 | C1 | Mixkit | Magic sparkle touch |
 | C2 | Mixkit | Sparkling fairy glow |
 | C3 | Mixkit | Lose fairy shine |
