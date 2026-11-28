@@ -17,18 +17,18 @@ public partial class FieldOverlay : Control
 
     private ChamberView _view = null!;
     private LevelSimulation? _sim;
-    private readonly Dictionary<int, LanternPlant> _plants = new();
-    private readonly List<LanternPlant> _dying = new();
-    // Remains (placeholder art): the wilted picture, still and darkened. A seed that died stays a dark seed.
-    private readonly Dictionary<int, LanternPlant> _remains = new();
+    private readonly Dictionary<int, PlantSprite> _plants = new();
+    private readonly List<PlantSprite> _dying = new();
+    // Remains: the species' remains picture, still. A seed that died stays a dark seed.
+    private readonly Dictionary<int, PlantSprite> _remains = new();
     private static readonly Color RemainsTint = new(.42f, .36f, .31f);
+    private static readonly Color LitTint = new(1.1f, 1.04f, .92f), DarkTint = new(.56f, .61f, .72f);
     private readonly Node2D _plantLayer = new() { Name = "Plants" };
     // Status bars sit above every plant (z 10+), front rows over back rows, the selected one on top.
     // The HUD (card, hints, corners) is a higher CanvasLayer, so it still covers them.
     private readonly Node2D _barLayer = new() { Name = "Bars", ZIndex = 10 };
     private readonly Dictionary<int, PlantStatusBar> _bars = new();
     private readonly List<PlantStatusBar> _fadingBars = new();
-    private Texture2D _seed = null!;
     private Font _serif = null!;
 
     /// <summary>The pit whose card was opened last: its outline and status bar go on top.</summary>
@@ -37,13 +37,14 @@ public partial class FieldOverlay : Control
     public ISet<int> Marked { get; } = new HashSet<int>();
     public bool Sowing { get; set; }
     public bool Shoveling { get; set; }
+    /// <summary>Which species every plant on the field is drawn as (the rules have no species yet).</summary>
+    public string Species { get; set; } = PlantCatalog.Default;
     public int Hover { get; private set; } = -1;
 
     public void Setup(ChamberView view, Font serif)
     {
         _view = view;
         _serif = serif;
-        _seed = GD.Load<Texture2D>("res://art/plants/lantern/lantern_0_seed.png");
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
         AddChild(_plantLayer);
@@ -111,9 +112,10 @@ public partial class FieldOverlay : Control
         {
             Dashed(_view.PitOutline(Hover, .02f), gold with { A = .7f }, 1.6f);
             float h = _view.CellPixels(Hover) * .32f;
-            var px = new Vector2(h * _seed.GetWidth() / _seed.GetHeight(), h);
+            var seed = PlantCatalog.Get(Species).Art[PlantSprite.Seed];
+            var px = new Vector2(h * seed.GetWidth() / seed.GetHeight(), h);
             var at = _view.Screen(_view.CellCenter(Hover, -ChamberView.PitDepth));
-            DrawTextureRect(_seed, new Rect2(at - new Vector2(px.X * .5f, px.Y * .85f), px), false,
+            DrawTextureRect(seed, new Rect2(at - new Vector2(px.X * .5f, px.Y * .85f), px), false,
                 new Color(1, 1, 1, .45f));
         }
 
@@ -172,7 +174,7 @@ public partial class FieldOverlay : Control
         _fadingBars.Clear();
     }
 
-    private void SyncBar(LevelSimulation sim, int slot, LevelPlant plant, LanternPlant view, bool lit, bool fresh)
+    private void SyncBar(LevelSimulation sim, int slot, LevelPlant plant, PlantSprite view, bool lit, bool fresh)
     {
         if (!_bars.TryGetValue(slot, out var bar))
         {
@@ -191,7 +193,7 @@ public partial class FieldOverlay : Control
     public PlantStatusBar? BarAt(int slot) => _bars.GetValueOrDefault(slot);
 
     private static int PictureOf(LevelPlant plant) =>
-        plant.Wilted && plant.Stage != GrowthStage.Seed ? LanternPlant.Wilted : (int)plant.Stage;
+        plant.Wilted && plant.Stage != GrowthStage.Seed ? PlantSprite.Wilted : (int)plant.Stage;
 
     /// <summary>Remains in a pit: the dying plant turns into them in place, or they appear (e.g. after a restart).</summary>
     private void SyncRemains(LevelSimulation sim, int slot, LevelRemains remains)
@@ -201,18 +203,19 @@ public partial class FieldOverlay : Control
             bool turning = _plants.Remove(slot, out view);
             if (!turning)
             {
-                view = new LanternPlant { Name = $"Remains{slot}" };
+                view = new PlantSprite { Name = $"Remains{slot}", Species = Species };
                 _plantLayer.AddChild(view);
             }
             else view!.Name = $"Remains{slot}";
             view!.Still = true;
             bool seed = remains.Stage == GrowthStage.Seed;
             view.DarkSeed = seed;
-            view.Show(seed ? LanternPlant.Seed : LanternPlant.Wilted, animate: turning);
+            view.Show(seed ? PlantSprite.Seed : PlantSprite.Remains, animate: turning);
             _remains[slot] = view;
         }
-        view!.PixelScale = _view.CellPixels(slot) * 1.05f / 474f;
-        view.Modulate = RemainsTint;
+        if (view!.Species != Species) view.Species = Species;
+        view.Fit(_view.CellPixels(slot));
+        view.Modulate = view.DarkSeed ? RemainsTint : sim.IsLit(slot) ? LitTint : DarkTint;
         view.Position = _view.Screen(_view.CellCenter(slot, -ChamberView.PitDepth * .55f));
         view.ZIndex = slot / sim.GridSize;
     }
@@ -249,15 +252,16 @@ public partial class FieldOverlay : Control
             bool fresh = !_plants.TryGetValue(slot, out var view);
             if (fresh)
             {
-                view = new LanternPlant { Name = $"Plant{slot}", Phase = slot * .731f };
+                view = new PlantSprite { Name = $"Plant{slot}", Phase = slot * .731f, Species = Species };
                 _plants[slot] = view;
                 _plantLayer.AddChild(view);
             }
-            view!.PixelScale = _view.CellPixels(slot) * 1.05f / 474f;
+            if (view!.Species != Species) view.Species = Species;
+            view.Fit(_view.CellPixels(slot));
             view.DarkSeed = plant.Wilted && plant.Stage == GrowthStage.Seed;
             view.Show(PictureOf(plant), animate: !fresh);
             bool lit = sim.IsLit(slot);
-            view.Modulate = lit ? new Color(1.1f, 1.04f, .92f) : new Color(.56f, .61f, .72f);
+            view.Modulate = lit ? LitTint : DarkTint;
             view.Position = _view.Screen(_view.CellCenter(slot, -ChamberView.PitDepth * .55f));
             view.ZIndex = slot / sim.GridSize;
             SyncBar(sim, slot, plant, view, lit, fresh);

@@ -132,6 +132,7 @@ public partial class ChamberGame : Node
         _overlay = new FieldOverlay { Name = "Overlay" };
         field.AddChild(_overlay);
         _overlay.Setup(_view, ChamberStyle.Serif);
+        _overlay.Species = PlantCatalog.Has(Ui.PlantSpecies) ? Ui.PlantSpecies : PlantCatalog.Default;
         _overlay.SlotPressed += PressSlot;
 
         var hud = new CanvasLayer { Name = "Hud", Layer = 2 };
@@ -169,6 +170,9 @@ public partial class ChamberGame : Node
         _journal.AddChild(_journalText);
 
         _seeds = Add(root, ChamberStyle.Button("Seeds", "", 20), 40, size.Y - 74, 190, 42);
+        // One kind of seed for now: the icon of the species on the field (灯笼草).
+        _seeds.Icon = PlantCatalog.Get(_overlay.Species).Icon;
+        _seeds.AddThemeConstantOverride("icon_max_width", 26);
         _seeds.Pressed += () =>
         {
             _sowing = !_sowing;
@@ -324,6 +328,22 @@ public partial class ChamberGame : Node
         Refresh();
     }
 
+    /// <summary>Draw the field as the next species in art/plants/plants.json (debug key F3).</summary>
+    public void CycleSpecies()
+    {
+        var ids = PlantCatalog.Ids;
+        int next = (ids.ToList().IndexOf(_overlay.Species) + 1) % ids.Count;
+        SetSpeciesForTest(ids[next]);
+        Notify($"植物显示为　{PlantCatalog.Get(ids[next]).Name}");
+    }
+
+    public void SetSpeciesForTest(string id)
+    {
+        _overlay.Species = id;
+        _seeds.Icon = PlantCatalog.Get(id).Icon;
+        Refresh();
+    }
+
     private void ChangeSpeed()
     {
         _speedIndex = (_speedIndex + 1) % Speeds.Length;
@@ -339,6 +359,12 @@ public partial class ChamberGame : Node
 
     public override void _UnhandledKeyInput(InputEvent input)
     {
+        // Debug builds only: F3 draws every plant on the field as the next species (to look at the art).
+        if (OS.IsDebugBuild() && input is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F3 })
+        {
+            CycleSpecies();
+            return;
+        }
         if (_game.Status != LevelRunStatus.Playing || _paused ||
             input is not InputEventKey { Pressed: true, Echo: false } key) return;
         Key control = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;

@@ -3,7 +3,7 @@ extends SceneTree
 ## Lantern grass on a dark ground: the five pictures at rest, then each stage motion
 ## caught part way. Set ONE_BEAM_LANTERN_CAPTURE to a folder to save PNGs (needs a window).
 
-const Plant := preload("res://src/Levels/Presentation/Chamber/LanternPlant.cs")
+const Plant := preload("res://src/Levels/Presentation/Chamber/PlantSprite.cs")
 
 var capture_dir: String
 var plants: Array = []

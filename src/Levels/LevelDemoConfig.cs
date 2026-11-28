@@ -17,7 +17,8 @@ public sealed record InterfaceSettings(
     double MessageSeconds = 2.3,
     double NearWiltDarkness = 54,
     double ClockLateHours = 3,
-    int[]? ClockMilestoneHours = null)
+    int[]? ClockMilestoneHours = null,
+    string PlantSpecies = "lantern")
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     public int[] Milestones => ClockMilestoneHours ?? new[] { 6, 12, 18 };
