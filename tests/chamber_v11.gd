@@ -42,6 +42,15 @@ func _run() -> void:
 	if not _check(hint.text != "卡住了", "gone after 1.5 s"):
 		return
 
+	# WASD into the edge gets the same answer (音效修改 1.3): A from A1 goes nowhere.
+	var b3_before: int = (game.call("SoundLog") as Array).count("B3")
+	_key(KEY_A)
+	await _frames(2)
+	if not _check(hint.text == "卡住了" and (game.call("SoundLog") as Array).count("B3") == b3_before + 1 and game.call("LampTargetSlot") == 0, "WASD into the edge says 卡住了 and plays B3"):
+		return
+	await _wait(1.6)
+	var mark: int = (game.call("SoundLog") as Array).size()
+
 	# Hold S, then press D: one diagonal step on top of the S step.
 	_hold(KEY_S, true)
 	await _frames(2)
@@ -52,6 +61,13 @@ func _run() -> void:
 	_hold(KEY_S, false)
 	await _frames(1)
 	if not _check(game.call("LampTargetSlot") == 11, "D with S held moves diagonally to B3"):
+		return
+	game.call("AdvanceForTest", 1.0)   # the light only travels while time runs
+	await _frames(3)
+	var moves: Array = (game.call("SoundLog") as Array).slice(mark)
+	if not _check(moves.has("B1") and not moves.has("B3"), "moving normally plays only B1"):
+		return
+	if not _check(game.call("SoundsPlayingForTest", "B1") <= 1, "B1 never plays on two voices at once"):
 		return
 	_key(KEY_A)
 	_key(KEY_W)

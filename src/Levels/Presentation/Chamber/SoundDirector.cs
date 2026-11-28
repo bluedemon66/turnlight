@@ -8,18 +8,18 @@ namespace OneBeam.Levels.Presentation.Chamber;
 /// <summary>Sound effect ids from 飞书《一束光线》音效 v1.2, 3.4.</summary>
 public enum Sfx
 {
-    A1, A2, A3,                          // environment: hum loop, dome tick, plant-scale room loop
-    B1, B2, B3, B4,                      // light: move a cell, turn, turn refused, light hum loop
+    A1, A2, A3, A3b,                     // environment: hum loop, dome tick, plant-scale room loop, its drip
+    B1, B2, B3, B3h, B4,                 // light: move a cell, turn, turn refused (B3h: the lamp itself is stuck), light hum loop
     C1, C2, C3, C4, C5, C6,              // plants: stage up, mother, wilt, recover, die, remains fade
     D1, D2, D3, D4, D5, D6, D7, D8, D9,  // seeds button, hover pit, sow, refused, mother seeds, seed lands,
                                          // shovel button, shovel a plant or remains, harvest
-    E1, E2, E3, E4, E5, E6, E7,          // start, pause/resume, speed, late hour, won, lost, restart
+    E1, E2, E3, E4, E5, E6, E7, E7b,     // start, pause/resume, speed, late hour, won, lost, restart (tape; wind from day 7)
     F1, F2, F3, F4, F5,                  // card opens, journal, card closes, scientist line, plant line
     G1, G2, G3,                          // mist: warning, mist loop, mist clears
     H1, H2, H3,                          // story: experiment success, lamp stuck, signal lost
     J1, J2, J3, J4, J5,                  // sun flower: bud, pick, flies, lands, plant leans
     K1, K2, K3, K4,                      // dome: glass highlight, bamboo grows, glass breaks, sunlight
-    L1, L3, L4, L5,                      // ending: vine climbs (L1 and L2), wraps the lamp, pulls it, lab room
+    L1, L2, L3, L4, L5,                  // ending: vine climbs, climbs towards the lamp, wraps it, pulls it, lab room
 }
 
 /// <summary>
@@ -36,6 +36,7 @@ public partial class SoundDirector : Node
     private const int Voices = 8;
     private const float PausedAmbienceDropDb = -8;
     private const double DomeTickMin = 20, DomeTickMax = 40;
+    private const double DripMin = 15, DripMax = 30;   // A3b: a drop now and then inside the A3 room
 
     // 3.2 music: one looping track per stage, its default volume, and the special states.
     private static readonly float[] StageVolume = { 0, .75f, .75f, .62f };
@@ -56,12 +57,22 @@ public partial class SoundDirector : Node
     };
 
     private static readonly Sfx[] Loops = { Sfx.A1, Sfx.A3, Sfx.B4, Sfx.G2, Sfx.L5 };
+    /// <summary>Operation sounds that never pile up: a new one stops the one still playing (B1 光斑移动).</summary>
+    private static readonly HashSet<Sfx> NoStack = new() { Sfx.B1 };
+    /// <summary>Sounds without a file of their own: another file, at a pitch and a volume (L2 = L1, tauter).</summary>
+    private static readonly Dictionary<Sfx, (Sfx File, float Pitch, float Db)> Aliases = new()
+    {
+        [Sfx.L2] = (Sfx.L1, 1.1f, 2),
+        // The lamp will not move at all (转折, from day 7): the light B3, lower and louder.
+        [Sfx.B3h] = (Sfx.B3, .75f, 6),
+    };
     private static readonly Sfx[] Ambience = { Sfx.A1, Sfx.A3, Sfx.L5 };   // kept, quieter, while paused
 
     private readonly Dictionary<Sfx, AudioStream?> _sfx = new();
     private readonly Dictionary<int, AudioStream?> _music = new();
     private readonly Dictionary<Sfx, double> _lastPlayed = new();
-    private readonly List<(AudioStreamPlayer Player, int Priority)> _voices = new();
+    private readonly List<(AudioStreamPlayer Player, int Priority, Sfx Id)> _voices = new();
+    private readonly Dictionary<Sfx, float> _loopDb = new();
     private readonly Dictionary<Sfx, AudioStreamPlayer> _loops = new();
     private readonly HashSet<Sfx> _loopsWanted = new();
     private readonly List<string> _log = new();
@@ -71,13 +82,17 @@ public partial class SoundDirector : Node
     private float _seam = 1;                     // 1, or dipping towards SeamDip before the loop point
     private readonly Random _random = new();
     private bool _paused, _settled;
-    private double _nextDomeTick;
+    private double _nextDomeTick, _nextDrip;
     private Tween? _musicTween;
 
     /// <summary>Every request in order, e.g. "C1", "loop+B4", "pause", "music 1"; kept short.</summary>
     public IReadOnlyList<string> Log => _log;
     public void ClearLog() => _log.Clear();
     public int Stage => _stage;
+    /// <summary>The experiment days (阶段一): A2, the warm dome's tick, only plays then.</summary>
+    public bool Experiment { get; set; } = true;
+    /// <summary>For tests: how many voices are playing this sound right now.</summary>
+    public int Playing(Sfx id) => _voices.Count(v => v.Id == id && v.Player.Playing);
 
     public override void _Ready()
     {
@@ -86,7 +101,7 @@ public partial class SoundDirector : Node
         {
             var p = new AudioStreamPlayer { Name = $"Voice{i}" };
             AddChild(p);
-            _voices.Add((p, 0));
+            _voices.Add((p, 0, Sfx.A1));
         }
         foreach (var id in Loops)
         {
@@ -101,6 +116,7 @@ public partial class SoundDirector : Node
         _musicA.Finished += () => LoopAgain(_musicA);
         _musicB.Finished += () => LoopAgain(_musicB);
         _nextDomeTick = Now + Range(DomeTickMin, DomeTickMax);
+        _nextDrip = Now + Range(DripMin, DripMax);
         // Load every effect now, so the first play of a sound never stalls a frame.
         foreach (var id in Enum.GetValues<Sfx>()) Stream(id);
     }
@@ -117,16 +133,27 @@ public partial class SoundDirector : Node
     /// <summary>The music stage of a level (3.2): days 1-6 stage 1, 7-9 stage 2, 10 on stage 3.</summary>
     public static int StageOf(int level) => level <= 6 ? 1 : level <= 9 ? 2 : 3;
 
-    /// <summary>A one-shot sound effect.</summary>
-    public void Play(Sfx id)
+    /// <summary>
+    /// A one-shot sound effect. <paramref name="pitch"/> is for sounds that rise on purpose (L2); game
+    /// speed never changes pitch. <paramref name="db"/> is added to the sound's volume.
+    /// </summary>
+    public void Play(Sfx id, float pitch = 1, float db = 0)
     {
         // 3.3: after the result only the result sounds (and the ambience) play.
-        if (_settled && id is not (Sfx.E5 or Sfx.E6)) return;
+        // K4 is the sunlight of a broken pane, 0.6 s after the glass, and may land after the day is won.
+        if (_settled && id is not (Sfx.E5 or Sfx.E6 or Sfx.K4)) return;
         double now = Now;
         if (_lastPlayed.TryGetValue(id, out double last) && now - last < SameSoundWindow) return;
         _lastPlayed[id] = now;
         Record(id.ToString());
-        if (Stream(id) is not { } stream) return;
+        if (Aliases.TryGetValue(id, out var alias))
+        {
+            pitch *= alias.Pitch;
+            db += alias.Db;
+        }
+        if (Stream(Aliases.TryGetValue(id, out var a) ? a.File : id) is not { } stream) return;
+        if (NoStack.Contains(id))
+            foreach (var v in _voices.Where(v => v.Id == id && v.Player.Playing)) v.Player.Stop();
 
         int priority = Priority(id);
         int free = _voices.FindIndex(v => !v.Player.Playing);
@@ -139,8 +166,10 @@ public partial class SoundDirector : Node
         }
         var player = _voices[free].Player;
         player.Stream = stream;
+        player.PitchScale = pitch;
+        player.VolumeDb = db;
         player.Play();
-        _voices[free] = (player, priority);
+        _voices[free] = (player, priority, id);
     }
 
     /// <summary>Start or stop a looping sound. Loops stay silent while paused, except the ambience.</summary>
@@ -150,6 +179,13 @@ public partial class SoundDirector : Node
         if (on == _loopsWanted.Contains(id)) return;
         if (on) _loopsWanted.Add(id); else _loopsWanted.Remove(id);
         Record((on ? "loop+" : "loop-") + id);
+        ApplyLoops();
+    }
+
+    /// <summary>Volume of a loop in dB (A3 is kept very quiet; set from camera-levels.json "interface").</summary>
+    public void SetLoopVolume(Sfx id, float db)
+    {
+        _loopDb[id] = db;
         ApplyLoops();
     }
 
@@ -217,6 +253,21 @@ public partial class SoundDirector : Node
         }
     }
 
+    /// <summary>
+    /// 转折 H4: the music fades out to silence over <paramref name="seconds"/> and stays quiet; the
+    /// next SetStage comes in as a first track (fading in over 1.5 s).
+    /// </summary>
+    public void SilenceMusic(double seconds = 1)
+    {
+        Record("music off");
+        _stage = 0;
+        _musicTween?.Kill();
+        _musicTween = CreateTween().SetParallel();
+        foreach (var player in new[] { _musicA, _musicB })
+            if (player.Playing) _musicTween.TweenProperty(player, "volume_db", -80f, seconds);
+        _musicTween.Chain().TweenCallback(Callable.From(() => { _musicA.Stop(); _musicB.Stop(); _musicNow = null; }));
+    }
+
     private float MusicDb()
     {
         float linear = StageVolume[Math.Clamp(_stage, 0, 3)] * _seam
@@ -251,7 +302,7 @@ public partial class SoundDirector : Node
         {
             bool ambience = Ambience.Contains(id);
             bool want = _loopsWanted.Contains(id) && (!_paused || ambience) && (!_settled || ambience);
-            player.VolumeDb = ambience && _paused ? PausedAmbienceDropDb : 0;
+            player.VolumeDb = _loopDb.GetValueOrDefault(id) + (ambience && _paused ? PausedAmbienceDropDb : 0);
             if (want && !player.Playing && Stream(id) is { } stream)
             {
                 if (stream is AudioStreamOggVorbis ogg) ogg.Loop = true;
@@ -284,9 +335,16 @@ public partial class SoundDirector : Node
 
         // A2: a small tick of the warm glass dome every 20-40 s while the day runs.
         // (The A1 room hum and B4 light hum were taken out on 11-28: too noisy. Their ids stay.)
+        // A3b: inside the plant-scale room (A3, from day 7) a drop falls every 15-30 s.
+        if (Now >= _nextDrip)
+        {
+            _nextDrip = Now + Range(DripMin, DripMax);
+            if (!_paused && !_settled && _loopsWanted.Contains(Sfx.A3)) Play(Sfx.A3b);
+        }
+        // A2 only on the experiment days (阶段一).
         if (Now < _nextDomeTick) return;
         _nextDomeTick = Now + Range(DomeTickMin, DomeTickMax);
-        if (!_paused && !_settled && _stage > 0) Play(Sfx.A2);
+        if (!_paused && !_settled && _stage > 0 && Experiment) Play(Sfx.A2);
     }
 
     private AudioStream? Stream(Sfx id)

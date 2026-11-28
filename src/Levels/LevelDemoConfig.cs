@@ -18,9 +18,11 @@ public sealed record InterfaceSettings(
     double NearWiltDarkness = 54,
     double ClockLateHours = 3,
     int[]? ClockMilestoneHours = null,
-    string? PlantSpecies = null)
+    string? PlantSpecies = null,
+    double RoomLoopDb = -22)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
+    // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).
     public int[] Milestones => ClockMilestoneHours ?? new[] { 6, 12, 18 };
 }
 

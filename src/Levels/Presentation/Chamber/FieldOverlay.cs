@@ -49,6 +49,8 @@ public partial class FieldOverlay : Control
     public string? Species { get; set; }
     /// <summary>Show the glass panes and their nodes (from the breakthrough phase).</summary>
     public bool ShowPanes { get; set; }
+    /// <summary>The pane the day's bamboo must break (K1: it lights up as the day opens); 0 for none.</summary>
+    public int TargetPane { get; set; }
     public int Hover { get; private set; } = -1;
 
     public void Setup(ChamberView view, Font serif)
@@ -204,8 +206,10 @@ public partial class FieldOverlay : Control
             var b = _view.Screen(CellPoint(sim, pane.X + pane.Size - .5, pane.Y - .5));
             var c = _view.Screen(CellPoint(sim, pane.X + pane.Size - .5, pane.Y + pane.Size - .5));
             var d = _view.Screen(CellPoint(sim, pane.X - .5, pane.Y + pane.Size - .5));
-            var color = broken ? new Color(1, .9f, .6f, .75f) : new Color(.6f, .82f, 1, .55f);
-            Dashed(new[] { a, b, c, d }, color, broken ? 2.2f : 1.4f);
+            bool target = !broken && pane.Id == TargetPane;
+            var color = broken ? new Color(1, .9f, .6f, .75f) : target ? new Color(.75f, .9f, 1, .95f) : new Color(.6f, .82f, 1, .55f);
+            if (target) DrawColoredPolygon(new[] { a, b, c, d }, new Color(.6f, .82f, 1, .1f));
+            Dashed(new[] { a, b, c, d }, color, broken ? 2.2f : target ? 2.4f : 1.4f);
             string label = broken ? $"破口 {pane.Id}" : $"玻璃 {pane.Id}　{pane.Nodes} 节";
             DrawCentered(label, (a + b + c + d) * .25f, 16, color);
         }

@@ -41,7 +41,8 @@
     "nearWiltDarkness": 54,
     "clockLateHours": 3,
     "clockMilestoneHours": [6, 12, 18],
-    "plantSpecies": ""
+    "plantSpecies": "",
+    "roomLoopDb": -22
   },
   "species": "res://data/species.json",
   "days": "res://data/days.json"

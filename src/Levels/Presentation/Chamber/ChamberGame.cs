@@ -139,6 +139,9 @@ public partial class ChamberGame : Node
     public bool IsPitEmptyForTest(int slot) => _game.IsPitEmpty(slot);
     public int SeedsForTest() => _game.AvailableSeeds;
     public string[] SoundLog() => _sound.Log.ToArray();
+    public void ClearSoundLogForTest() => _sound.ClearLog();
+    public bool SoundExperimentForTest() => _sound.Experiment;
+    public int SoundsPlayingForTest(string id) => _sound.Playing(Enum.Parse<Sfx>(id));
     public bool HasRemainsViewForTest(int slot) => _overlay.HasRemainsView(slot);
     public bool BarCelebratingForTest(int slot) => _overlay.BarAt(slot)?.CelebratingStage ?? false;
     public bool HasBarForTest(int slot) => _overlay.BarAt(slot) != null;
@@ -154,6 +157,7 @@ public partial class ChamberGame : Node
 
         _sound = new SoundDirector { Name = "Sound" };
         AddChild(_sound);
+        _sound.SetLoopVolume(Sfx.A3, (float)Ui.RoomLoopDb);
 
         _view = new ChamberView { Name = "Chamber" };
         AddChild(_view);
@@ -327,9 +331,15 @@ public partial class ChamberGame : Node
         UpdateBeam(0);
         _sound.SetPaused(false);
         _sound.SetLoop(Sfx.G2, false);
+        _sound.Experiment = Experiment;
+        // 音效案 A3: the plant-scale room from day 7 (very quiet); stopped by L5 at the ending.
+        _sound.SetLoop(Sfx.A3, !Experiment);
         _game.TakeEvents();
         _seenLampCell = LampCell();
         _overlay.ShowPanes = !Experiment;
+        // K1: the day's target pane lights up as the day opens (第 7～9 天).
+        _overlay.TargetPane = _game.Level.Goal.All.FirstOrDefault(c => c.Type == Conditions.BreakPane)?.Pane ?? 0;
+        if (_overlay.TargetPane > 0) _sound.Play(Sfx.K1);
         Refresh();
     }
 
@@ -339,7 +349,7 @@ public partial class ChamberGame : Node
         _game.RestartCurrent();
         ResetInterface();
         _sound.Resume();   // the music keeps its place; after a result it comes back up
-        _sound.Play(Sfx.E7);
+        _sound.Play(Experiment ? Sfx.E7 : Sfx.E7b);   // 录像带倒回 / 一阵风把场面吹回原样
     }
 
     private void NextDay()
@@ -374,7 +384,7 @@ public partial class ChamberGame : Node
         {
             _readyToStart = false;
             _clock.Play(ClockFace.Beat.Start);
-            _sound.Play(Sfx.E1);
+            if (Experiment) _sound.Play(Sfx.E1);   // the recording's beep (阶段一)
         }
         else if (!_game.Level.CanPause)
         {
@@ -439,7 +449,7 @@ public partial class ChamberGame : Node
         if (_story.Running)
         {
             // 转折: the lamp has stopped; Q/E only make the stuck sound.
-            if (control is Key.Q or Key.E) _sound.Play(Sfx.B3);
+            if (control is Key.Q or Key.E) _sound.Play(Sfx.B3h);
             return;
         }
         if (_game.Status != LevelRunStatus.Playing || _paused) return;
@@ -470,7 +480,14 @@ public partial class ChamberGame : Node
             int n = _game.GridSize;
             int column = Math.Clamp(_game.LampTarget % n + x, 0, n - 1);
             int row = Math.Clamp(_game.LampTarget / n + y, 0, n - 1);
-            _game.TryMoveLamp(_game.ClampLampTarget(row * n + column));
+            int target = _game.ClampLampTarget(row * n + column);
+            // Into the edge: the target comes back to where it is (a diagonal with one free axis still moves).
+            if (target == _game.LampTarget && _game.Level.LampControl)
+            {
+                Notify("卡住了", Ui.StuckMessageSeconds);
+                _sound.Play(Sfx.B3);
+            }
+            else _game.TryMoveLamp(target);
         }
         GetViewport().SetInputAsHandled();
     }
@@ -496,14 +513,15 @@ public partial class ChamberGame : Node
         _shoveling = false;
         _givingFrom = -1;
         _messageTime = 0;
-        _sound.Play(Sfx.D1);
         if (kinds.Count > 1 && !_sowing)
         {
             _picking = !_picking;
+            _sound.Play(_picking ? Sfx.F1 : Sfx.F3);   // opening the seed row; D1 waits for the choice
             if (_picking) BuildPicker(kinds);
         }
         else
         {
+            _sound.Play(Sfx.D1);
             _picking = false;
             _sowing = !_sowing;
             if (_sowing && kinds.Count > 0 && !kinds.Contains(_sowSpecies)) _sowSpecies = kinds[0];
@@ -570,7 +588,7 @@ public partial class ChamberGame : Node
                 sown = true;
                 if (_readyToStart)
                 {
-                    _sound.Play(Sfx.E1);
+                    if (Experiment) _sound.Play(Sfx.E1);
                     _clock.Play(ClockFace.Beat.Start);
                 }
                 _readyToStart = false;
@@ -988,7 +1006,11 @@ public partial class ChamberGame : Node
             switch (e.Kind)
             {
                 case LevelEventKind.Planted: _sound.Play(Sfx.D3); break;
-                case LevelEventKind.StageUp: _sound.Play(e.Value == (int)GrowthStage.Mother ? Sfx.C2 : Sfx.C1); break;
+                case LevelEventKind.StageUp:
+                    // C1 a little higher at each stage (音效案: 越高音高越高).
+                    if (e.Value == (int)GrowthStage.Mother) _sound.Play(Sfx.C2);
+                    else _sound.Play(Sfx.C1, 1 + .06f * (e.Value - 1));
+                    break;
                 case LevelEventKind.Wilted: _sound.Play(Sfx.C3); break;
                 case LevelEventKind.Recovered: _sound.Play(Sfx.C4); break;
                 case LevelEventKind.Died: _sound.Play(Sfx.C5); break;
@@ -1002,14 +1024,18 @@ public partial class ChamberGame : Node
                 case LevelEventKind.Shovelled: _sound.Play(Sfx.D8); break;
                 case LevelEventKind.BudMade: _sound.Play(Sfx.J1); break;
                 case LevelEventKind.BudGiven: _sound.Play(Sfx.J3); _sound.Play(Sfx.J4); Notify($"花苞送到了 {Plot(e.Slot)}。"); break;
-                case LevelEventKind.NodeGrown: _sound.Play(Sfx.K2); break;
+                case LevelEventKind.NodeGrown: _sound.Play(Sfx.K2, Math.Min(1.3f, 1 + .03f * e.Value)); break;   // higher node, higher note
                 case LevelEventKind.PaneBroken:
+                    // 碎了，光才下来: the glass first, the sunlight 0.6 s later.
                     _sound.Play(Sfx.K3);
-                    _sound.Play(Sfx.K4);
+                    GetTree().CreateTimer(.6).Timeout += () => _sound.Play(Sfx.K4);
                     Notify($"第 {e.Value} 块玻璃碎了，阳光直射下来。");
                     break;
-                case LevelEventKind.VineClimbed: _sound.Play(Sfx.L1); break;
-                case LevelEventKind.VineReachedLamp: _sound.Play(Sfx.L3); break;
+                case LevelEventKind.VineClimbed:
+                    // Past the top of its column the vine grows towards the lamp: L2, tauter.
+                    _sound.Play(e.Value > (_game.Slots[e.Slot]?.Nodes ?? int.MaxValue) ? Sfx.L2 : Sfx.L1);
+                    break;
+                case LevelEventKind.VineReachedLamp: break;   // L3 plays once, in the ending scene
                 case LevelEventKind.FogWarning:
                     _sound.Play(Sfx.G1);
                     Notify($"迷雾就要从{VentName(e.Text)}出来了", 4);
@@ -1017,7 +1043,7 @@ public partial class ChamberGame : Node
                 case LevelEventKind.FogStarted: _sound.SetLoop(Sfx.G2, true); break;
                 case LevelEventKind.FogCleared: _sound.SetLoop(Sfx.G2, false); _sound.Play(Sfx.G3); break;
                 case LevelEventKind.LampStuck:
-                    _sound.Play(Sfx.B3);
+                    _sound.Play(Sfx.B3h);
                     Notify("灯转不动了", Ui.StuckMessageSeconds);
                     break;
                 case LevelEventKind.DayWon:
@@ -1067,7 +1093,8 @@ public partial class ChamberGame : Node
             new StoryScene.Step(3.5, "实验日志：实验成功。", new Color(0, 0, 0, .25f), Enter: () => _sound.Play(Sfx.H1)),
             new StoryScene.Step(4, "灯慢慢停住了。", new Color(0, 0, 0, .35f), Enter: () => _sound.Play(Sfx.H2)),
             new StoryScene.Step(4, "信号中断", clear, Noise: true, Enter: () => _sound.Play(Sfx.H3)),
-            new StoryScene.Step(5, "现在，轮到你了", Colors.Black, Big: true, Enter: () => _sound.SetStage(2)),
+            // H4: no sound here, only the music falling silent; day 7 brings stage two in (1.5 s fade).
+            new StoryScene.Step(5, "现在，轮到你了", Colors.Black, Big: true, Enter: () => _sound.SilenceMusic(1)),
         }, () =>
         {
             _resultHeld = false;
@@ -1082,7 +1109,7 @@ public partial class ChamberGame : Node
         _sound.Resume();
         _story.Play(new[]
         {
-            new StoryScene.Step(1, "", new Color(1, .97f, .88f, .8f), Enter: () => _sound.Play(Sfx.K4)),
+            new StoryScene.Step(1, "", new Color(1, .97f, .88f, .8f)),   // K4 came with the broken pane
             new StoryScene.Step(4, "最后一块玻璃碎了。镜头第一次看见了灯。", new Color(0, 0, 0, .3f)),
         }, () =>
         {
@@ -1103,7 +1130,7 @@ public partial class ChamberGame : Node
             new StoryScene.Step(3, "藤缠住了灯。", new Color(0, 0, 0, .25f), Enter: () => _sound.Play(Sfx.L3)),
             new StoryScene.Step(3.5, "灯被拉了下来。", new Color(1, .95f, .82f, .55f), Enter: () => _sound.Play(Sfx.L4)),
             new StoryScene.Step(3.5, "光铺满了整个穹顶。", new Color(1, .97f, .9f, .9f)),
-            new StoryScene.Step(4, "镜头拉高：这里是一间实验室。", new Color(.9f, .92f, .95f, .95f), Enter: () => _sound.SetLoop(Sfx.L5, true)),
+            new StoryScene.Step(4, "镜头拉高：这里是一间实验室。", new Color(.9f, .92f, .95f, .95f), Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
             new StoryScene.Step(1e9, "一束光线\n\n完\n\n（点一下从第 1 天重新开始）", Colors.Black, Big: true, Enter: () => { _ended = true; _sound.Settle(); }),
         }, () =>
         {
