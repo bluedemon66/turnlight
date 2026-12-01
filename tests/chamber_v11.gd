@@ -22,6 +22,7 @@ func _run() -> void:
 	await scene_changed
 	await _frames(3)
 	game = current_scene
+	game.call("SetAutoCardsForTest", true)
 	hud = game.get_node("Hud/Root")
 	var clock := hud.get_node("Clock")
 	var hint := hud.get_node("Hint") as Label
@@ -98,6 +99,9 @@ func _run() -> void:
 	if not _check(open.has(0) and open.has(1) and not open.has(18), "lit plants show their cards while time runs"):
 		return
 
+	# The following checks click the field directly, clear automatic cards first.
+	game.call("SetAutoCardsForTest", false)
+	await _frames(2)
 	_click(game.call("CellScreen", 12))
 	_click(game.call("CellScreen", 1))
 	_mouse_to(Vector2(640, 700))

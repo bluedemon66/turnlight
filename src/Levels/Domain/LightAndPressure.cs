@@ -170,7 +170,7 @@ public sealed class FogPressure : IPressure
                     yield return (start, fog, k);
                 }
             }
-            else yield return (first, fog, _day.Fog.Where(f => f.Every == null).ToList().IndexOf(fog));
+            else yield return (first, fog, 0);
         }
     }
 
@@ -191,7 +191,12 @@ public sealed class FogPressure : IPressure
             if (from <= warn && warn < to && fog.WarningSeconds > 0)
                 events.Add(new LevelEvent(LevelEventKind.FogWarning, Text: source.Vent));
             if (from <= start && start < to) events.Add(new LevelEvent(LevelEventKind.FogStarted, Text: source.Vent));
-            if (from <= end && end < to) { events.Add(new LevelEvent(LevelEventKind.FogCleared, Text: source.Vent)); continue; }
+            if (from <= end && end < to)
+            {
+                events.Add(new LevelEvent(LevelEventKind.FogCleared, Text: source.Vent));
+                _sources.Remove(key);
+                continue;
+            }
             bool active = to > start;
             _areas.Add(new PressureArea("fog", source.X, source.Y, fog.Radius, !active, active ? end - to : start - to, source.Vent));
             if (!active) continue;

@@ -129,7 +129,7 @@ public partial class ClockFace : Control
             // Two flashes: bright, off, bright, off.
             double phase = _flash % FlashLength / FlashLength;   // 1 → 0 in each flash
             bool on = phase > .45;
-            baseColor = on ? new Color(1, .97f, .9f) : baseColor;
+            baseColor = on ? (CyanoLook.On ? CyanoLook.Pale : new Color(1, .97f, .9f)) : baseColor;
             alpha = on ? 1 : .35f;
         }
         Color color = baseColor with { A = alpha };

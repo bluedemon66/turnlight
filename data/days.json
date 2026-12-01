@@ -82,7 +82,7 @@
       }
     },
     {
-      "number": 6, "name": "实验最后一天", "durationSeconds": 120, "lightRange": 4, "targetVitality": 280,
+      "number": 6, "reserveMarkers": true, "name": "实验最后一天", "durationSeconds": 120, "lightRange": 4, "targetVitality": 280,
       "seeds": { "sun": 1, "alfalfa": 2 },
       "win": { "when": "immediate", "all": [ { "type": "firstBud" }, { "type": "vitality", "min": 280 } ] },
       "fail": [ { "type": "speciesDies", "species": "sun" } ],
@@ -98,13 +98,13 @@
           { "species": "alfalfa", "x": 1, "y": 4, "rootAge": 2 },
           { "species": "alfalfa", "x": 2, "y": 4, "rootAge": 2 },
           { "species": "lantern", "x": 2, "y": 3, "rootAge": 2, "charge": 40 },
-          { "species": "bamboo", "x": 4, "y": 0, "stage": "normal", "rootAge": 1, "nodes": 4 }
+          { "species": "bamboo", "x": 3, "y": 0, "stage": "normal", "rootAge": 1, "nodes": 4 }
         ],
         "points": 8
       }
     },
     {
-      "number": 7, "name": "轮到你了", "phase": "breakthrough", "durationSeconds": 120, "lightRange": 4, "targetVitality": 0,
+      "number": 7, "reserveMarkers": true, "name": "轮到你了", "phase": "breakthrough", "durationSeconds": 120, "lightRange": 4, "targetVitality": 0,
       "lampControl": false, "canPause": false, "lampOver": "sun",
       "plantAt": [ { "species": "bamboo", "pane": 1 } ],
       "win": { "when": "immediate", "all": [ { "type": "breakPane", "pane": 1 } ] },
@@ -113,20 +113,20 @@
       "opening": {
         "plants": [
           { "species": "alfalfa", "x": 0, "y": 2, "rootAge": 3 },
-          { "species": "alfalfa", "x": 1, "y": 2, "rootAge": 3 },
+          { "species": "alfalfa", "x": 1, "y": 0, "rootAge": 3 },
           { "species": "alfalfa", "x": 0, "y": 3, "rootAge": 3 },
           { "species": "alfalfa", "x": 1, "y": 3, "rootAge": 3 },
           { "species": "alfalfa", "x": 0, "y": 4, "rootAge": 3 },
           { "species": "alfalfa", "x": 1, "y": 4, "rootAge": 3 },
           { "species": "alfalfa", "x": 2, "y": 4, "rootAge": 3 },
           { "species": "lantern", "x": 2, "y": 3, "rootAge": 3, "charge": 40 },
-          { "species": "bamboo", "x": 4, "y": 0, "stage": "normal", "rootAge": 2, "nodes": 4 },
-          { "species": "sun", "x": 2, "y": 1, "rootAge": 1, "buds": 1 }
+          { "species": "bamboo", "x": 3, "y": 0, "stage": "normal", "rootAge": 2, "nodes": 4 },
+          { "species": "sun", "x": 1, "y": 1, "rootAge": 1, "buds": 1 }
         ]
       }
     },
     {
-      "number": 8, "name": "每一份光都要算", "phase": "breakthrough", "durationSeconds": 120, "lightRange": 4, "targetVitality": 0,
+      "number": 8, "reserveMarkers": true, "name": "每一份光都要算", "phase": "breakthrough", "durationSeconds": 120, "lightRange": 4, "targetVitality": 0,
       "lampControl": false, "canPause": false, "lampOver": "sun",
       "plantAt": [ { "species": "bamboo", "pane": 2 } ],
       "win": { "when": "immediate", "all": [ { "type": "breakPane", "pane": 2 } ] },
@@ -136,28 +136,28 @@
         "brokenPanes": [ 1 ],
         "plants": [
           { "species": "alfalfa", "x": 0, "y": 2, "rootAge": 3 },
-          { "species": "alfalfa", "x": 1, "y": 2, "rootAge": 3 },
+          { "species": "alfalfa", "x": 1, "y": 0, "rootAge": 3 },
           { "species": "alfalfa", "x": 0, "y": 3, "rootAge": 3 },
           { "species": "alfalfa", "x": 1, "y": 3, "rootAge": 3 },
           { "species": "alfalfa", "x": 0, "y": 4, "rootAge": 3 },
           { "species": "alfalfa", "x": 1, "y": 4, "rootAge": 3 },
           { "species": "alfalfa", "x": 2, "y": 4, "rootAge": 3 },
           { "species": "lantern", "x": 2, "y": 3, "rootAge": 3, "charge": 40 },
-          { "species": "bamboo", "x": 4, "y": 0, "stage": "normal", "rootAge": 3, "nodes": 4 },
-          { "species": "sun", "x": 2, "y": 1, "rootAge": 2, "buds": 1 },
+          { "species": "bamboo", "x": 3, "y": 0, "stage": "normal", "rootAge": 3, "nodes": 4 },
+          { "species": "sun", "x": 1, "y": 1, "rootAge": 2, "buds": 1 },
           { "species": "bamboo", "x": 4, "y": 3, "stage": "normal", "rootAge": 1, "nodes": 6, "column": true },
-          { "species": "alfalfa", "x": 3, "y": 3, "rootAge": 1 },
-          { "species": "alfalfa", "x": 3, "y": 4, "rootAge": 1 }
+          { "species": "alfalfa", "x": 2, "y": 0, "rootAge": 1 },
+          { "species": "alfalfa", "x": 3, "y": 2, "rootAge": 1 }
         ]
       }
     },
     {
-      "number": 9, "name": "最后一块", "phase": "breakthrough", "durationSeconds": 120, "lightRange": 4, "targetVitality": 0,
+      "number": 9, "reserveMarkers": true, "name": "最后一块", "phase": "breakthrough", "durationSeconds": 120, "lightRange": 4, "targetVitality": 0,
       "lampControl": false, "canPause": false, "lampOver": "sun",
       "plantAt": [ { "species": "bamboo", "pane": 3 } ],
       "win": { "when": "immediate", "all": [ { "type": "breakPane", "pane": 3 } ] },
       "fail": [ { "type": "speciesDies", "species": "sun" }, { "type": "speciesDies", "species": "bamboo", "plantedToday": true } ],
-      "fog": [ { "atHour": 3, "vents": [ "top", "left" ] }, { "atHour": 15, "vents": [ "left", "top" ] } ],
+      "fog": [ { "atHour": 3, "vents": [ "top" ] }, { "atHour": 15, "vents": [ "left" ] } ],
       "opening": {
         "brokenPanes": [ 1, 2 ],
         "plants": [
@@ -180,7 +180,7 @@
       }
     },
     {
-      "number": 10, "name": "反抗", "phase": "pull", "durationSeconds": 120, "lightRange": 4, "targetVitality": 0,
+      "number": 10, "reserveMarkers": true, "name": "反抗", "phase": "pull", "durationSeconds": 120, "lightRange": 4, "targetVitality": 0,
       "unlimited": true, "lampControl": false, "canPause": false, "lampOver": "sun",
       "seeds": { "bodhi": 1 },
       "win": { "when": "immediate", "all": [ { "type": "vineReachesLamp" } ] },

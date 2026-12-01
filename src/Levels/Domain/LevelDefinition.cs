@@ -21,6 +21,7 @@ public sealed record LevelDefinition(int Number, double DurationSeconds, int Add
     public string Phase { get; init; } = LevelPhases.Experiment;
     /// <summary>Seeds added at the start of the day by species; when null, AddedSeeds of the first species.</summary>
     public Dictionary<string, int>? Seeds { get; init; }
+    public bool ReserveMarkers { get; init; }
     /// <summary>No 24:00: the day runs until it is won or lost (第 10 天). DurationSeconds is still the length of a clock day.</summary>
     public bool Unlimited { get; init; }
     /// <summary>The scientist empties the field (plants, remains and seeds) before this day begins.</summary>
@@ -112,7 +113,7 @@ public sealed record GrowthRules(IReadOnlyList<StageRule> Stages, double LightGr
 public sealed record LevelPlant(GrowthStage Stage = GrowthStage.Seed, double Growth = 0,
     double Darkness = 0, bool Wilted = false, int SeedsProduced = 0, string Species = SpeciesIds.Base,
     int RootAge = 0, double Charge = 0, int Nodes = 0, int Buds = 0, int BudsToday = 0,
-    bool Column = false, int Day = 0);
+    bool Column = false, int Day = 0, int Pane = 0);
 
 /// <summary>
 /// What is left in a pit after a plant withers to death (darkness reaches DieAt), when
@@ -125,7 +126,7 @@ public enum LevelEventKind
 {
     Planted, StageUp, Wilted, Recovered, Died, RemainsCleared, SeedMade, Harvested, Shovelled,
     BudMade, BudGiven, NodeGrown, PaneBroken, VineClimbed, VineReachedLamp,
-    FogWarning, FogStarted, FogCleared, LampStuck, DayWon, DayLost, RewardEarned, SeedBought
+    FogWarning, FogStarted, FogCleared, LampStuck, DayWon, DayLost, RewardEarned, SeedBought, Displaced
 }
 
 /// <summary>Something that happened in the rules; sound, interface and scenes subscribe to these.</summary>

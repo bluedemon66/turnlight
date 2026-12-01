@@ -8,12 +8,13 @@ namespace OneBeam.Levels.Presentation.Chamber;
 /// A simple scripted scene over the camera feed (关卡设计: 转折「现在，轮到你了」, the last pane, 拉灯).
 /// Steps run one after another, each for a few seconds: a caption, a dim, static noise, a black or
 /// white screen. A click skips to the next step. When the steps are done, <see cref="Done"/> runs.
-/// TODO: the camera moves of these scenes (looking up from day 7, pulling up to the lab) are not made;
-/// the scenes only change text, light and sound for now.
 /// </summary>
 public partial class StoryScene : Control
 {
-    public sealed record Step(double Seconds, string Caption, Color Cover, bool Noise = false, Action? Enter = null, bool Big = false);
+    public enum PrintEffect { None, Wash, Bleach }
+
+    public sealed record Step(double Seconds, string Caption, Color Cover, bool Noise = false, Action? Enter = null, bool Big = false, Action<float>? Animate = null, Color? FromCover = null,
+        PrintEffect Effect = PrintEffect.None, Color? Ink = null);
 
     private readonly ColorRect _cover;
     private readonly StaticNoise _noise;
@@ -62,10 +63,19 @@ public partial class StoryScene : Control
         Next();
     }
 
-    public void Skip() => Next();
+    public void Cancel()
+    {
+        _index = -1;
+        _done = null;
+        _steps.Clear();
+        Visible = false;
+    }
+
+    public void Skip() { if (Running) Next(); }
 
     private void Next()
     {
+        if (Running) _steps[_index].Animate?.Invoke(1);
         _index++;
         _time = 0;
         if (_index >= _steps.Count)
@@ -78,18 +88,43 @@ public partial class StoryScene : Control
             return;
         }
         var step = _steps[_index];
-        _cover.Color = step.Cover;
+        _cover.Color = step.FromCover ?? step.Cover;
+        if (step.Effect != PrintEffect.None && CyanoLook.On)
+        {
+            var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/cyano_story.gdshader") };
+            material.SetShaderParameter("grain", CyanoLook.Grain);
+            material.SetShaderParameter("bleach", step.Effect == PrintEffect.Bleach);
+            _cover.Color = Colors.White;
+            _cover.Material = material;
+        }
+        else if (_cover.Material != null) _cover.Material = null;
+        if (CyanoLook.On)
+        {
+            var label = step.Big ? _title : _caption;
+            label.AddThemeColorOverride("font_color", step.Ink ?? CyanoLook.Pale);
+            label.AddThemeColorOverride("font_shadow_color", step.Ink.HasValue
+                ? Colors.Transparent : CyanoLook.Deep with { A = .6f });
+        }
         _noise.Visible = step.Noise;
         _title.Text = step.Big ? step.Caption : "";
         _caption.Text = step.Big ? "" : step.Caption;
         step.Enter?.Invoke();
+        step.Animate?.Invoke(0);
     }
 
     public override void _Process(double delta)
     {
         if (_index < 0) return;
         _time += delta;
-        if (_time >= _steps[_index].Seconds) Next();
+        var step = _steps[_index];
+        if (_time >= step.Seconds) Next();
+        else
+        {
+            float t = (float)(_time / step.Seconds);
+            step.Animate?.Invoke(t);
+            if (_cover.Material is ShaderMaterial effect) effect.SetShaderParameter("progress", t);
+            else if (step.FromCover is { } from) _cover.Color = from.Lerp(step.Cover, t);
+        }
     }
 
     public override void _GuiInput(InputEvent input)

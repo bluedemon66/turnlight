@@ -6,8 +6,7 @@ namespace OneBeam.Levels.Presentation.Chamber;
 
 /// <summary>
 /// One info card for one pit (监控画面案 ⑤). Several can be open at once; ChamberGame decides
-/// which are open, places them and draws their leader lines. The card lets clicks through to
-/// the pits underneath, except on its two buttons: close (×) and, for a mother, harvest.
+/// which are open, places them and draws their leader lines. The panel captures field clicks while its buttons handle card actions.
 /// </summary>
 public partial class PlantCard : PanelContainer
 {
@@ -29,8 +28,8 @@ public partial class PlantCard : PanelContainer
     {
         Slot = slot;
         Name = $"Card{slot}";
-        MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeStyleboxOverride("panel", ChamberStyle.Box(ChamberStyle.Panel with { A = .86f }, ChamberStyle.Gold));
+        MouseFilter = MouseFilterEnum.Stop;
+        AddThemeStyleboxOverride("panel", ChamberStyle.Box(ChamberStyle.Panel with { A = CyanoLook.On ? .55f : .86f }, ChamberStyle.Gold));
         var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         box.AddThemeConstantOverride("separation", 4);
         AddChild(box);
@@ -87,6 +86,7 @@ public partial class PlantCard : PanelContainer
                 small.ContentMarginTop = small.ContentMarginBottom = 1;
                 b.AddThemeStyleboxOverride(state, small);
             }
+        b.CustomMinimumSize = new Vector2(28, 28);
         b.MouseFilter = MouseFilterEnum.Stop;
         return b;
     }
@@ -98,22 +98,25 @@ public partial class PlantCard : PanelContainer
         var plant = game.Slots[anchor];
         var remains = game.Remains[anchor];
         _state.AddThemeColorOverride("font_color", ChamberStyle.Cream);
-        _harvest.Visible = _bud.Visible = false;
         if (plant == null)
         {
             _title.Text = remains != null ? $"{plot} · {PlantInfo.Name(game, remains.Species)}残骸" : $"{plot} · 空坑";
             _state.Text = "";
             _note.Text = remains != null
                 ? RemainsNote(game, remains)
-                : game.AvailableSeeds > 0 ? "选种子后点这里播种" : "没有可用种子";
+                : game.IsReserved(Slot) ? "保留格：这里不能播种"
+                : game.Level.Phase != LevelPhases.Experiment && game.NextSeed() == null ? "这几天没有种子"
+                : game.CanSow(SpeciesIds.Bodhi) && !System.Linq.Enumerable.Any(game.Campaign.Species, s => !s.OnColumn && game.CanSow(s.Id)) ? "菩提藤只能种在竹柱根部"
+                : game.NextSeed() != null ? "选种子后点这里播种" : "没有可用种子";
             _note.Visible = true;
+            _harvest.Visible = _bud.Visible = false;
             _rows.Visible = false;
             return;
         }
         // A column shows its vine when one climbs it.
         var shown = plant.Column && game.Vines[anchor] is { } vine ? vine : plant;
         string name = PlantInfo.Name(game, shown.Species);
-        var tier = game.TierOf(anchor, game.Light);
+        var tier = shown != plant ? LightTier.None : game.TierOf(anchor, game.Light);
         bool lit = tier >= LightTier.Standard;
         if (plant.Column && shown == plant)
         {
@@ -121,6 +124,7 @@ public partial class PlantCard : PanelContainer
             _state.Text = $"{plant.Nodes} 节";
             _note.Text = "顶破了玻璃　不再变暗" + (game.Campaign.Get(SpeciesIds.Bodhi) is var b && game.SeedCount(b.Id) > 0 ? $"\n可以在根部种{PlantInfo.Name(game, b.Id)}" : "");
             _note.Visible = true;
+            _harvest.Visible = _bud.Visible = false;
             _rows.Visible = false;
             return;
         }

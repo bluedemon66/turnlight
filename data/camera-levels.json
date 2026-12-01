@@ -34,7 +34,8 @@
   },
   "interface": {
     "hoursPerDay": 24,
-    "autoCardsForLitPlants": true,
+    "cardHoverGraceSeconds": 0.6,
+    "autoCardsForLitPlants": false,
     "closeCardsOnSpeedChange": true,
     "stuckMessageSeconds": 1.5,
     "messageSeconds": 2.3,

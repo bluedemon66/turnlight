@@ -103,6 +103,9 @@ public sealed class LevelSimulation
 
     public int SeedCount(string species) => _seeds.GetValueOrDefault(species);
 
+    public bool CanSow(string species) => SeedCount(species) > 0 &&
+        (Level.Phase == LevelPhases.Experiment || Level.Seeds?.ContainsKey(species) == true);
+
     private void AddSeeds(LevelDefinition day)
     {
         if (day.Seeds is { } seeds)
@@ -111,7 +114,7 @@ public sealed class LevelSimulation
     }
 
     /// <summary>The species a plain TryPlant uses: the first in the species list that has seeds.</summary>
-    public string? NextSeed() => Campaign.Species.Select(s => s.Id).Concat(_seeds.Keys).FirstOrDefault(id => SeedCount(id) > 0);
+    public string? NextSeed() => Campaign.Species.Select(s => s.Id).Concat(_seeds.Keys).FirstOrDefault(CanSow);
 
     // ---- Cells -------------------------------------------------------------------------------
 
@@ -141,13 +144,19 @@ public sealed class LevelSimulation
         return (anchor % GridSize + (Math.Max(1, def.Width) - 1) * .5, anchor / GridSize + (Math.Max(1, def.Height) - 1) * .5);
     }
 
-    private bool Fits(SpeciesDefinition def, int slot)
+    public bool IsReserved(int slot) => IsReserved(Level, slot);
+
+    private bool IsReserved(LevelDefinition day, int slot) => day.ReserveMarkers && slot >= 0 && slot < SlotCount &&
+        Campaign.Panes.Any(p => p.Marker is [var x, var y] && x == slot % GridSize &&
+            slot / GridSize >= y && slot / GridSize < y + Campaign.Get(SpeciesIds.Bamboo).Height);
+
+    private bool Fits(SpeciesDefinition def, int slot, bool forSowing = false)
     {
         int x0 = slot % GridSize, y0 = slot / GridSize;
         if (x0 + def.Width > GridSize || y0 + def.Height > GridSize) return false;
         for (int y = y0; y < y0 + def.Height; y++)
             for (int x = x0; x < x0 + def.Width; x++)
-                if (_owner[y * GridSize + x] >= 0) return false;
+                if (_owner[y * GridSize + x] >= 0 || (forSowing && IsReserved(y * GridSize + x))) return false;
         return true;
     }
 
@@ -257,11 +266,17 @@ public sealed class LevelSimulation
     };
 
     /// <summary>
-    /// Ellipse beam: semi-axes LightRange/2 along the beam direction and 0.5 across it. The beam
+    /// Diagonal cell centres are farther apart, so the major axis follows the length of a grid step. The beam
     /// starts at the anchor cell and reaches LightRange - 1 cells along the direction (a diagonal
     /// step counts as one), so at range 2 it covers the anchor plus one side or diagonal neighbour.
     /// A plant is lit when its cell centre is strictly inside.
     /// </summary>
+    public static (double Major, double Minor) BeamAxes(BeamDirection d, int range)
+    {
+        var (x, y) = Step(d);
+        return (range * .5 * Math.Sqrt(x * x + y * y), .5);
+    }
+
     private bool IsInEllipse(int slot, double anchorX, double anchorY, BeamDirection direction)
     {
         var (sx, sy) = Step(direction);
@@ -271,7 +286,7 @@ public sealed class LevelSimulation
         double dx = slot % GridSize - cx, dy = slot / GridSize - cy;
         double u = dx * Math.Cos(angle) + dy * Math.Sin(angle);
         double v = -dx * Math.Sin(angle) + dy * Math.Cos(angle);
-        double a = Level.LightRange * .5, b = .5;
+        var (a, b) = BeamAxes(direction, Level.LightRange);
         return u * u / (a * a) + v * v / (b * b) < 1 - 1e-9;
     }
 
@@ -296,7 +311,7 @@ public sealed class LevelSimulation
     /// <summary>Sow a seed of <paramref name="species"/>: its whole footprint must be free; a vine goes on a column.</summary>
     public bool TryPlant(int slot, string species)
     {
-        if (Status != LevelRunStatus.Playing || SeedCount(species) <= 0 || slot < 0 || slot >= SlotCount) return false;
+        if (Status != LevelRunStatus.Playing || !CanSow(species) || slot < 0 || slot >= SlotCount) return false;
         var def = Campaign.Get(species);
         var plant = new LevelPlant(Species: def.Id, Day: Level.Number);
         if (def.OnColumn)
@@ -308,7 +323,7 @@ public sealed class LevelSimulation
         }
         else
         {
-            if (!Fits(def, slot)) return false;
+            if (!Fits(def, slot, forSowing: true)) return false;
             Place(slot, plant);
         }
         _seeds[species]--;
@@ -340,7 +355,7 @@ public sealed class LevelSimulation
         int anchor = AnchorOf(slot);
         if (Status != LevelRunStatus.Playing || anchor < 0 || _slots[anchor] is not { Stage: GrowthStage.Mother } plant) return false;
         var def = Campaign.Get(plant.Species);
-        if (!def.CanHarvest) return false;
+        if (Level.Phase != LevelPhases.Experiment || !def.CanHarvest) return false;
         int seeds = def.HarvestSeeds ?? Rules.HarvestSeeds;
         Clear(anchor);
         _seeds[plant.Species] = SeedCount(plant.Species) + seeds;
@@ -350,12 +365,12 @@ public sealed class LevelSimulation
     }
 
     public bool CanHarvest(int slot) =>
-        AnchorOf(slot) is var a && a >= 0 && _slots[a] is { Stage: GrowthStage.Mother } p && Campaign.Get(p.Species).CanHarvest;
+        Level.Phase == LevelPhases.Experiment && AnchorOf(slot) is var a && a >= 0 && _slots[a] is { Stage: GrowthStage.Mother } p && Campaign.Get(p.Species).CanHarvest;
 
     /// <summary>Buy a seed with reward points (商店). Only species with a price.</summary>
     public bool TryBuySeed(string species)
     {
-        if (Status != LevelRunStatus.Playing || !Campaign.Shop.TryGetValue(species, out int price) || RewardPoints < price) return false;
+        if (Status != LevelRunStatus.Playing || Level.Phase != LevelPhases.Experiment || !Campaign.Shop.TryGetValue(species, out int price) || RewardPoints < price) return false;
         RewardPoints -= price;
         _seeds[species] = SeedCount(species) + 1;
         _events.Add(new LevelEvent(LevelEventKind.SeedBought, -1, species, price));
@@ -505,7 +520,7 @@ public sealed class LevelSimulation
             }
             if (_vines[i] is { } vine)
             {
-                var next = AdvancePlant(vine, field.Tier[i], seconds, IsFogged(i), false, i, vine: true);
+                var next = AdvancePlant(vine, LightTier.None, seconds, IsFogged(i), false, i, vine: true);
                 if (next == null)
                 {
                     _vines[i] = null;
@@ -542,7 +557,7 @@ public sealed class LevelSimulation
             if (_broken.Contains(pane.Id)) continue;
             for (int i = 0; i < SlotCount; i++)
                 if (_slots[i] is { Column: false } p && Campaign.Get(p.Species).Has(TraitTypes.Jointing) &&
-                    pane.Covers(i % GridSize, i / GridSize) && p.Nodes >= pane.Nodes)
+                    p.Day == Level.Number && p.Pane == pane.Id && p.Nodes >= pane.Nodes)
                 {
                     _broken.Add(pane.Id);
                     _slots[i] = p with { Column = true, Darkness = 0, Wilted = false };
@@ -692,6 +707,7 @@ public sealed class LevelSimulation
         {
             int produced = plant.SeedsProduced;
             double threshold = Rules.FirstSeedGrowth + produced * Rules.SeedGrowthIncrement;
+            if (Level.Phase != LevelPhases.Experiment) return plant with { Growth = Math.Min(growth, threshold) };
             while (growth + Epsilon >= threshold)
             {
                 growth = Math.Max(0, growth - threshold);
@@ -708,9 +724,9 @@ public sealed class LevelSimulation
     /// <summary>A bamboo grows to its pane's nodes inside a pane that is still whole, else to the species' cap (一阶段 4 节).</summary>
     private int NodeCap(int slot, TraitDefinition trait)
     {
-        // In the experiment every bamboo stops at the species' cap (4 节, touching the glass).
-        if (Level.Phase == LevelPhases.Experiment) return (int)trait["maxNodes", 4];
-        var pane = Campaign.Panes.FirstOrDefault(p => !_broken.Contains(p.Id) && p.Covers(slot % GridSize, slot / GridSize));
+        var plant = _slots[slot];
+        var pane = plant is { Pane: > 0 } && plant.Day == Level.Number
+            ? Campaign.Panes.FirstOrDefault(p => p.Id == plant.Pane) : null;
         return pane?.Nodes ?? (int)trait["maxNodes", 4];
     }
 
@@ -822,7 +838,7 @@ public sealed class LevelSimulation
         LampTarget = ClampLampTarget(LampTarget);
         BuildPressures();
         _entry = Snapshot();
-        RestartCurrent();
+        ResetDayState();
     }
 
     /// <summary>
@@ -838,17 +854,29 @@ public sealed class LevelSimulation
         int marker = cell[1] * GridSize + cell[0];
         int spot = Fits(def, marker) ? marker : -1;
         if (spot < 0 && pane != null)
-            for (int y = pane.Y; y < pane.Y + pane.Size && spot < 0; y++)
-                for (int x = pane.X; x < pane.X + pane.Size && spot < 0; x++)
+            for (int y = pane.Y; y + def.Height <= pane.Y + pane.Size && spot < 0; y++)
+                for (int x = pane.X; x + def.Width <= pane.X + pane.Size && spot < 0; x++)
                     if (x < GridSize && y < GridSize && Fits(def, y * GridSize + x)) spot = y * GridSize + x;
         if (spot < 0)
         {
             for (int y = cell[1]; y < cell[1] + def.Height && y < GridSize; y++)
                 for (int x = cell[0]; x < cell[0] + def.Width && x < GridSize; x++)
-                    if (AnchorOf(y * GridSize + x) is var a && a >= 0) Clear(a);
+                    {
+                        int a = AnchorOf(y * GridSize + x);
+                        if (a < 0 || _slots[a] is { Species: SpeciesIds.Sun } or { Column: true }) continue;
+                        string? species = _slots[a]?.Species ?? _remains[a]?.Species;
+                        _events.Add(new LevelEvent(_slots[a] == null ? LevelEventKind.RemainsCleared : LevelEventKind.Displaced, a, species));
+                        Clear(a);
+                    }
+            if (!Fits(def, marker))
+            {
+                _events.Add(new LevelEvent(LevelEventKind.Displaced, Species: def.Id, Text: "blocked"));
+                return;
+            }
             spot = marker;
         }
-        Place(spot, new LevelPlant(Species: def.Id, Day: Level.Number));
+        int goalPane = Level.Goal.All.Any(c => c.Type == Conditions.BreakPane && c.Pane == at.Pane) ? at.Pane : 0;
+        Place(spot, new LevelPlant(Species: def.Id, Day: Level.Number, Pane: goalPane));
         _events.Add(new LevelEvent(LevelEventKind.Planted, spot, def.Id));
     }
 
@@ -859,6 +887,10 @@ public sealed class LevelSimulation
     public void StartDay(LevelDefinition day)
     {
         if (day == null || !day.IsValidFor(GridSize)) throw new ArgumentException("Invalid level.", nameof(day));
+        ValidateOpening(day);
+        (_lampX, _lampY) = (0, 0);
+        LampTarget = 0;
+        Direction = BeamDirection.East;
         Level = day;
         ClearAll();
         _broken.Clear();
@@ -869,7 +901,6 @@ public sealed class LevelSimulation
         {
             int slot = s.Y * GridSize + s.X;
             var def = Campaign.Get(s.Species);
-            if (!Fits(def, slot)) continue;
             Place(slot, new LevelPlant(s.Stage, s.Growth, 0, false, 0, def.Id, s.RootAge, s.Charge, s.Nodes, s.Buds, 0, s.Column, day.Number - 1));
         }
         foreach (var s in opening.Vines)
@@ -882,6 +913,26 @@ public sealed class LevelSimulation
         RewardPoints = opening.Points;
         AddSeeds(day);
         BeginDay();
+    }
+
+    private void ValidateOpening(LevelDefinition day)
+    {
+        if (day.Opening == null) return;
+        var occupied = new HashSet<int>();
+        foreach (var plant in day.Opening.Plants)
+        {
+            var def = Campaign.Get(plant.Species);
+            string location = $"Day {day.Number}: opening {plant.Species} at ({plant.X}, {plant.Y})";
+            if (plant.X < 0 || plant.Y < 0 || plant.X > GridSize - def.Width || plant.Y > GridSize - def.Height)
+                throw new InvalidOperationException($"{location} extends outside the field.");
+            for (int y = plant.Y; y < plant.Y + def.Height; y++)
+                for (int x = plant.X; x < plant.X + def.Width; x++)
+                {
+                    int slot = y * GridSize + x;
+                    if (IsReserved(day, slot) && !(plant.Column && plant.Species == SpeciesIds.Bamboo)) throw new InvalidOperationException($"{location} covers a reserved marker at ({x}, {y}).");
+                    if (!occupied.Add(slot)) throw new InvalidOperationException($"{location} overlaps another opening plant at ({x}, {y}).");
+                }
+        }
     }
 
     private Entry Snapshot() => new((LevelPlant?[])_slots.Clone(), (LevelRemains?[])_remains.Clone(),
@@ -902,6 +953,12 @@ public sealed class LevelSimulation
         (_lampX, _lampY) = _entry.Lamp;
         LampTarget = _entry.LampTarget;
         Direction = _entry.Direction;
+        _events.Clear();
+        ResetDayState();
+    }
+
+    private void ResetDayState()
+    {
         ElapsedSeconds = 0;
         Status = LevelRunStatus.Playing;
         BudsMadeToday = 0;
@@ -909,7 +966,6 @@ public sealed class LevelSimulation
         _deaths.Clear();
         _earned.Clear();
         foreach (var p in _pressures) p.Reset();
-        _events.Clear();
         Changed();
     }
 }

@@ -11,7 +11,7 @@ namespace OneBeam.Levels;
 /// </summary>
 public sealed record InterfaceSettings(
     double HoursPerDay = 24,
-    bool AutoCardsForLitPlants = true,
+    bool AutoCardsForLitPlants = false,
     bool CloseCardsOnSpeedChange = true,
     double StuckMessageSeconds = 1.5,
     double MessageSeconds = 2.3,
@@ -19,7 +19,8 @@ public sealed record InterfaceSettings(
     double ClockLateHours = 3,
     int[]? ClockMilestoneHours = null,
     string? PlantSpecies = null,
-    double RoomLoopDb = -22)
+    double RoomLoopDb = -22,
+    double CardHoverGraceSeconds = 0.6)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).

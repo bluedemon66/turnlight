@@ -26,10 +26,117 @@ public partial class ChamberView : Node3D
     private const int PanelsPerRing = 11;
 
     public int GridSize { get; private set; } = 5;
+    public Vector2 BeamHalf { get; private set; }
+    private Transform3D _normalCamera;
+    public void RestoreCamera() => Camera.Transform = _normalCamera;
+
+    public void LookUp(float t)
+    {
+        var top = _normalCamera.LookingAt(new Vector3(0, DomeRadius, 0), Vector3.Up);
+        float weight = Mathf.Clamp(Mathf.Min(t * 3, (1 - t) * 3), 0, 1);
+        Camera.Transform = _normalCamera.InterpolateWith(top, weight);
+    }
+
+    public void PullBack(float t) =>
+        Camera.Transform = _normalCamera.Translated(new Vector3(0, 3, 4) * t);
+
     public Camera3D Camera { get; private set; } = null!;
+
+    private readonly MeshInstance3D[] _paneShafts = new MeshInstance3D[3];
+    private ShaderMaterial? _paneBeamMaterial;
+    private Vector4[] _directRegions = Array.Empty<Vector4>();
+    private Vector4[] _weakRegions = Array.Empty<Vector4>();
+
+    public void SetBlueprintStage(bool experiment)
+    {
+        GetNode<MeshInstance3D>("Blueprint").Visible = experiment;
+        _environment.BackgroundColor = CyanoLook.Deep * (experiment ? .82f : .7f);
+        foreach (var material in new[] { _stone, _soil })
+            material.SetShaderParameter("washed_stage", !experiment);
+    }
+
+    public void SetPrintLight(Vector4[] direct, Vector4[] weak)
+    {
+        if (!_directRegions.SequenceEqual(direct))
+        {
+            _directRegions = direct;
+            for (int i = 0; i < _paneShafts.Length; i++)
+            {
+                if (i >= direct.Length)
+                {
+                    if (_paneShafts[i] != null) _paneShafts[i].Visible = false;
+                    continue;
+                }
+                if (_paneShafts[i] == null)
+                {
+                    if (_paneBeamMaterial == null)
+                    {
+                        _paneBeamMaterial = (ShaderMaterial)_beamMaterial.Duplicate();
+                        _paneBeamMaterial.SetShaderParameter("direct_shaft", true);
+                        _paneBeamMaterial.SetShaderParameter("energy", .24f);
+                    }
+                    _paneShafts[i] = new MeshInstance3D { Mesh = new ImmediateMesh(), MaterialOverride = _paneBeamMaterial,
+                        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                    AddChild(_paneShafts[i]);
+                }
+                var region = direct[i];
+                var floor = new Vector3(region.X, .01f, region.Y);
+                float height = Mathf.Sqrt(Mathf.Max(1, DomeRadius * DomeRadius -
+                    Mathf.Pow(region.X / DomeWidth, 2) - region.Y * region.Y));
+                var top = new Vector3(region.X, height, region.Y);
+                WriteShaft((ImmediateMesh)_paneShafts[i].Mesh!, _paneBeamMaterial!, top, floor,
+                    Vector2.Right, new Vector2(region.Z, region.W) * .85f, .8f);
+                _paneShafts[i].Visible = true;
+            }
+            SetRegions("direct", direct, 3);
+        }
+        if (!_weakRegions.SequenceEqual(weak))
+        {
+            _weakRegions = weak;
+            SetRegions("weak", weak, 8);
+        }
+    }
+
+    private void SetRegions(string kind, Vector4[] regions, int capacity)
+    {
+        var padded = new Vector4[capacity];
+        regions.CopyTo(padded, 0);
+        foreach (var material in new[] { _stone, _soil })
+        {
+            material.SetShaderParameter(kind + "_regions", padded);
+            material.SetShaderParameter(kind + "_count", regions.Length);
+        }
+    }
 
     private ShaderMaterial _stone = null!, _soil = null!, _glass = null!, _beamMaterial = null!;
     private readonly ImmediateMesh _beamMesh = new();
+    private Godot.Environment _environment = null!;
+    private StandardMaterial3D _strutMaterial = null!, _ringMaterial = null!;
+
+    /// <summary>Switch the chamber between the camera look and the cyanotype trial (see <see cref="CyanoLook"/>).</summary>
+    public void ApplyLook()
+    {
+        bool cyano = CyanoLook.On;
+        foreach (var m in new[] { _stone, _soil })
+        {
+            m.SetShaderParameter("cyano", cyano ? 1f : 0f);
+            m.SetShaderParameter("cyano_grain", CyanoLook.Grain);
+            m.SetShaderParameter("grid_half", GridSize * .5f);
+        }
+        _soil.SetShaderParameter("cyano_soil", 1f);
+        _environment.BackgroundColor = cyano ? CyanoLook.Deep * .82f : new Color(.012f, .016f, .024f);
+        _strutMaterial.AlbedoColor = cyano ? new Color(.3f, .47f, .66f) : new Color(.085f, .1f, .13f);
+        _ringMaterial.AlbedoColor = cyano ? new Color(.2f, .36f, .56f) : new Color(.07f, .075f, .085f);
+        _glass.SetShaderParameter("glass_color", cyano ? new Color(.1f, .24f, .43f) : new Color(.12f, .17f, .26f));
+        _glass.SetShaderParameter("base_alpha", cyano ? .05f : .55f);
+        _beamMaterial.SetShaderParameter("energy", cyano ? .42f : .3f);
+        _beamMaterial.SetShaderParameter("cyano", cyano);
+        // On the print the dome is a line drawing: thin pale lines instead of solid struts and ring.
+        GetNode<MeshInstance3D>("Struts").Visible = !cyano;
+        GetNode<MeshInstance3D>("BaseRing").Visible = !cyano;
+        GetNode<MeshInstance3D>("Blueprint").Visible = cyano;
+        _glass.SetShaderParameter("droplet_color", cyano ? new Color(.5f, .66f, .82f) : new Color(.62f, .7f, .8f));
+    }
     private readonly List<(Vector3 A, Vector3 B)> _struts = new();
 
     public Vector2 BeamCenter { get; private set; }
@@ -58,7 +165,7 @@ public partial class ChamberView : Node3D
 
         AddChild(new WorldEnvironment
         {
-            Environment = new Godot.Environment
+            Environment = _environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
                 BackgroundColor = new Color(.012f, .016f, .024f),
@@ -70,13 +177,14 @@ public partial class ChamberView : Node3D
         AddChild(Camera);
         Camera.Position = new Vector3(0, 3.75f, 4.45f);
         Camera.LookAt(new Vector3(0, -.15f, -.05f), Vector3.Up);
+        _normalCamera = Camera.Transform;
 
         AddChild(new MeshInstance3D { Name = "Floor", Mesh = BuildFloor() });
         AddChild(new MeshInstance3D { Name = "Glass", Mesh = BuildDome(), MaterialOverride = _glass });
         AddChild(new MeshInstance3D
         {
             Name = "Struts", Mesh = BuildStruts(),
-            MaterialOverride = new StandardMaterial3D
+            MaterialOverride = _strutMaterial = new StandardMaterial3D
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 AlbedoColor = new Color(.085f, .1f, .13f)
@@ -87,7 +195,7 @@ public partial class ChamberView : Node3D
             Name = "BaseRing",
             Mesh = new TorusMesh { InnerRadius = DomeRadius - .16f, OuterRadius = DomeRadius + .1f, Rings = 96 },
             Scale = new Vector3(DomeWidth, .45f, 1),
-            MaterialOverride = new StandardMaterial3D
+            MaterialOverride = _ringMaterial = new StandardMaterial3D
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 AlbedoColor = new Color(.07f, .075f, .085f)
@@ -98,6 +206,46 @@ public partial class ChamberView : Node3D
             Name = "Beam", Mesh = _beamMesh, MaterialOverride = _beamMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
+        AddChild(new MeshInstance3D
+        {
+            Name = "Blueprint", Mesh = BuildBlueprint(), Visible = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                VertexColorUseAsAlbedo = true,
+            }
+        });
+        ApplyLook();
+    }
+
+    /// <summary>Cyanotype trial: the dome as a blueprint. Strut centre lines, a double base circle and tick marks.</summary>
+    private ArrayMesh BuildBlueprint()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Lines);
+        void Line(Vector3 a, Vector3 b, float alpha)
+        {
+            st.SetColor(CyanoLook.Pale with { A = alpha });
+            st.AddVertex(a);
+            st.SetColor(CyanoLook.Pale with { A = alpha });
+            st.AddVertex(b);
+        }
+        Vector3 OnRing(float radius, float turn) =>
+            new(DomeWidth * radius * Mathf.Cos(turn), .01f, radius * Mathf.Sin(turn));
+        foreach (var (a, b) in _struts)
+            Line(a, b, a.Y < .01f && b.Y < .01f ? .0f : .65f);
+        const int steps = 144;
+        for (int i = 0; i < steps; i++)
+        {
+            float t0 = Mathf.Tau * i / steps, t1 = Mathf.Tau * (i + 1) / steps;
+            Line(OnRing(DomeRadius, t0), OnRing(DomeRadius, t1), .8f);
+            Line(OnRing(DomeRadius + .14f, t0), OnRing(DomeRadius + .14f, t1), .65f);
+            // A measuring scale around the base: a short tick every 5 degrees, a longer one every 15.
+            if (i % 2 == 0) Line(OnRing(DomeRadius - (i % 6 == 0 ? .22f : .1f), t0), OnRing(DomeRadius, t0), .45f);
+        }
+        return st.Commit();
     }
 
     public Vector3 CellCenter(int slot, float y = 0) =>
@@ -145,6 +293,7 @@ public partial class ChamberView : Node3D
     public void SetBeam(Vector2 center, float angle, Vector2 half)
     {
         BeamCenter = center;
+        BeamHalf = half;
         var axis = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
         // The lamp hangs slightly behind the field, so the shaft leans a little toward the camera.
         var lamp = new Vector3(center.X * .45f, LampHeight, center.Y * .45f - 1.4f);
@@ -196,9 +345,15 @@ public partial class ChamberView : Node3D
 
     private void BuildBeam(Vector3 lamp, Vector3 floorCenter, Vector2 axis, Vector2 half)
     {
+        float top = (lamp.Y - EntryPoint.Y) / lamp.Y;
+        WriteShaft(_beamMesh, _beamMaterial, lamp.Lerp(floorCenter, top), floorCenter, axis, half, top, lamp);
+    }
+
+    private static void WriteShaft(ImmediateMesh mesh, ShaderMaterial material, Vector3 ceiling, Vector3 floorCenter,
+        Vector2 axis, Vector2 half, float top, Vector3? lamp = null)
+    {
         const int sides = 28;
         var across = new Vector2(-axis.Y, axis.X);
-        float top = (lamp.Y - EntryPoint.Y) / lamp.Y;
         var bottomRing = new Vector3[sides + 1];
         var topRing = new Vector3[sides + 1];
         var normals = new Vector3[sides + 1];
@@ -211,24 +366,25 @@ public partial class ChamberView : Node3D
             float ry = Mathf.Sign(sy) * Mathf.Pow(Mathf.Abs(sy), 2f / 3f);
             var offset = axis * rx * half.X + across * ry * half.Y;
             bottomRing[i] = floorCenter + new Vector3(offset.X, .01f, offset.Y);
-            topRing[i] = lamp + (bottomRing[i] - lamp) * top;
+            topRing[i] = lamp is { } source ? source + (bottomRing[i] - source) * top
+                : ceiling + new Vector3(offset.X * top, 0, offset.Y * top);
             normals[i] = new Vector3(offset.X, 0, offset.Y).Normalized();
         }
-        _beamMesh.ClearSurfaces();
-        _beamMesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, _beamMaterial);
+        mesh.ClearSurfaces();
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, material);
         for (int i = 0; i < sides; i++)
         {
             float u0 = (float)i / sides, u1 = (float)(i + 1) / sides;
             void V(Vector3 p, Vector3 n, float u, float v)
             {
-                _beamMesh.SurfaceSetNormal(n);
-                _beamMesh.SurfaceSetUV(new Vector2(u, v));
-                _beamMesh.SurfaceAddVertex(p);
+                mesh.SurfaceSetNormal(n);
+                mesh.SurfaceSetUV(new Vector2(u, v));
+                mesh.SurfaceAddVertex(p);
             }
             V(topRing[i], normals[i], u0, 0); V(topRing[i + 1], normals[i + 1], u1, 0); V(bottomRing[i + 1], normals[i + 1], u1, 1);
             V(topRing[i], normals[i], u0, 0); V(bottomRing[i + 1], normals[i + 1], u1, 1); V(bottomRing[i], normals[i], u0, 1);
         }
-        _beamMesh.SurfaceEnd();
+        mesh.SurfaceEnd();
     }
 
     private ArrayMesh BuildFloor()

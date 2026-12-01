@@ -24,6 +24,8 @@ internal static class CampaignChecks
         (N, R, C, D) = (loaded.GridSize, loaded.Rules, loaded.Campaign, loaded.Days);
         if (Environment.GetEnvironmentVariable("CAMPAIGN_REPORT") == "1") { Report(); return; }
         Data();
+        OpeningRules();
+        MarkerBlockers();
         RootAge();
         Harvest();
         Lantern();
@@ -64,6 +66,80 @@ internal static class CampaignChecks
         Check(D[1].ClearField && D[1].Seeds![SpeciesIds.Base] == 3 && D[1].TargetVitality == 105, "day 2 is the standard level on a cleared field");
         Check(D[3].Seeds![SpeciesIds.Lantern] == 1 && D[4].Seeds![SpeciesIds.Bamboo] == 1 && D[5].Seeds![SpeciesIds.Sun] == 1 && D[9].Seeds![SpeciesIds.Bodhi] == 1,
             "new species arrive on days 4, 5, 6 and 10");
+    }
+
+    private static void OpeningRules()
+    {
+        foreach (var day in D)
+        {
+            var sim = Start(day);
+            Check(sim.Level.ReserveMarkers == (day.Number >= 6), "marker reservation schedule");
+            Check(sim.Slots.Count(p => p != null) == (day.Opening?.Plants.Count ?? 0) + day.PlantAt.Count,
+                "a fresh start installs every opening plant and scheduled seed");
+            Check(Enumerable.Range(0, sim.SlotCount).Where(i => sim.InBeam(i, 0, 0, BeamDirection.SouthEast))
+                .SequenceEqual(Enumerable.Range(0, day.LightRange).Select(i => i * (N + 1))), "full diagonal beam footprint");
+        }
+        var field = Start(Quiet(D[5]) with { Seeds = new() { [SpeciesIds.Sun] = 1 } });
+        Check(field.IsReserved(9) && !field.IsReserved(3) && !field.TryPlant(3, SpeciesIds.Sun), "reservation includes the whole proposed footprint");
+        foreach (var invalid in new[] {
+            new[] { new StartPlant(SpeciesIds.Base, 4, 1) },
+            new[] { new StartPlant(SpeciesIds.Base, 5, 0) },
+            new[] { new StartPlant(SpeciesIds.Bamboo, 1, 0), new StartPlant(SpeciesIds.Base, 1, 1) } })
+        {
+            bool rejected = false;
+            try { Start(Quiet(D[5], invalid)); }
+            catch (InvalidOperationException) { rejected = true; }
+            Check(rejected, "invalid opening rejected");
+        }
+        var later = Start(D[7] with { Opening = D[7].Opening! with { Points = 10, Seeds = new() { [SpeciesIds.Base] = 1 } } });
+        later.Advance(.1);
+        Check(later.Status == LevelRunStatus.Playing && !later.IsPaneBroken(2), "day 8 starts with pane 2 whole");
+        Check(!later.CanSow(SpeciesIds.Base) && !later.TryPlant(4, SpeciesIds.Base) && !later.TryBuySeed(SpeciesIds.Base) &&
+            !later.CanHarvest(10) && !later.TryHarvest(10), "carried inventory and mothers cannot supply seeds after the experiment");
+        var pressure = new FogPressure(D[8] with { Fog = D[8].Fog.Select(f => f with
+            { Vents = f.Vents.Concat(new[] { "right" }).ToArray() }).ToArray() }, N);
+        var events = new List<LevelEvent>();
+        pressure.Advance(later, 0, D[8].DurationSeconds, events);
+        Check(events.Where(e => e.Kind == LevelEventKind.FogStarted).Select(e => e.Text)
+            .SequenceEqual(new[] { "top", "left" }), "each single fog uses its own first vent");
+        var fogs = D[8].Fog;
+        Check(fogs.Count == 2 && fogs[0].AtHour == 3 && fogs[0].Vents.Single() == "top" &&
+            fogs[1].AtHour == 15 && fogs[1].Vents.Single() == "left", "day 9 fog schedule");
+    }
+
+    private static void MarkerBlockers()
+    {
+        LevelSimulation Carry(params StartPlant[] plants)
+        {
+            var sim = Start(Quiet(D[5], plants) with { ReserveMarkers = false, DurationSeconds = .1 });
+            sim.Advance(.1);
+            Check(sim.TryStartNext(D[6]), "carry blockers onto the reserved field");
+            return sim;
+        }
+        var old = Start(Quiet(D[2], new StartPlant(SpeciesIds.Base, 4, 4)));
+        old.Advance(old.Level.DurationSeconds);
+        Check(old.Remains[24] != null, "darkness leaves remains before the day change");
+        for (int index = 3; index <= 5; index++)
+        {
+            Check(old.TryStartNext(Quiet(D[index])), "advance until remains expire");
+            if (index < 5) old.Advance(old.Level.DurationSeconds);
+        }
+        Check(old.TakeEvents().Any(e => e is { Kind: LevelEventKind.RemainsCleared, Slot: 24 }), "expired remains announce their removal at day start");
+        var marker = new StartPlant(SpeciesIds.Bamboo, 4, 3);
+        var beside = new StartPlant(SpeciesIds.Base, 3, 4);
+        var sim = Carry(marker);
+        Check(sim.Slots[18] is { Pane: 1 } && sim.Slots[19] is { Pane: 0 }, "use the free footprint beside an occupied marker");
+        sim = Carry(marker, beside);
+        Check(sim.Slots[19] is { Pane: 1 } && sim.Remains[19] == null &&
+            sim.TakeEvents().Count(e => e.Kind == LevelEventKind.Displaced && e.Slot == 19 && e.Species == SpeciesIds.Bamboo) == 1,
+            "displace a two-cell blocker once without leaving remains");
+        foreach (var protectedPlant in new[] { marker with { Column = true }, new StartPlant(SpeciesIds.Sun, 3, 3) })
+        {
+            sim = protectedPlant.Column ? Carry(protectedPlant, beside) : Carry(protectedPlant);
+            Check(sim.Slots[sim.AnchorOf(19)]?.Species == protectedPlant.Species &&
+                sim.TakeEvents().Any(e => e is { Kind: LevelEventKind.Displaced, Slot: -1, Text: "blocked" }),
+                "protected plants survive a blocked auto-plant");
+        }
     }
 
     private static void RootAge()
@@ -157,14 +233,17 @@ internal static class CampaignChecks
 
     private static void Panes()
     {
-        var day = Quiet(D[6], new StartPlant(SpeciesIds.Sun, 2, 1) { Buds = 3 },
-            new StartPlant(SpeciesIds.Bamboo, 4, 3) { Stage = GrowthStage.Normal, Nodes = 5 }) with
+        var sim = Start(D[6]);
+        int sun = sim.NewestOf(SpeciesIds.Sun);
+        Check(sim.TryGiveBud(sun, 3) && sim.Slots[3]!.Nodes == 4 && !sim.IsPaneBroken(2), "old bamboo stays capped under pane 2");
+        Check(sim.TakeEvents().Any(e => e.Kind == LevelEventKind.Planted && e.Slot == 19), "day-start planting is observable");
+        sim.RestartCurrent();
+        Check(!sim.TakeEvents().Any() && sim.Slots[19]!.Pane == 1, "restart restores the assigned pane and clears events");
+        while (sim.Status == LevelRunStatus.Playing)
         {
-            Win = D[6].Win, LampOver = SpeciesIds.Sun,
-        };
-        var sim = Start(day);
-        Check(sim.LightAt(18) == LightTier.None, "no direct light before the pane breaks");
-        Check(sim.TryGiveBud(7, 19), "give a bud to the bamboo under pane 1");
+            sim.TryGiveBud(sun, 19);
+            sim.Advance(.5);
+        }
         Check(sim.IsPaneBroken(1) && sim.Slots[19] is { Column: true, Nodes: 6 } && sim.Status == LevelRunStatus.Won,
             "6 nodes break pane 1: the bamboo becomes a column and day 7 is won");
         Check(new[] { 18, 19, 23, 24 }.All(c => sim.LightAt(c) == LightTier.Direct), "direct light on the 2×2 below the pane");
@@ -177,18 +256,19 @@ internal static class CampaignChecks
 
     private static void Buds()
     {
-        var day = Quiet(D[6], new StartPlant(SpeciesIds.Sun, 2, 1), new StartPlant(SpeciesIds.Base, 0, 0) { RootAge = 3 }) with { LampOver = SpeciesIds.Sun };
+        var day = Quiet(D[6], new StartPlant(SpeciesIds.Sun, 2, 1), new StartPlant(SpeciesIds.Base, 1, 0) { RootAge = 3 }) with { LampOver = SpeciesIds.Sun };
         var sim = Start(day);
         Check(sim.LampPosition == new Vector2(2, 1) && sim.Direction == BeamDirection.South, "the fixed lamp stops over the sun flower");
         sim.Advance(10.01);
         Check(sim.Slots[7] is { Buds: 1 } && sim.BudsMadeToday == 1, "a bud every 30 growth");
         sim.Advance(11);
-        var wilted = sim.Slots[0]!;
+        var wilted = sim.Slots[1]!;
         Check(wilted.Wilted && sim.Slots[7]!.Buds == 2, "the far mother has wilted (3.15 a second at root age 3)");
-        Check(sim.TryGiveBud(7, 0), "give it a bud from afar");
-        var healed = sim.Slots[0]!;
-        Check(!healed.Wilted && Math.Abs(healed.Darkness - (wilted.Darkness - 36)) < 1e-6 && healed.SeedsProduced > wilted.SeedsProduced,
-            "a bud takes 36 darkness away and adds 45 growth (here: seeds)");
+        Check(sim.TryGiveBud(7, 1), "give it a bud from afar");
+        var healed = sim.Slots[1]!;
+        Check(!healed.Wilted && Math.Abs(healed.Darkness - (wilted.Darkness - 36)) < 1e-6 && healed.SeedsProduced == 0 && healed.Growth == Math.Min(R.FirstSeedGrowth, R.BudGrowth),
+            "a bud takes 36 darkness away and adds 45 growth up to the next seed threshold");
+        Check(!sim.TakeEvents().Any(e => e.Kind == LevelEventKind.SeedMade), "later mothers emit no seeds");
         sim.Advance(30);
         Check(sim.Slots[7]!.Buds == 3, "at most 3 buds held");
     }
@@ -197,9 +277,21 @@ internal static class CampaignChecks
     {
         var sim = Start(D[9]);
         Check(!sim.TryPlant(2, SpeciesIds.Bodhi), "a vine only goes on a column");
-        Check(sim.TryPlant(5, SpeciesIds.Bodhi) && sim.Vines[0] != null && sim.VineCap(0) == 13, "on the 10-node column at A1 it must climb 13 nodes");
-        sim.Advance(70);
-        Check(sim.VineReachedLamp && sim.Status == LevelRunStatus.Won, "in direct light it winds round the lamp and wins day 10");
+        Check(sim.TryPlant(5, SpeciesIds.Bodhi) && sim.VineCap(0) == 13, "the A1 column supports a 13-node vine");
+        var previous = Play(D[8], out _);
+        Check(previous.TryStartNext(D[9]) && previous.TryPlant(0, SpeciesIds.Bodhi), "day 9 carries its A1 column into day 10");
+        previous.Advance(60);
+        Check(previous.Status == LevelRunStatus.Lost && previous.Vines[0] == null, "an unfed vine dies above direct light");
+        previous.RestartCurrent();
+        Check(previous.TryPlant(0, SpeciesIds.Bodhi), "sow again after restart");
+        int buds = 0;
+        while (previous.Status == LevelRunStatus.Playing && previous.ElapsedSeconds < 180)
+        {
+            if (previous.TryGiveBud(previous.NewestOf(SpeciesIds.Sun), 0)) buds++;
+            previous.Advance(.25);
+        }
+        Check(previous.VineReachedLamp && previous.Status == LevelRunStatus.Won, "buds grow the vine to the lamp");
+        Console.WriteLine($"Day 10 vine reached the lamp with {buds} buds.");
     }
 
     private static void RewardsAndShop()
@@ -243,8 +335,7 @@ internal static class CampaignChecks
     {
         if (day.Unlimited)
         {
-            var dark = day with { Opening = day.Opening! with { BrokenPanes = new[] { 1, 2 } } };
-            var sim = Start(dark);
+            var sim = Start(day);
             sim.TryPlant(0, SpeciesIds.Bodhi);
             sim.Advance(60);
             return sim;
@@ -281,7 +372,7 @@ internal static class CampaignChecks
     }
 
     /// <summary>How many plants the bot keeps on each day (the planning's 「养得住的株数」).</summary>
-    internal static int Cap(int day) => new[] { 0, 5, 4, 5, 8, 9, 10, 25, 25, 25, 25 }[Math.Clamp(day, 0, 10)];
+    internal static int Cap(int day) => new[] { 0, 5, 4, 5, 6, 9, 10, 25, 25, 25, 25 }[Math.Clamp(day, 0, 10)];
 
     /// <summary>One moment of the bot: sow, aim the lamp every <paramref name="think"/> seconds, give buds.</summary>
     internal static void Think(LevelSimulation sim, int cap, double t, ref double next, double think = .5)

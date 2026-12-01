@@ -58,6 +58,38 @@ public partial class PlantSprite : Node2D
     /// <summary>No breathing or sway (remains).</summary>
     public bool Still { get; set; }
 
+    /// <summary>Cyanotype trial: how much of its own colour the plant should show (0 print … 1 colour); eased in _Process.</summary>
+    public float Exposure { get; set; }
+    /// <summary>Cyanotype trial: a wilted plant or remains, bleached to a pale shadow.</summary>
+    public bool Ghost { get; set; }
+    public bool Washed { get; set; }
+    public bool KeepGlow { get; set; }
+    public bool Imprint { get; set; }
+    public bool Reveal { get; set; }
+    public float VisibleExposure => Mathf.Max(0, _exposure);
+    private float _wash;
+    private float _exposure = -1, _ghost;
+    private ShaderMaterial? _cyano;
+
+    private void UpdateLook(float delta)
+    {
+        if (!CyanoLook.On)
+        {
+            if (_cyano != null) { Material = null; _cyano = null; _exposure = -1; }
+            return;
+        }
+        if (_cyano == null) Material = _cyano = CyanoLook.PlantMaterial(Phase * .37f);
+        // Colour comes in within about a second and drains more slowly; a new plant starts where it should be.
+        _exposure = _exposure < 0 ? Exposure : Mathf.MoveToward(_exposure, Exposure, delta * (Exposure > _exposure ? 1.1f : .45f));
+        _ghost = Mathf.MoveToward(_ghost, Ghost ? 1 : 0, delta * 1.5f);
+        _wash = Mathf.MoveToward(_wash, Washed && !Reveal ? 1 : 0, delta * .85f);
+        _cyano.SetShaderParameter("exposure", Reveal ? 1f : _exposure);
+        _cyano.SetShaderParameter("washed", Reveal ? 0f : _wash);
+        _cyano.SetShaderParameter("keep_glow", KeepGlow ? 1f : 0f);
+        _cyano.SetShaderParameter("imprint", Imprint);
+        _cyano.SetShaderParameter("ghost", Reveal ? 0f : _ghost);
+    }
+
     public int Index { get; private set; } = -1;
     public bool Finished { get; private set; }
 
@@ -132,6 +164,7 @@ public partial class PlantSprite : Node2D
             }
             _motion = Motion.None;
         }
+        UpdateLook((float)delta);
         QueueRedraw();
     }
 

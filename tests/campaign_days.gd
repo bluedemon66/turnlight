@@ -9,6 +9,7 @@ var game: Node
 var hud: Control
 var bot: Node
 var capture_dir: String
+var normal_pose: Transform3D
 
 
 func _initialize() -> void:
@@ -22,6 +23,7 @@ func _run() -> void:
 	await _frames(3)
 	game = current_scene
 	hud = game.get_node("Hud/Root")
+	normal_pose = root.get_camera_3d().transform
 	bot = load("res://tests/godot/CampaignBot.cs").new()
 	root.add_child(bot)
 
@@ -58,14 +60,21 @@ func _run() -> void:
 				return
 			game.call("SkipStoryForTest")
 			await _frames(2)
+			await _wait(1.6)
+			if not _check(root.get_camera_3d().transform.basis.z.y < normal_pose.basis.z.y, "camera looks up at the lamp"):
+				return
 			await _capture("d09-lamp.png")
 			game.call("SkipStoryForTest")
 			await _wait(0.3)
+			if not _check(root.get_camera_3d().transform.is_equal_approx(normal_pose), "skipping restores the field camera before the result"):
+				return
 			await _capture("d09-win.png")
 		elif day == 10:
 			for i in 4:
 				game.call("SkipStoryForTest")
 				await _frames(2)
+			if not _check(root.get_camera_3d().position.y > normal_pose.origin.y and root.get_camera_3d().position.z > normal_pose.origin.z, "ending pulls up and back on skip"):
+				return
 			if not _check(game.call("EndedForTest"), "day 10 ends the game"):
 				return
 			await _capture("d10-end.png")
@@ -85,6 +94,19 @@ func _run() -> void:
 			return
 		await _capture("d%02d-lose.png" % day)
 
+	game.call("JumpToDayForTest", 6)
+	if not _check(root.get_camera_3d().transform.is_equal_approx(normal_pose) and not game.call("EndedForTest") and not game.call("StoryRunningForTest"), "jump resets ending and camera"):
+		return
+	bot.call("Begin")
+	bot.call("Play", game, 400.0)
+	await _frames(2)
+	if not _check(game.call("StoryRunningForTest"), "second turning scene starts"):
+		return
+	game.call("JumpToDayForTest", 3)
+	hud.get_node("Pause").pressed.emit()
+	await _frames(4)
+	if not _check(not game.call("StoryRunningForTest") and game.call("DayForTest") == 3 and game.call("ElapsedSeconds") > 0, "jump cancels turning and the day 3 clock runs"):
+		return
 	print("PASS campaign days")
 	quit(0)
 
