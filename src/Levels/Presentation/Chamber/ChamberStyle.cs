@@ -5,33 +5,22 @@ namespace OneBeam.Levels.Presentation.Chamber;
 /// <summary>Colors, fonts and widget factories for the camera-feed interface.</summary>
 public static class ChamberStyle
 {
-    public static Color Gold => CyanoLook.On ? CyanoLook.Pale : new("d6b47c");
-    public static Color GoldDim => CyanoLook.On ? CyanoLook.Pale with { A = .45f } : new(.84f, .7f, .48f, .45f);
-    public static Color Cream => CyanoLook.On ? CyanoLook.Pale : new("efe5cf");
-    public static Color Muted => CyanoLook.On ? new(.62f, .74f, .86f) : new("98a0ad");
-    public static Color Warn => new("e0826b");
-    public static Color Engrave => CyanoLook.On ? CyanoLook.Pale with { A = .7f } : new(.84f, .72f, .5f, .7f);
-    public static Color Panel => CyanoLook.On ? CyanoLook.Deep with { A = .55f } : new(.025f, .035f, .055f, .74f);
-    public static Color Track => CyanoLook.On ? CyanoLook.Deep.Darkened(.3f) with { A = .8f } : new(.13f, .15f, .2f, .9f);
+    public static readonly Color Gold = new("d6b47c");
+    public static readonly Color GoldDim = new(.84f, .7f, .48f, .45f);
+    public static readonly Color Cream = new("efe5cf");
+    public static readonly Color Muted = new("98a0ad");
+    public static readonly Color Warn = new("e0826b");
+    public static readonly Color Engrave = new(.84f, .72f, .5f, .7f);
+    public static readonly Color Panel = new(.025f, .035f, .055f, .74f);
+    public static readonly Color Track = new(.13f, .15f, .2f, .9f);
 
-    public static Color Growth => CyanoLook.On ? CyanoLook.Warm : Gold;
-    public static Color Shade(Color original) => CyanoLook.On ? CyanoLook.Deep with { A = original.A } : original;
-    private static Color PrimaryInk => CyanoLook.On ? CyanoLook.Deep : new Color("1a140c");
-
-    public static Font Serif => CyanoLook.On ? BlueprintFont : CameraFont;
-    private static readonly Font BlueprintFont = new SystemFont
-    {
-        FontNames = new[] { "Microsoft YaHei UI Light", "Microsoft YaHei Light", "DengXian Light", "PingFang SC", "Noto Sans SC", "sans-serif" },
-        Antialiasing = TextServer.FontAntialiasing.Gray,
-    };
-
-    private static readonly Font CameraFont = new SystemFont
+    public static readonly Font Serif = new SystemFont
     {
         FontNames = new[] { "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", "serif" },
         Antialiasing = TextServer.FontAntialiasing.Gray,
     };
 
-    public static Font Mono { get; } = new SystemFont
+    public static readonly Font Mono = new SystemFont
     {
         FontNames = new[] { "Consolas", "Cascadia Mono", "Courier New", "monospace" },
     };
@@ -42,7 +31,7 @@ public static class ChamberStyle
         label.AddThemeFontOverride("font", font ?? Serif);
         label.AddThemeFontSizeOverride("font_size", size);
         label.AddThemeColorOverride("font_color", color);
-        label.AddThemeColorOverride("font_shadow_color", CyanoLook.On ? CyanoLook.Deep with { A = .6f } : new Color(0, 0, 0, .7f));
+        label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, .7f));
         label.AddThemeConstantOverride("shadow_offset_x", 0);
         label.AddThemeConstantOverride("shadow_offset_y", 1);
         label.AddThemeConstantOverride("shadow_outline_size", 4);
@@ -54,13 +43,13 @@ public static class ChamberStyle
         var button = new Button { Name = name, Text = text, FocusMode = Control.FocusModeEnum.None };
         button.AddThemeFontOverride("font", Serif);
         button.AddThemeFontSizeOverride("font_size", size);
-        button.AddThemeColorOverride("font_color", primary ? PrimaryInk : Cream);
-        button.AddThemeColorOverride("font_hover_color", primary ? PrimaryInk : Colors.White);
-        button.AddThemeColorOverride("font_pressed_color", primary ? PrimaryInk : Gold);
+        button.AddThemeColorOverride("font_color", primary ? new Color("1a140c") : Cream);
+        button.AddThemeColorOverride("font_hover_color", primary ? new Color("1a140c") : Colors.White);
+        button.AddThemeColorOverride("font_pressed_color", primary ? new Color("1a140c") : Gold);
         button.AddThemeColorOverride("font_disabled_color", Muted with { A = .5f });
         button.AddThemeStyleboxOverride("normal", Box(primary ? Gold : Panel, Gold));
-        button.AddThemeStyleboxOverride("hover", Box(primary ? Gold.Lightened(.15f) : Shade(new Color(.06f, .07f, .1f, .85f)), Gold.Lightened(.2f)));
-        button.AddThemeStyleboxOverride("pressed", Box(primary ? Gold.Darkened(.1f) : Shade(new Color(.1f, .09f, .06f, .9f)), Gold));
+        button.AddThemeStyleboxOverride("hover", Box(primary ? Gold.Lightened(.15f) : new Color(.06f, .07f, .1f, .85f), Gold.Lightened(.2f)));
+        button.AddThemeStyleboxOverride("pressed", Box(primary ? Gold.Darkened(.1f) : new Color(.1f, .09f, .06f, .9f), Gold));
         button.AddThemeStyleboxOverride("disabled", Box(Panel with { A = .4f }, GoldDim with { A = .25f }));
         button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
         return button;
@@ -87,7 +76,7 @@ public partial class MeterBar : Control
 {
     public float Value { get; set; }
     public float Mark { get; set; } = -1;
-    public Color Fill { get; set; } = ChamberStyle.Growth;
+    public Color Fill { get; set; } = ChamberStyle.Gold;
 
     public MeterBar() => MouseFilter = MouseFilterEnum.Ignore;
 
@@ -124,8 +113,7 @@ public partial class CameraFrame : Control
     public override void _Draw()
     {
         var c = ChamberStyle.Cream with { A = .75f };
-        float inset = CyanoLook.On ? 26 : 14, arm = CyanoLook.On ? 13 : 34;
-        float gap = CyanoLook.On ? 4 : 0, width = CyanoLook.On ? 1 : 2;
+        const float inset = 14, arm = 34;
         var s = Size;
         foreach (var (corner, dir) in new[]
         {
@@ -135,8 +123,8 @@ public partial class CameraFrame : Control
             (new Vector2(s.X - inset, s.Y - inset), new Vector2(-1, -1)),
         })
         {
-            DrawLine(corner + new Vector2(dir.X * gap, 0), corner + new Vector2(dir.X * arm, 0), c, width);
-            DrawLine(corner + new Vector2(0, dir.Y * gap), corner + new Vector2(0, dir.Y * arm), c, width);
+            DrawLine(corner, corner + new Vector2(dir.X * arm, 0), c, 2);
+            DrawLine(corner, corner + new Vector2(0, dir.Y * arm), c, 2);
         }
         // Rule under the level name and divider before the timer.
         DrawLine(new Vector2(40, 96), new Vector2(176, 96), ChamberStyle.GoldDim, 1);

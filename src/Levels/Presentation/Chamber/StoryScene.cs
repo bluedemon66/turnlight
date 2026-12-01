@@ -11,10 +11,7 @@ namespace OneBeam.Levels.Presentation.Chamber;
 /// </summary>
 public partial class StoryScene : Control
 {
-    public enum PrintEffect { None, Wash, Bleach }
-
-    public sealed record Step(double Seconds, string Caption, Color Cover, bool Noise = false, Action? Enter = null, bool Big = false, Action<float>? Animate = null, Color? FromCover = null,
-        PrintEffect Effect = PrintEffect.None, Color? Ink = null);
+    public sealed record Step(double Seconds, string Caption, Color Cover, bool Noise = false, Action? Enter = null, bool Big = false, Action<float>? Animate = null, Color? FromCover = null);
 
     private readonly ColorRect _cover;
     private readonly StaticNoise _noise;
@@ -89,22 +86,6 @@ public partial class StoryScene : Control
         }
         var step = _steps[_index];
         _cover.Color = step.FromCover ?? step.Cover;
-        if (step.Effect != PrintEffect.None && CyanoLook.On)
-        {
-            var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/cyano_story.gdshader") };
-            material.SetShaderParameter("grain", CyanoLook.Grain);
-            material.SetShaderParameter("bleach", step.Effect == PrintEffect.Bleach);
-            _cover.Color = Colors.White;
-            _cover.Material = material;
-        }
-        else if (_cover.Material != null) _cover.Material = null;
-        if (CyanoLook.On)
-        {
-            var label = step.Big ? _title : _caption;
-            label.AddThemeColorOverride("font_color", step.Ink ?? CyanoLook.Pale);
-            label.AddThemeColorOverride("font_shadow_color", step.Ink.HasValue
-                ? Colors.Transparent : CyanoLook.Deep with { A = .6f });
-        }
         _noise.Visible = step.Noise;
         _title.Text = step.Big ? step.Caption : "";
         _caption.Text = step.Big ? "" : step.Caption;
@@ -122,8 +103,7 @@ public partial class StoryScene : Control
         {
             float t = (float)(_time / step.Seconds);
             step.Animate?.Invoke(t);
-            if (_cover.Material is ShaderMaterial effect) effect.SetShaderParameter("progress", t);
-            else if (step.FromCover is { } from) _cover.Color = from.Lerp(step.Cover, t);
+            if (step.FromCover is { } from) _cover.Color = from.Lerp(step.Cover, t);
         }
     }
 

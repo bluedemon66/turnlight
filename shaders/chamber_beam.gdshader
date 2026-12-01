@@ -8,9 +8,6 @@ uniform float energy = 0.3;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform float dust_amount = 0.9;
 
-uniform bool cyano = false;
-uniform bool direct_shaft = false;
-
 void fragment() {
 	float core = pow(abs(dot(NORMAL, VIEW)), 1.6);
 	float fade = smoothstep(0.0, 0.12, UV.y) * mix(0.75, 1.0, UV.y) * (1.0 - smoothstep(0.93, 1.0, UV.y) * 0.4);
@@ -19,11 +16,5 @@ void fragment() {
 	float dust = smoothstep(0.8, 0.97, texture(noise, vec2(UV.x * 9.0, UV.y * 6.0) - drift).r);
 	vec3 col = beam_color * energy * core * fade * (0.55 + 0.8 * rays);
 	col += beam_color * dust * dust_amount * core * fade * 0.5;
-	if (cyano) {
-		vec3 gold = vec3(1.0, 0.76, 0.40);
-		float particles = smoothstep(0.66, 0.87, texture(noise, vec2(UV.x * 11.0, UV.y * 9.0) - drift * 2.0).r);
-		float strength = direct_shaft ? fade * mix(0.10, 1.1, UV.y) : fade;
-		col = gold * core * strength * (energy * (0.47 + 0.80 * rays) + particles * 0.62);
-	}
 	ALBEDO = col;
 }

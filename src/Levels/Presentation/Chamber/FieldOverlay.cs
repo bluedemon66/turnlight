@@ -33,24 +33,6 @@ public partial class FieldOverlay : Control
     private readonly Node2D _barLayer = new() { Name = "Bars", ZIndex = 10 };
     private readonly Dictionary<int, PlantStatusBar> _bars = new();
     private readonly List<PlantStatusBar> _fadingBars = new();
-    private sealed class Wash(ColorRect surface)
-    {
-        public ColorRect Surface { get; } = surface;
-        public float Age;
-        public float Drying;
-    }
-
-    private readonly Dictionary<(int Pressure, double X, double Y, double Radius), Wash> _washes = new();
-    private readonly List<(int Slot, ulong Start)> _rings = new();
-    private Shader? _washShader;
-
-    public bool RevealAll { get; set; }
-
-    public void DevelopAt(int slot)
-    {
-        if (CyanoLook.On && slot >= 0) _rings.Add((slot, Time.GetTicksMsec()));
-    }
-
     private Font _serif = null!;
 
     /// <summary>The pit whose card was opened last: its outline and status bar go on top.</summary>
@@ -86,11 +68,6 @@ public partial class FieldOverlay : Control
     {
         _sim = sim;
         SyncPlants(sim);
-        if (CyanoLook.On)
-        {
-            SyncPrintLight(sim);
-            SyncWashes(sim, (float)GetProcessDeltaTime());
-        }
         QueueRedraw();
     }
 
@@ -144,35 +121,28 @@ public partial class FieldOverlay : Control
         int n = sim.GridSize;
         float half = n * .5f;
         var gold = ChamberStyle.Gold;
-        var warm = CyanoLook.On ? CyanoLook.Warm : gold;
-        if (CyanoLook.On)
-        {
-            if (sim.Level.Phase == LevelPhases.Experiment) DrawBlueprintNotes(sim);
-            DrawPlantShadows(sim);
-            DrawDevelopingRings(sim);
-        }
         for (int i = 0; i < n; i++)
         {
             float x = i - (n - 1) * .5f;
             var top = _view.Screen(new Vector3(x, 0, -half - .2f));
-            DrawCentered(((char)('A' + i)).ToString(), top, 24, Inscription(ChamberStyle.Engrave, Hover >= 0 && Hover % n == i, !ShowPanes ? .55f : .31f));
+            DrawCentered(((char)('A' + i)).ToString(), top, 24, ChamberStyle.Engrave);
             var left = _view.Screen(new Vector3(-half - .24f, 0, x));
-            DrawCentered((i + 1).ToString(), left, 24, Inscription(ChamberStyle.Engrave, Hover >= 0 && Hover / n == i, !ShowPanes ? .55f : .31f));
+            DrawCentered((i + 1).ToString(), left, 24, ChamberStyle.Engrave);
         }
 
-        if (!CyanoLook.On) DrawLight(sim);
+        DrawLight(sim);
         if (ShowPanes) DrawPanes(sim);
         DrawFog(sim);
         for (int slot = 0; slot < sim.SlotCount; slot++)
             if (sim.IsReserved(slot))
             {
-                Dashed(_view.PitOutline(slot, .02f), CyanoLook.On ? CyanoLook.Pale with { A = .55f } : Colors.Gray, 1.8f);
-                DrawCentered("保留", _view.Screen(_view.CellCenter(slot)), 14, Inscription(Colors.LightGray, Hover == slot));
+                Dashed(_view.PitOutline(slot, .02f), Colors.Gray, 1.8f);
+                DrawCentered("保留", _view.Screen(_view.CellCenter(slot)), 14, Colors.LightGray);
             }
 
         if (sim.IsLampMoving && sim.Status == LevelRunStatus.Playing)
             foreach (int slot in Footprint(sim, sim.LampTarget))
-                Dashed(_view.PitOutline(slot, .02f), warm with { A = .85f }, 2f);
+                Dashed(_view.PitOutline(slot, .02f), gold with { A = .85f }, 2f);
 
         if (Shoveling && Hover >= 0 && !sim.IsPitEmpty(Hover))
             foreach (int c in sim.CellsOf(sim.AnchorOf(Hover)))
@@ -182,14 +152,14 @@ public partial class FieldOverlay : Control
             for (int i = 0; i < sim.SlotCount; i++)
                 if (sim.Slots[i] is { Column: false } || sim.Vines[i] != null)
                     foreach (int c in sim.CellsOf(i))
-                        Dashed(_view.PitOutline(c, .02f), (CyanoLook.On ? CyanoLook.Warm : new Color(1, .86f, .4f)) with { A = c == Hover ? .95f : .35f }, 1.6f);
+                        Dashed(_view.PitOutline(c, .02f), new Color(1, .86f, .4f, c == Hover ? .95f : .35f), 1.6f);
 
         if (Sowing && Hover >= 0) DrawSowing(sim, gold);
 
         foreach (int slot in Marked)
-            if (slot != Selected) Dashed(_view.PitOutline(slot, .03f), warm with { A = .75f }, 1.8f);
+            if (slot != Selected) Dashed(_view.PitOutline(slot, .03f), gold with { A = .75f }, 1.8f);
         if (Selected >= 0)
-            Dashed(_view.PitOutline(Selected, .03f), warm, 2.4f);
+            Dashed(_view.PitOutline(Selected, .03f), gold, 2.4f);
     }
 
     private void DrawSowing(LevelSimulation sim, Color gold)
@@ -223,7 +193,7 @@ public partial class FieldOverlay : Control
         var seed = PlantCatalog.Get(PlantInfo.ArtOf(sim, SowSpecies)).Art[PlantSprite.Seed];
         var px = new Vector2(h * seed.GetWidth() / seed.GetHeight(), h);
         var at = _view.Screen(_view.CellCenter(Hover, -ChamberView.PitDepth));
-        DrawTextureRect(seed, new Rect2(at - new Vector2(px.X * .5f, px.Y * .85f), px), false, (CyanoLook.On ? CyanoLook.Pale : Colors.White) with { A = .45f });
+        DrawTextureRect(seed, new Rect2(at - new Vector2(px.X * .5f, px.Y * .85f), px), false, new Color(1, 1, 1, .45f));
     }
 
     /// <summary>Direct light under broken panes and the weak light of glowing lanterns, as a wash over the pits.</summary>
@@ -249,19 +219,16 @@ public partial class FieldOverlay : Control
             var d = _view.Screen(CellPoint(sim, pane.X - .5, pane.Y + pane.Size - .5));
             bool target = !broken && pane.Id == TargetPane;
             var color = broken ? new Color(1, .9f, .6f, .75f) : target ? new Color(.75f, .9f, 1, .95f) : new Color(.6f, .82f, 1, .55f);
-            if (CyanoLook.On) color = CyanoLook.Pale with { A = color.A };
-            if (target) DrawColoredPolygon(new[] { a, b, c, d }, (CyanoLook.On ? CyanoLook.Pale : new Color(.6f, .82f, 1)) with { A = .1f });
+            if (target) DrawColoredPolygon(new[] { a, b, c, d }, new Color(.6f, .82f, 1, .1f));
             Dashed(new[] { a, b, c, d }, color, broken ? 2.2f : target ? 2.4f : 1.4f);
             string label = broken ? $"破口 {pane.Id}" : $"玻璃 {pane.Id}　{pane.Nodes} 节";
-            DrawCentered(label, (a + b + c + d) * .25f, 16, Inscription(color, Hover >= 0 && Hover % sim.GridSize >= pane.X && Hover % sim.GridSize < pane.X + pane.Size
-                && Hover / sim.GridSize >= pane.Y && Hover / sim.GridSize < pane.Y + pane.Size));
+            DrawCentered(label, (a + b + c + d) * .25f, 16, color);
         }
     }
 
     /// <summary>Fog: a dashed ring and blinking vent while it is announced, a grey area while it covers.</summary>
     private void DrawFog(LevelSimulation sim)
     {
-        var fogInk = CyanoLook.On ? CyanoLook.Pale : FogColor;
         float blink = (Time.GetTicksMsec() / 250) % 2 == 0 ? 1 : .35f;
         foreach (var pressure in sim.Pressures)
             foreach (var area in pressure.Areas)
@@ -275,17 +242,11 @@ public partial class FieldOverlay : Control
                 var vent = _view.Screen(CellPoint(sim, area.X, area.Y));
                 if (area.Warning)
                 {
-                    Dashed(ring, fogInk with { A = .8f }, 1.8f);
-                    if (CyanoLook.On)
-                    {
-                        DrawCircle(vent, 6, fogInk with { A = .60f * blink }, antialiased: true);
-                        DrawColoredPolygon(new[] { vent + new Vector2(-5, -2), vent + new Vector2(0, -11),
-                            vent + new Vector2(5, -2) }, fogInk with { A = .60f * blink });
-                    }
-                    else DrawCircle(vent, 9, ChamberStyle.Warn with { A = .8f * blink });
-                    DrawCentered($"迷雾 {Math.Ceiling(area.SecondsLeft):0} 秒", vent + new Vector2(0, -22), 16, fogInk);
+                    Dashed(ring, FogColor with { A = .8f }, 1.8f);
+                    DrawCircle(vent, 9, ChamberStyle.Warn with { A = .8f * blink });
+                    DrawCentered($"迷雾 {Math.Ceiling(area.SecondsLeft):0} 秒", vent + new Vector2(0, -22), 16, FogColor);
                 }
-                else if (!CyanoLook.On)
+                else
                 {
                     for (int c = 0; c < sim.SlotCount; c++)
                         if (pressure.Covers(c)) DrawColoredPolygon(_view.PitOutline(c, .06f), FogColor with { A = .2f });
@@ -308,142 +269,6 @@ public partial class FieldOverlay : Control
     }
 
     public static (int X, int Y) Step(BeamDirection direction) => LevelSimulation.Step(direction);
-
-    private Color Inscription(Color original, bool near, float idle = .55f) =>
-        !CyanoLook.On ? original : CyanoLook.Pale with { A = near || Sowing || Shoveling ? 1 : idle };
-
-    private void DrawBlueprintNotes(LevelSimulation sim)
-    {
-        var ink = CyanoLook.Pale with { A = .5f };
-        foreach (var (key, text, side) in new[] { ("left", "V-L", -1), ("right", "V-R", 1) })
-        {
-            if (!sim.Campaign.Vents.TryGetValue(key, out var vent)) continue;
-            var at = _view.Screen(CellPoint(sim, vent[0], vent[1]));
-            var label = new Vector2(Mathf.Clamp(at.X + side * 38, 68, Size.X - 68), at.Y - 32);
-            DrawLine(at, label - new Vector2(side * 15, 0), ink, 1, true);
-            DrawCentered(text, label, 12, ink);
-        }
-        var ring = _view.Screen(new Vector3(0, 0, -ChamberView.DomeRadius));
-        var labelAt = ring + new Vector2(136, -15);
-        DrawLine(ring, labelAt - new Vector2(27, 0), ink, 1, true);
-        DrawCentered("Ø 12 000", labelAt, 12, ink);
-        var center = new Vector2(Size.X * .5f, Mathf.Min(Size.Y - 102, _view.Screen(CellPoint(sim, 2, 4.55)).Y));
-        var left = center - new Vector2(119, 0);
-        var right = center + new Vector2(119, 0);
-        DrawLine(left, center - new Vector2(49, 0), ink, 1, true);
-        DrawLine(center + new Vector2(49, 0), right, ink, 1, true);
-        foreach (var end in new[] { left, right })
-            DrawLine(end - Vector2.Down * 5, end + Vector2.Down * 5, ink, 1);
-        DrawCentered("5 × 5　2 500", center, 12, ink);
-    }
-
-    private Vector2[] GroundEllipse(LevelSimulation sim, int slot, float radius, int segments)
-    {
-        var center = FootCenter(sim, slot, -ChamberView.PitDepth);
-        var ring = new Vector2[segments];
-        for (int i = 0; i < segments; i++)
-        {
-            float angle = i * Mathf.Tau / segments;
-            ring[i] = _view.Screen(center + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * radius);
-        }
-        return ring;
-    }
-
-    private void DrawPlantShadows(LevelSimulation sim)
-    {
-        foreach (var (slot, sprite) in _plants)
-        {
-            if (sprite.Ghost || (!RevealAll && sim.TierOf(slot, sim.Light) < LightTier.Standard)) continue;
-            for (int i = 0; i < 6; i++)
-                DrawColoredPolygon(GroundEllipse(sim, slot, .30f - i * .035f, 20),
-                    new Color(.18f, .09f, .04f, .094f * sprite.VisibleExposure));
-        }
-    }
-
-    private void DrawDevelopingRings(LevelSimulation sim)
-    {
-        ulong now = Time.GetTicksMsec();
-        _rings.RemoveAll(r => now - r.Start >= 500);
-        foreach (var (slot, start) in _rings)
-        {
-            float t = (now - start) / 500f;
-            var ring = GroundEllipse(sim, slot, Mathf.Lerp(.2f, .7f, t), 33);
-            ring[^1] = ring[0];
-            DrawPolyline(ring, CyanoLook.Warm with { A = (1 - t) * .85f }, 1.5f, true);
-        }
-    }
-
-    private void SyncPrintLight(LevelSimulation sim)
-    {
-        float offset = (sim.GridSize - 1) * .5f;
-        var direct = sim.Campaign.Panes.Where(p => sim.IsPaneBroken(p.Id)).Take(3)
-            .Select(p => new Vector4(p.X - offset + (p.Size - 1) * .5f, p.Y - offset + (p.Size - 1) * .5f,
-                p.Size * .5f, p.Size * .5f)).ToArray();
-        var weak = Enumerable.Range(0, sim.SlotCount).Where(sim.IsGlowing).Take(8)
-            .Select(slot =>
-            {
-                var center = FootCenter(sim, slot, 0);
-                return new Vector4(center.X, center.Z, 1.5f, 0);
-            }).ToArray();
-        _view.SetPrintLight(direct, weak);
-    }
-
-    private void SyncWashes(LevelSimulation sim, float delta)
-    {
-        var active = new HashSet<(int, double, double, double)>();
-        int index = 0;
-        foreach (var pressure in sim.Pressures)
-        {
-            foreach (var area in pressure.Areas)
-            {
-                if (area.Warning) continue;
-                var key = (index, area.X, area.Y, area.Radius);
-                active.Add(key);
-                if (!_washes.TryGetValue(key, out var wash))
-                {
-                    _washShader ??= GD.Load<Shader>("res://shaders/cyano_wash.gdshader");
-                    var material = new ShaderMaterial { Shader = _washShader };
-                    material.SetShaderParameter("grain", CyanoLook.Grain);
-                    var surface = new ColorRect { Material = material, MouseFilter = MouseFilterEnum.Ignore, ZIndex = 8 };
-                    AddChild(surface);
-                    _washes[key] = wash = new Wash(surface);
-                }
-                wash.Drying = 0;
-            }
-            index++;
-        }
-
-        foreach (var (key, wash) in _washes.ToArray())
-        {
-            if (active.Contains(key)) wash.Age = Mathf.Min(1.2f, wash.Age + delta);
-            else wash.Drying += delta;
-            if (wash.Drying >= 2)
-            {
-                wash.Surface.QueueFree();
-                _washes.Remove(key);
-                continue;
-            }
-
-            var center = _view.Screen(CellPoint(sim, key.X, key.Y));
-            var right = _view.Screen(CellPoint(sim, key.X + key.Radius, key.Y));
-            var back = _view.Screen(CellPoint(sim, key.X, key.Y - key.Radius));
-            var front = _view.Screen(CellPoint(sim, key.X, key.Y + key.Radius));
-            // Invert the ground-plane projection in the shader so the wet edge starts at the vent.
-            float near = front.DistanceTo(center), far = back.DistanceTo(center);
-            float perspective = (far - near) / Mathf.Max(.001f, far + near);
-            var horizontal = right - center;
-            var vertical = (front - center) * (1 + perspective);
-            var extents = (horizontal.Abs() + vertical.Abs()) * (1.12f / Mathf.Max(.15f, 1 + perspective * 1.12f));
-            wash.Surface.Position = center - extents;
-            wash.Surface.Size = extents * 2;
-            var material = (ShaderMaterial)wash.Surface.Material!;
-            material.SetShaderParameter("axis_x", horizontal / extents);
-            material.SetShaderParameter("axis_y", vertical / extents);
-            material.SetShaderParameter("perspective", perspective);
-            material.SetShaderParameter("spread", wash.Age / 1.2f);
-            material.SetShaderParameter("drying", wash.Drying / 2);
-        }
-    }
 
     private void DrawCentered(string text, Vector2 at, int size, Color color)
     {
@@ -473,10 +298,6 @@ public partial class FieldOverlay : Control
     public void ResetPlants()
     {
         foreach (var p in _plants.Values.Concat(_dying).Concat(_remains.Values).Concat(_vines.Values)) p.QueueFree();
-        foreach (var wash in _washes.Values) wash.Surface.QueueFree();
-        _washes.Clear();
-        _rings.Clear();
-        RevealAll = false;
         _remains.Clear();
         _vines.Clear();
         foreach (var b in _bars.Values.Concat(_fadingBars)) b.QueueFree();
@@ -522,20 +343,6 @@ public partial class FieldOverlay : Control
         };
     }
 
-    /// <summary>Cyanotype trial: colour follows light and darkness instead of a tint (see <see cref="CyanoLook"/>).</summary>
-    private void Cyano(LevelSimulation sim, PlantSprite view, LevelPlant plant, int slot)
-    {
-        if (!CyanoLook.On) return;
-        var tier = sim.TierOf(slot, sim.Light);
-        view.Modulate = Colors.White;
-        view.Ghost = plant.Wilted && !RevealAll;
-        view.Reveal = RevealAll;
-        view.Washed = sim.CellsOf(slot).Any(sim.IsFogged);
-        view.KeepGlow = plant.Species is SpeciesIds.Lantern or SpeciesIds.Sun or "pansy_b";
-        view.Exposure = plant.Wilted ? 0 : CyanoLook.ExposureOf(plant.Column || tier >= LightTier.Standard,
-            tier == LightTier.Weak, plant.Darkness, sim.Rules.Stages[(int)plant.Stage].WiltAt);
-    }
-
     /// <summary>Remains in a pit: the dying plant turns into them in place, or they appear (e.g. after a restart).</summary>
     private void SyncRemains(LevelSimulation sim, int slot, LevelRemains remains)
     {
@@ -559,18 +366,8 @@ public partial class FieldOverlay : Control
         view.Stretch = 1;
         view.Fit(_view.CellPixels(slot));
         view.Modulate = view.DarkSeed ? RemainsTint : Tint(sim, slot);
-        if (CyanoLook.On)
-        {
-            float alpha = Mathf.Clamp(.55f - .15f * (sim.Level.Number - remains.Day), .25f, .55f);
-            view.Modulate = Colors.White with { A = alpha };
-            view.Scale = new Vector2(1, .42f);
-            view.Imprint = true;
-            view.Exposure = 0;
-            view.Ghost = true;
-        }
         view.Position = _view.Screen(FootCenter(sim, slot, -ChamberView.PitDepth * .55f));
-        view.ZIndex = CyanoLook.On ? -1 : slot / sim.GridSize;
-        if (CyanoLook.On) view.Position += Vector2.Down * view.VisibleHeight(view.Index) * .21f;
+        view.ZIndex = slot / sim.GridSize;
     }
 
     /// <summary>The remains view in a slot, if any (for tests).</summary>
@@ -618,7 +415,6 @@ public partial class FieldOverlay : Control
             view.Show(PictureOf(plant), animate: !fresh);
             bool lit = sim.TierOf(slot, sim.Light) >= LightTier.Standard;
             view.Modulate = plant.Column ? DirectTint : Tint(sim, slot);
-            Cyano(sim, view, plant, slot);
             view.Position = _view.Screen(FootCenter(sim, slot, -ChamberView.PitDepth * .55f));
             view.ZIndex = slot / sim.GridSize;
             if (sim.Vines[slot] == null) SyncBar(sim, slot, plant, view, lit, fresh);
@@ -657,7 +453,6 @@ public partial class FieldOverlay : Control
         view.Fit(_view.CellPixels(slot) * .8f);
         view.Show(PictureOf(vine), animate: !fresh);
         view.Modulate = DarkTint;
-        Cyano(sim, view, vine, slot);
         view.Position = _view.Screen(FootCenter(sim, slot, -ChamberView.PitDepth * .55f) + new Vector3(.22f, 0, .2f));
         view.ZIndex = slot / sim.GridSize + 1;
         SyncBar(sim, slot, vine, view, false, fresh);

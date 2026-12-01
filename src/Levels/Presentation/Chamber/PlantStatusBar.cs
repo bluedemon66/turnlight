@@ -28,13 +28,13 @@ public partial class PlantStatusBar : Node2D
     private const float Flash = .10f, StageUpTotal = .45f, Sweep = .15f, Rise = 6;
     private const float FadeSeconds = .52f;      // same as the plant sinking into the soil
 
-    private static Color Ring => CyanoLook.On ? CyanoLook.Deep.Darkened(.55f) : new("#020306");
-    private static Color Track => CyanoLook.On ? new(.12f, .24f, .42f) : new("#3A4552");
+    private static readonly Color Ring = new("#020306");
+    private static readonly Color Track = new("#3A4552");
     private static readonly Color Gold = new("#E5B568");
     private static readonly Color PausedGold = new("#C1A36F");
     private static readonly Color Tip = new("#FFE4AC");
-    private static Color Warn => CyanoLook.On ? ChamberStyle.Warn : new("#E25947");
-    private static Color Mark => CyanoLook.On ? CyanoLook.Pale : new("#B7A992");
+    private static readonly Color Warn = new("#E25947");
+    private static readonly Color Mark = new("#B7A992");
 
     // Current rules state, set by Sync.
     private float _growth, _dark, _wiltLine;
@@ -185,7 +185,7 @@ public partial class PlantStatusBar : Node2D
             if (_lit && !_wilted && i >= 0 && i < 2)
                 col = col.Lerp(Tip, (.45f + .55f * pulse) * (1 - i / 2f));
             float f = dark > 0 ? Mathf.Clamp((px + .5f - edge) / Feather + .5f, 0, 1) : 0;
-            col = col.Lerp(ChamberStyle.Shade(Colors.Black), .58f * f);
+            col = col.Lerp(Colors.Black, .58f * f);
             if (dark > 0 && f > 0)
             {
                 float red = _wilted ? 1 : warn;
@@ -196,7 +196,7 @@ public partial class PlantStatusBar : Node2D
             if (px < gx && !_wilted)
             {
                 DrawRect(new Rect2(px, 0, 1, 1), col.Lerp(Colors.White, .18f));
-                DrawRect(new Rect2(px, Height - 1, 1, 1), col.Lerp(ChamberStyle.Shade(Colors.Black), .18f));
+                DrawRect(new Rect2(px, Height - 1, 1, 1), col.Lerp(Colors.Black, .18f));
             }
         }
     }

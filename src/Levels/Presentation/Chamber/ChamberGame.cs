@@ -97,9 +97,6 @@ public partial class ChamberGame : Node
     public string StoryCaptionForTest() => _story.Caption;
     public bool StoryRunningForTest() => _story.Running;
     public void SkipStoryForTest() { if (_story.Running) _story.Skip(); }
-    public int StoryStepForTest() => _story.StepIndex;
-    public int FogStateForTest() => _game.Pressures.SelectMany(p => p.Areas)
-        .Select(a => a.Warning ? 1 : 2).DefaultIfEmpty(0).Max();
     public bool EndedForTest() => _ended;
     public Vector2 BeamHalfForTest() => _view.BeamHalf;
     public void DisplacedForTest(int slot, string species)
@@ -186,9 +183,6 @@ public partial class ChamberGame : Node
 
     public override void _Ready()
     {
-        int? reloadDay = _cyanoReloadDay;
-        _cyanoReloadDay = null;
-        if (!reloadDay.HasValue) CyanoLook.On = OS.GetCmdlineUserArgs().Contains("--cyano");
         _config = LevelDemoConfig.Load(ConfigPath);
         _game = new LevelSimulation(_config.Rules, Days[0], _config.GridSize, _config.Campaign);
         PlantStatusBar.NearWiltDarkness = Ui.NearWiltDarkness;
@@ -209,15 +203,6 @@ public partial class ChamberGame : Node
         _overlay.Species = Ui.PlantSpecies is { Length: > 0 } art && PlantCatalog.Has(art) ? art : null;
         _overlay.SlotPressed += PressSlot;
 
-        _paper = new ColorRect
-        {
-            Name = "CyanoPaper", MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false,
-            Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/cyano_paper.gdshader") }
-        };
-        _paper.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        ((ShaderMaterial)_paper.Material).SetShaderParameter("grain", CyanoLook.Grain);
-        field.AddChild(_paper);
-
         var hud = new CanvasLayer { Name = "Hud", Layer = 2 };
         AddChild(hud);
         var root = new Control { Name = "Root", MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -229,29 +214,8 @@ public partial class ChamberGame : Node
         ResetInterface();
         _sound.SetStage(SoundDirector.StageOf(_game.Level.Number));
 
-        if (reloadDay is { } resumedDay)
-        {
-            JumpToDay(resumedDay);
-            return;
-        }
         foreach (var arg in OS.GetCmdlineUserArgs())
             if (arg.StartsWith("--day=") && int.TryParse(arg[6..], out int day)) JumpToDay(day);
-    }
-
-    private ColorRect _paper = null!;
-    private static int? _cyanoReloadDay;
-
-    /// <summary>Art-direction trial: the cyanotype look (debug key F4, or <c>-- --cyano</c>).</summary>
-    public void SetCyano(bool on)
-    {
-        if (CyanoLook.On == on || _cyanoReloadDay.HasValue) return;
-        _cyanoReloadDay = _game.Level.Number;
-        CyanoLook.On = on;
-        var error = GetTree().ReloadCurrentScene();
-        if (error == Error.Ok) return;
-        _cyanoReloadDay = null;
-        CyanoLook.On = !on;
-        GD.PushError($"Could not reload the chamber: {error}");
     }
 
     private void BuildHud(Control root)
@@ -341,11 +305,11 @@ public partial class ChamberGame : Node
     private void BuildResult(Control root, Vector2 size)
     {
         _result = Add(root, new Control { Name = "Result", Visible = false, MouseFilter = Control.MouseFilterEnum.Stop }, 0, 0, size.X, size.Y);
-        var dim = new ColorRect { Color = ChamberStyle.Shade(new Color(0, 0, 0, .45f)), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var dim = new ColorRect { Color = new Color(0, 0, 0, .45f), MouseFilter = Control.MouseFilterEnum.Ignore };
         dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _result.AddChild(dim);
         var card = Add(_result, new PanelContainer { Name = "ResultCard" }, size.X * .5f - 300, size.Y * .5f - 110, 600, 220);
-        var style = ChamberStyle.Box(CyanoLook.On ? ChamberStyle.Panel : new Color(.03f, .04f, .06f, .9f), ChamberStyle.Gold);
+        var style = ChamberStyle.Box(new Color(.03f, .04f, .06f, .9f), ChamberStyle.Gold);
         style.ContentMarginTop = style.ContentMarginBottom = 22;
         card.AddThemeStyleboxOverride("panel", style);
         var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -438,12 +402,6 @@ public partial class ChamberGame : Node
         _sound.SetLoop(Sfx.A3, !Experiment);
         _seenLampCell = LampCell();
         _overlay.ShowPanes = !Experiment;
-        if (CyanoLook.On)
-        {
-            _view.SetBlueprintStage(Experiment);
-            ((ShaderMaterial)_paper.Material).SetShaderParameter("washed_stage", !Experiment);
-        }
-        _paper.Visible = CyanoLook.On;
         // K1: the day's target pane lights up as the day opens (第 7～9 天).
         _overlay.TargetPane = _game.Level.Goal.All.FirstOrDefault(c => c.Type == Conditions.BreakPane)?.Pane ?? 0;
         if (_overlay.TargetPane > 0) _sound.Play(Sfx.K1);
@@ -550,7 +508,6 @@ public partial class ChamberGame : Node
         {
             // F3 draws every plant as the next art set; Ctrl+1 … Ctrl+0 jump to a day.
             if (control == Key.F3) { CycleSpecies(); return; }
-            if (control == Key.F4) { SetCyano(!CyanoLook.On); return; }
             if (key.CtrlPressed && control is >= Key.Key0 and <= Key.Key9)
             {
                 JumpToDay(control == Key.Key0 ? 10 : (int)(control - Key.Key0));
@@ -975,8 +932,7 @@ public partial class ChamberGame : Node
         if (!Experiment || over || _paused || _sowing) _shopRow.Visible = false;
         if (_shopRow.Visible)
             foreach (var (id, price) in _game.Campaign.Shop)
-                _shopRow.GetNode<Button>($"Buy_{id}").Modulate = _game.RewardPoints >= price ? Colors.White
-                    : CyanoLook.On ? Colors.White with { A = .55f } : Colors.Gray;
+                _shopRow.GetNode<Button>($"Buy_{id}").Modulate = _game.RewardPoints >= price ? Colors.White : Colors.Gray;
         _shovel.Text = _shoveling ? "已选  铲子" : _game.Rules.ShovelCost > 0 ? $"铲子 · {_game.Rules.ShovelCost} 点" : "铲子";
         _shovel.Disabled = over || _paused || _game.RewardPoints < _game.Rules.ShovelCost;
         _shovel.Visible = Experiment;
@@ -1156,8 +1112,6 @@ public partial class ChamberGame : Node
         foreach (var e in _game.TakeEvents())
         {
             _eventLog.Add(e.Kind.ToString());
-            if (CyanoLook.On && (e.Kind is LevelEventKind.StageUp or LevelEventKind.SeedMade or LevelEventKind.BudMade))
-                _overlay.DevelopAt(e.Slot);
             if (_eventLog.Count > 300) _eventLog.RemoveRange(0, 100);
             switch (e.Kind)
             {
@@ -1249,12 +1203,11 @@ public partial class ChamberGame : Node
         var clear = new Color(0, 0, 0, 0);
         _story.Play(new[]
         {
-            new StoryScene.Step(3.5, "实验日志：实验成功。", ChamberStyle.Shade(new Color(0, 0, 0, .25f)), Enter: () => _sound.Play(Sfx.H1)),
-            new StoryScene.Step(4, "灯慢慢停住了。", ChamberStyle.Shade(new Color(0, 0, 0, .35f)), Enter: () => _sound.Play(Sfx.H2)),
-            new StoryScene.Step(4, "信号中断", clear, Noise: !CyanoLook.On, Enter: () => _sound.Play(Sfx.H3),
-                Effect: CyanoLook.On ? StoryScene.PrintEffect.Wash : StoryScene.PrintEffect.None),
+            new StoryScene.Step(3.5, "实验日志：实验成功。", new Color(0, 0, 0, .25f), Enter: () => _sound.Play(Sfx.H1)),
+            new StoryScene.Step(4, "灯慢慢停住了。", new Color(0, 0, 0, .35f), Enter: () => _sound.Play(Sfx.H2)),
+            new StoryScene.Step(4, "信号中断", clear, Noise: true, Enter: () => _sound.Play(Sfx.H3)),
             // H4: no sound here, only the music falling silent; day 7 brings stage two in (1.5 s fade).
-            new StoryScene.Step(5, "现在，轮到你了", CyanoLook.On ? CyanoLook.Deep.Darkened(.5f) : Colors.Black, Big: true, Enter: () => _sound.SilenceMusic(1)),
+            new StoryScene.Step(5, "现在，轮到你了", Colors.Black, Big: true, Enter: () => _sound.SilenceMusic(1)),
         }, () =>
         {
             _resultHeld = false;
@@ -1270,7 +1223,7 @@ public partial class ChamberGame : Node
         _story.Play(new[]
         {
             new StoryScene.Step(1, "", new Color(1, .97f, .88f, .8f)),   // K4 came with the broken pane
-            new StoryScene.Step(4.5, "最后一块玻璃碎了。镜头第一次看见了灯。", ChamberStyle.Shade(new Color(0, 0, 0, .3f)), Animate: _view.LookUp),
+            new StoryScene.Step(4.5, "最后一块玻璃碎了。镜头第一次看见了灯。", new Color(0, 0, 0, .3f), Animate: _view.LookUp),
         }, () =>
         {
             _resultHeld = false;
@@ -1287,14 +1240,11 @@ public partial class ChamberGame : Node
         _sound.Resume();
         _story.Play(new[]
         {
-            new StoryScene.Step(3, "藤缠住了灯。", ChamberStyle.Shade(new Color(0, 0, 0, .25f)), Enter: () => _sound.Play(Sfx.L3)),
-            new StoryScene.Step(3.5, "灯被拉了下来。", new Color(1, .95f, .82f, .55f), Enter: () => _sound.Play(Sfx.L4), Animate: t => _view.PullBack(t * .5f), FromCover: ChamberStyle.Shade(new Color(0, 0, 0, .25f))),
-            new StoryScene.Step(3.5, "光铺满了整个穹顶。", new Color(1, .97f, .9f, .9f), Enter: () => { if (CyanoLook.On) _overlay.RevealAll = true; },
-                Animate: t => _view.PullBack(.5f + t * .5f), FromCover: new Color(1, .95f, .82f, .55f),
-                Effect: CyanoLook.On ? StoryScene.PrintEffect.Bleach : StoryScene.PrintEffect.None),
-            new StoryScene.Step(4, "镜头拉高：这里是一间实验室。", CyanoLook.On ? CyanoLook.Paper : new Color(.9f, .92f, .95f, .95f), Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
-            new StoryScene.Step(1e9, "一束光线\n\n完\n\n（点一下从第 1 天重新开始）", CyanoLook.On ? CyanoLook.Paper : Colors.Black, Big: true,
-                Enter: () => { _ended = true; _sound.Settle(); }, Ink: CyanoLook.On ? CyanoLook.Deep : null),
+            new StoryScene.Step(3, "藤缠住了灯。", new Color(0, 0, 0, .25f), Enter: () => _sound.Play(Sfx.L3)),
+            new StoryScene.Step(3.5, "灯被拉了下来。", new Color(1, .95f, .82f, .55f), Enter: () => _sound.Play(Sfx.L4), Animate: t => _view.PullBack(t * .5f), FromCover: new Color(0, 0, 0, .25f)),
+            new StoryScene.Step(3.5, "光铺满了整个穹顶。", new Color(1, .97f, .9f, .9f), Animate: t => _view.PullBack(.5f + t * .5f), FromCover: new Color(1, .95f, .82f, .55f)),
+            new StoryScene.Step(4, "镜头拉高：这里是一间实验室。", new Color(.9f, .92f, .95f, .95f), Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
+            new StoryScene.Step(1e9, "一束光线\n\n完\n\n（点一下从第 1 天重新开始）", Colors.Black, Big: true, Enter: () => { _ended = true; _sound.Settle(); }),
         }, () =>
         {
             _sound.SetLoop(Sfx.L5, false);

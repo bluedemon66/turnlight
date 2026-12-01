@@ -29,7 +29,7 @@ public partial class PlantCard : PanelContainer
         Slot = slot;
         Name = $"Card{slot}";
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", ChamberStyle.Box(ChamberStyle.Panel with { A = CyanoLook.On ? .55f : .86f }, ChamberStyle.Gold));
+        AddThemeStyleboxOverride("panel", ChamberStyle.Box(ChamberStyle.Panel with { A = .86f }, ChamberStyle.Gold));
         var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         box.AddThemeConstantOverride("separation", 4);
         AddChild(box);
