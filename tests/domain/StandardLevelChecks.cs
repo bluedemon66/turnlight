@@ -1,20 +1,35 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using OneBeam.Levels.Domain;
 
 /// <summary>
-/// The single standard level in data/camera-levels.json (Feishu sheet 「标准关」, 2026-11-26):
-/// ellipse beam, 2.5 cells per second, 120 s judged at the end, target 105.
+/// The standard level (Feishu sheet 「标准关」, 2026-11-26), now day 2 of data/days.json:
+/// ellipse beam, 2.5 cells per second, 120 s judged at the end, target 105. It is checked on its own
+/// here (one species, no rewards), as a level 1, the way it was played before the 10 days existed.
 /// </summary>
 internal static class StandardLevelChecks
 {
     private sealed record Data(int GridSize, GrowthRules Rules, LevelDefinition[] Levels);
+    private sealed record RulesFile(int GridSize, GrowthRules Rules);
+
+    /// <summary>camera-levels.json rules with day 2 of days.json as a lone level.</summary>
+    public static (int GridSize, GrowthRules Rules, LevelDefinition Standard, CampaignRules Campaign, LevelDefinition[] Days) Load()
+    {
+        string Read(string name) => File.ReadAllText(Path.Combine(TestData.Dir, name));
+        var file = JsonSerializer.Deserialize<RulesFile>(Read("camera-levels.json"), CampaignData.Options)!;
+        var (campaign, days) = CampaignData.Parse(Read("species.json"), Read("days.json"));
+        var standard = days[1] with { Number = 1, Seeds = null, AddedSeeds = days[1].Seeds![SpeciesIds.Base], Rewards = null, ClearField = false };
+        return (file.GridSize, file.Rules, standard, campaign, days);
+    }
 
     public static void Run()
     {
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        var path = Path.Combine(AppContext.BaseDirectory, "camera-levels.json");
-        var data = JsonSerializer.Deserialize<Data>(File.ReadAllText(path), options)!;
+        var loaded = Load();
+        var data = new Data(loaded.GridSize, loaded.Rules, new[] { loaded.Standard });
         var level = data.Levels.Single();
         Check(data.GridSize == 5 && data.Rules.EllipseBeam && data.Rules.StageDarkRelief == 0, "standard rules: 5x5, ellipse, no stage relief");
         Check(level is { DurationSeconds: 120, AddedSeeds: 3, LightRange: 2, TargetVitality: 105 }, "standard level: 120 s, 3 seeds, target 105");

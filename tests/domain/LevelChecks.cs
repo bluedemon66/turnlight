@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using OneBeam.Levels.Domain;
@@ -9,7 +13,7 @@ internal static class LevelChecks
     public static void Run()
     {
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        var path = Path.Combine(AppContext.BaseDirectory, "levels-demo.json");
+        var path = Path.Combine(TestData.Dir, "levels-demo.json");
         var config = JsonSerializer.Deserialize<DemoData>(File.ReadAllText(path), options)!;
         var practice = config.Levels[0] with { DurationSeconds = 600 };
 

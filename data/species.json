@@ -1,0 +1,112 @@
+{
+  "// 来源": "飞书《一束光线》植物具体数值 1.2（2026-11-28）。只写和苜蓿（GrowthRules 里的基础植物）不同的地方；没写的取 camera-levels.json 的 rules。",
+  "// 字段": "footprint 占地 [宽, 高]（[0,0] 长在竹柱上）；growthToNext 种子→幼苗 / 幼苗→常规 / 常规→母体；darkPerSecond、vitality 按 种子 / 幼苗 / 常规 / 母体；topStage 最高阶段；seedsPerSet 每次结籽；traits 特性组件。",
+  "species": [
+    {
+      "id": "alfalfa", "name": "苜蓿", "core": true,
+      "seedsPerSet": 1
+    },
+    {
+      "id": "lantern", "name": "灯笼草", "core": true,
+      "seedsPerSet": 1,
+      "traits": [
+        { "type": "storeLight", "note": "常规起被灯照时充能，不被灯照、没蔫、有电时放弱光（周围 8 格，不含自己），雾里耗电 ×2",
+          "values": { "fromStage": 2, "chargeStandard": 1, "chargeDirect": 2, "capacity": 60, "radius": 1, "includeSelf": 0, "drain": 1, "fogDrain": 2 } }
+      ]
+    },
+    {
+      "id": "bamboo", "name": "窜天竹", "core": true,
+      "footprint": [1, 2],
+      "topStage": "normal",
+      "darkPerSecond": [2.5, 3.2142857142857144, 1.875, 1.875],
+      "vitality": [0, 5, 25, 25],
+      "seedsPerSet": 0, "canHarvest": false,
+      "traits": [
+        { "type": "jointing", "note": "常规后每 20 生长值拔高一节，多出的留下；一阶段最多 4 节；在玻璃板下长到该板的节数就破顶，变成竹柱",
+          "values": { "growthPerNode": 20, "maxNodes": 4 } }
+      ]
+    },
+    {
+      "id": "sun", "name": "光源母体", "laterName": "阳光花", "art": "sunbloom", "core": true,
+      "footprint": [2, 2],
+      "vitality": [0, 8, 25, 50],
+      "seedsPerSet": 0, "canHarvest": false,
+      "traits": [
+        { "type": "buds", "note": "母体每 30 生长值结 1 个花苞，最多挂 3 个；点阳光花再点任意植物，送一个花苞（生长 +45、黑暗 −36，规则在 rules.budGrowth / budDarkRelief）",
+          "values": { "growthPerBud": 30, "maxBuds": 3 } }
+      ]
+    },
+    {
+      "id": "bodhi", "name": "菩提藤", "core": true,
+      "footprint": [0, 0],
+      "topStage": "normal",
+      "darkPerSecond": [2.5, 3.2142857142857144, 1.875, 1.875],
+      "vitality": [0, 5, 15, 15],
+      "seedsPerSet": 0, "canHarvest": false,
+      "traits": [
+        { "type": "climb", "note": "只能种在竹柱根部，不占格；常规后每 20 生长值沿竹柱爬一节，爬到竹柱顶后再长 3 节缠住灯",
+          "values": { "growthPerNode": 20, "extraNodes": 3 } }
+      ]
+    },
+
+    {
+      "id": "pansy_a", "name": "三色堇·甲",
+      "growthRate": 1.5, "growthToNext": [11, 25, 34], "seedsPerSet": 1,
+      "traits": [ { "type": "seedsAs", "note": "结三色堇·乙的种子" } ]
+    },
+    {
+      "id": "pansy_b", "name": "三色堇·乙",
+      "seedsPerSet": 1,
+      "traits": [
+        { "type": "seedsAs", "note": "结三色堇·丙的种子" },
+        { "type": "emitLight", "note": "常规起发弱光，半径 1 格，含自己；蔫时不放", "values": { "fromStage": 2, "radius": 1, "includeSelf": 1 } }
+      ]
+    },
+    {
+      "id": "pansy_c", "name": "三色堇·丙",
+      "growthRate": 0.8, "seedsPerSet": 3,
+      "traits": [
+        { "type": "seedsAs", "note": "结三色堇·甲的种子" },
+        { "type": "windSeeding", "note": "二阶段借风播种，半径 3 格", "values": { "radius": 3 } }
+      ]
+    },
+    {
+      "id": "parasite", "name": "寄生藤",
+      "footprint": [0, 0], "growthRate": 1.2,
+      "darkPerSecond": [3.125, 4.017857142857143, 4.6875, 5.625],
+      "vitality": [0, 0, 5, 0],
+      "traits": [
+        { "type": "parasite", "note": "寄生在宿主上，截走宿主 1 颗种子；宿主黑暗值增长减半；寄生藤蔫时失效", "values": { "stealSeeds": 1, "hostDarkMultiplier": 0.5 } }
+      ]
+    },
+    {
+      "id": "shade", "name": "避光草",
+      "growthRate": 0.8, "seedsPerSet": 1,
+      "traits": [ { "type": "shadeGrowth", "note": "不被照时也生长：生长值/秒 1.2（受光时的一半）", "values": { "growthPerSecond": 1.2 } } ]
+    },
+    {
+      "id": "rapid", "name": "速生草",
+      "growthRate": 3, "growthToNext": [7.5], "topStage": "seedling", "vitality": [0, 5, 0, 0],
+      "seedsPerSet": 0, "canHarvest": false,
+      "traits": [ { "type": "dispelFog", "note": "成熟后 20 秒内驱散半径 2 格的迷雾，然后消失；不会蔫和死；每天最多 2 颗", "values": { "seconds": 20, "radius": 2, "perDay": 2 } } ]
+    },
+    {
+      "id": "moss", "name": "润泽苔",
+      "seedsPerSet": 1,
+      "traits": [ { "type": "moisten", "note": "每结一次籽，给周围一格 +1 层润泽：这一格生长 +0.2 倍，最多 3 层", "values": { "perLayer": 0.2, "maxLayers": 3, "radius": 1 } } ]
+    },
+    {
+      "id": "fern", "name": "折光蕨",
+      "growthRate": 0.8, "seedsPerSet": 1,
+      "traits": [ { "type": "refract", "note": "受标准光以上时，沿种下时定的方向把光延伸 2 格，降一档", "values": { "length": 2, "tierDrop": 1 } } ]
+    },
+    {
+      "id": "rootnet", "name": "光络根",
+      "seedsPerSet": 1,
+      "traits": [
+        { "type": "shadeGrowth", "note": "不被照时也生长（同避光草）", "values": { "growthPerSecond": 1.5 } },
+        { "type": "rootLink", "note": "同源植株连通，在较弱的一株周围放降一档的光", "values": { "tierDrop": 1, "radius": 1 } }
+      ]
+    }
+  ]
+}

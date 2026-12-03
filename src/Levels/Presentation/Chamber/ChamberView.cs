@@ -26,6 +26,20 @@ public partial class ChamberView : Node3D
     private const int PanelsPerRing = 11;
 
     public int GridSize { get; private set; } = 5;
+    public Vector2 BeamHalf { get; private set; }
+    private Transform3D _normalCamera;
+    public void RestoreCamera() => Camera.Transform = _normalCamera;
+
+    public void LookUp(float t)
+    {
+        var top = _normalCamera.LookingAt(new Vector3(0, DomeRadius, 0), Vector3.Up);
+        float weight = Mathf.Clamp(Mathf.Min(t * 3, (1 - t) * 3), 0, 1);
+        Camera.Transform = _normalCamera.InterpolateWith(top, weight);
+    }
+
+    public void PullBack(float t) =>
+        Camera.Transform = _normalCamera.Translated(new Vector3(0, 3, 4) * t);
+
     public Camera3D Camera { get; private set; } = null!;
 
     private ShaderMaterial _stone = null!, _soil = null!, _glass = null!, _beamMaterial = null!;
@@ -70,6 +84,7 @@ public partial class ChamberView : Node3D
         AddChild(Camera);
         Camera.Position = new Vector3(0, 3.75f, 4.45f);
         Camera.LookAt(new Vector3(0, -.15f, -.05f), Vector3.Up);
+        _normalCamera = Camera.Transform;
 
         AddChild(new MeshInstance3D { Name = "Floor", Mesh = BuildFloor() });
         AddChild(new MeshInstance3D { Name = "Glass", Mesh = BuildDome(), MaterialOverride = _glass });
@@ -145,6 +160,7 @@ public partial class ChamberView : Node3D
     public void SetBeam(Vector2 center, float angle, Vector2 half)
     {
         BeamCenter = center;
+        BeamHalf = half;
         var axis = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
         // The lamp hangs slightly behind the field, so the shaft leans a little toward the camera.
         var lamp = new Vector3(center.X * .45f, LampHeight, center.Y * .45f - 1.4f);

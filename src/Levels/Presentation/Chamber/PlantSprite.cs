@@ -4,58 +4,58 @@ using Godot;
 namespace OneBeam.Levels.Presentation.Chamber;
 
 /// <summary>
-/// One lantern grass, drawn as thin horizontal strips of its picture that are bent and
-/// stretched along a few landmarks (ground, foliage, lantern, calyx, stem tip).
-/// Ported from 植物动画制作/lantern-grass-motion.html: same landmarks, breathing,
-/// and stage motions (emerge from the seed, grow, wilt), plus the reverse of wilting
-/// for recovery and a short sink into the soil on death.
+/// One plant of any species, drawn as thin horizontal strips of its picture that are bent and
+/// stretched along six landmarks (ground, foliage, 62 %, 76 %, 88 % height, top).
+/// Ported from 植物动画制作/lantern-grass-motion.html: breathing and stage motions (emerge from
+/// the seed, grow, wilt), plus the reverse of wilting for recovery, a short sink into the soil on
+/// death and a crossfade from the wilted picture to the remains.
+/// The pictures, landmarks and scale come from <see cref="PlantCatalog"/> (art/plants).
 /// Breathing runs at normal speed; stage motions run three times faster, as approved.
 /// The node's origin is the point where the stem meets the soil; roots are not drawn.
 /// </summary>
-public partial class LanternPlant : Node2D
+public partial class PlantSprite : Node2D
 {
-    public const int Seed = 0, Seedling = 1, Normal = 2, Mother = 3, Wilted = 4;
+    public const int Seed = 0, Seedling = 1, Normal = 2, Mother = 3, Wilted = 4, Remains = 5;
+
+    /// <summary>Seeds of every species show at this fraction of a cell width tall (the pictures differ a lot in size).</summary>
+    public const float SeedCellFraction = .3f;
 
     private const float MotionRate = 3;
     private const float EmergeMs = 1520 / MotionRate, GrowMs = 1340 / MotionRate, WiltMs = 2240 / MotionRate;
-    private const float DeathMs = 520;
+    private const float DeathMs = 520, SettleMs = 600;
     private const float BreathPeriod = 3.8f, SwayPeriod = 5.1f;
     private const int RowStep = 6;
 
-    private static readonly string[] ArtPaths =
-    {
-        "res://art/plants/lantern/lantern_0_seed.png",
-        "res://art/plants/lantern/lantern_1_seedling.png",
-        "res://art/plants/lantern/lantern_2_normal.png",
-        "res://art/plants/lantern/lantern_3_mother.png",
-        "res://art/plants/lantern/lantern_4_wilted.png",
-    };
-    private static Texture2D[]? _art;
-    private static readonly Vector2 SeedOrigin = new(102, 246);
-    // How strongly each picture breathes: seed still, mother a little less, wilted barely.
-    private static readonly float[] Breathing = { 0, 1, 1, .88f, .3f };
+    // How strongly each picture breathes: seed still, mother a little less, wilted barely, remains not at all.
+    private static readonly float[] Breathing = { 0, 1, 1, .88f, .3f, 0 };
 
-    // Landmarks per picture: source x, source y, width of the plant there.
-    // Ground, foliage, bottom of lantern, lantern center, calyx, stem apex.
-    private static readonly Vector3[][] Profiles =
-    {
-        Array.Empty<Vector3>(),
-        new Vector3[] { new(146, 274, 112), new(144, 211, 130), new(116, 125, 66), new(111, 102, 61), new(111, 75, 76), new(144, 13, 93) },
-        new Vector3[] { new(177, 474, 205), new(174, 398, 251), new(173, 300, 160), new(171, 221, 169), new(170, 135, 169), new(211, 14, 132) },
-        new Vector3[] { new(276, 552, 350), new(282, 438, 470), new(286, 318, 208), new(278, 239, 197), new(276, 146, 216), new(325, 13, 156) },
-        new Vector3[] { new(193, 346, 257), new(188, 315, 296), new(111, 268, 120), new(104, 207, 133), new(102, 136, 127), new(159, 14, 161) },
-    };
+    private enum Motion { None, Emerge, Grow, Wilt, Recover, Die, Settle }
 
-    private enum Motion { None, Emerge, Grow, Wilt, Recover, Die }
+    private PlantSpecies _species = PlantCatalog.Get(PlantCatalog.Default);
+    private Vector3[][] Profiles => _species.Profiles;
+
+    /// <summary>Species id from art/plants/plants.json (lantern, sunbloom, …).</summary>
+    public string Species
+    {
+        get => _species.Id;
+        set => _species = PlantCatalog.Get(value);
+    }
+
+    public PlantSpecies Kind => _species;
 
     /// <summary>Screen pixels per source pixel of the pictures.</summary>
     public float PixelScale { get; set; } = .2f;
+    /// <summary>Screen height of the seed picture; 0 keeps the old lantern scale (half the plant scale).</summary>
+    public float SeedHeight { get; set; }
     /// <summary>Seconds added to the breathing clock so neighbours do not move in step.</summary>
     public float Phase { get; set; }
     /// <summary>A wilted seed has no picture of its own; it just darkens.</summary>
     public bool DarkSeed { get; set; }
 
-    /// <summary>No breathing or sway: used for remains (placeholder: the wilted picture, darkened).</summary>
+    /// <summary>Vertical stretch of the plant picture (a bamboo or vine taller by its nodes).</summary>
+    public float Stretch { get; set; } = 1;
+
+    /// <summary>No breathing or sway (remains).</summary>
     public bool Still { get; set; }
 
     public int Index { get; private set; } = -1;
@@ -65,15 +65,23 @@ public partial class LanternPlant : Node2D
     private Motion _motion;
     private double _motionStart;
 
-    private static Texture2D Art(int index)
+    /// <summary>Scale to a cell <paramref name="cellWidth"/> screen pixels wide: plant by the species' cell_px, seed by a fixed share of the cell.</summary>
+    public void Fit(float cellWidth)
     {
-        _art ??= Array.ConvertAll(ArtPaths, GD.Load<Texture2D>);
-        return _art[index];
+        // cell_px already covers the plant's span (阳光花 is measured over two cells), so no × span here.
+        PixelScale = cellWidth * 1.05f / _species.CellPx;
+        SeedHeight = cellWidth * SeedCellFraction;
     }
+
+    private Texture2D Art(int index) => _species.Art[index];
+
+    private float SeedScale => SeedHeight > 0
+        ? SeedHeight / Art(Seed).GetHeight()
+        : PixelScale * .5f * 265f / Art(Seed).GetHeight();
 
     /// <summary>Height above the soil of the picture at <paramref name="index"/>, in screen pixels.</summary>
     public float VisibleHeight(int index) =>
-        (index == Seed ? SeedOrigin.Y * .5f : Profiles[index][0].Y) * PixelScale;
+        index == Seed ? _species.SeedOrigin.Y * SeedScale : Profiles[index][0].Y * PixelScale * Stretch;
 
     /// <summary>Show a picture; animate the change unless this is the first state or <paramref name="animate"/> is false.</summary>
     public void Show(int index, bool animate)
@@ -87,7 +95,8 @@ public partial class LanternPlant : Node2D
             _motion = Motion.None;
             return;
         }
-        _motion = from == Wilted && index != Seed ? Motion.Recover
+        _motion = index == Remains || from == Remains ? Motion.Settle
+            : from == Wilted && index != Seed ? Motion.Recover
             : index == Wilted ? Motion.Wilt
             : from == Seed || index == Seed ? Motion.Emerge
             : Motion.Grow;
@@ -108,6 +117,7 @@ public partial class LanternPlant : Node2D
         Motion.Emerge => EmergeMs,
         Motion.Grow => GrowMs,
         Motion.Die => DeathMs,
+        Motion.Settle => SettleMs,
         _ => WiltMs
     })));
 
@@ -142,6 +152,7 @@ public partial class LanternPlant : Node2D
             case Motion.Wilt: PaintWilt(seconds, _previous, p); break;
             case Motion.Recover: PaintWilt(seconds, Index, 1 - p); break;
             case Motion.Die: PaintDeath(seconds, p); break;
+            case Motion.Settle: PaintSettle(seconds, p); break;
         }
     }
 
@@ -191,12 +202,20 @@ public partial class LanternPlant : Node2D
         Paint(index, seconds, EmergePose(index, 1 - .85f * PhaseOf(progress, 0, 1)), 0, 0, tint);
     }
 
+    /// <summary>The wilted picture (or the earlier state) fades out while the remains fade in.</summary>
+    private void PaintSettle(float seconds, float progress)
+    {
+        float t = PhaseOf(progress, 0, 1);
+        if (_previous >= 0) Paint(_previous, seconds, null, 1 - t, 0, Colors.White with { A = 1 - t });
+        Paint(Index, seconds, null, 1, 0, Colors.White with { A = t });
+    }
+
     private static Color Dry(float dryness) =>
         (Colors.White.Lerp(new Color(.86f, .76f, .6f), dryness * .6f) * (1 - dryness * .23f)) with { A = 1 };
 
     // ---- Poses --------------------------------------------------------------------
 
-    private static Vector3[] MorphPose(int from, int to, float t, bool wilting)
+    private Vector3[] MorphPose(int from, int to, float t, bool wilting)
     {
         var first = Profiles[from];
         var last = Profiles[to];
@@ -226,7 +245,7 @@ public partial class LanternPlant : Node2D
         return pose;
     }
 
-    private static Vector3[] EmergePose(int index, float t)
+    private Vector3[] EmergePose(int index, float t)
     {
         var joints = Profiles[index];
         float rootX = joints[0].X;
@@ -249,10 +268,11 @@ public partial class LanternPlant : Node2D
     private void DrawSeed(float amount, Color tint)
     {
         var image = Art(Seed);
-        float s = PixelScale * .5f;
-        float sink = 42 * amount, widen = 1 + .08f * amount, shorten = 1 - .26f * amount;
+        float s = SeedScale;
+        var origin = _species.SeedOrigin;
+        float sink = .16f * image.GetHeight() * amount, widen = 1 + .08f * amount, shorten = 1 - .26f * amount;
         float w = image.GetWidth() * s * widen, h = image.GetHeight() * s * shorten;
-        float x = -SeedOrigin.X * s * widen, top = (sink - SeedOrigin.Y * shorten) * s;
+        float x = -origin.X * s * widen, top = (sink - origin.Y * shorten) * s;
         float visible = Mathf.Min(h, -top);   // only the part above the soil line
         if (visible <= 0) return;
         if (DarkSeed) tint *= new Color(.55f, .55f, .6f);
@@ -290,8 +310,8 @@ public partial class LanternPlant : Node2D
             float wind = bend * bend * response;
             float wobble = wind * (sway * 10 + Mathf.Sin(seconds * 2 - rise / rootY * 2) * 2.1f);
             float widen = rowScale * (1 + breath * .012f * wind);
-            float y = -rise * (1 + .025f * breath * bend * response) * s;
-            float fold = index == Mother ? branchFold * Smooth((rootY - row) / 145) : 0;
+            float y = -rise * (1 + .025f * breath * bend * response) * s * Stretch;
+            float fold = index == Mother && _species.SideFold ? branchFold * Smooth((rootY - row) / 145) : 0;
             return ((cx + wobble - sourceX * widen) * s, s * widen, y, fold);
         }
 
@@ -302,7 +322,7 @@ public partial class LanternPlant : Node2D
             float end = Mathf.Min(r + RowStep, rootY);
             var bottom = Row(end);
             float v0 = r / height, v1 = end / height;
-            if (index == Mother && (top.Fold > .005f || bottom.Fold > .005f))
+            if (index == Mother && _species.SideFold && (top.Fold > .005f || bottom.Fold > .005f))
             {
                 // Side lanterns draw inward towards the main stem.
                 float[] Columns((float Left, float Unit, float Y, float Fold) g)
@@ -337,7 +357,7 @@ public partial class LanternPlant : Node2D
             image);
     }
 
-    private static Vector3[] SpriteRows(int index, Vector3[]? pose)
+    private Vector3[] SpriteRows(int index, Vector3[]? pose)
     {
         var joints = Profiles[index];
         float rootX = joints[0].X, rootY = joints[0].Y;
@@ -349,7 +369,7 @@ public partial class LanternPlant : Node2D
         return rows;
     }
 
-    private static Vector3[] SourceRows(int index)
+    private Vector3[] SourceRows(int index)
     {
         var joints = Profiles[index];
         float rootY = joints[0].Y;

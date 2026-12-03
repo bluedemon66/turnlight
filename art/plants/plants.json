@@ -1,0 +1,72 @@
+{
+ "alfalfa": {
+  "name": "苜蓿",
+  "cell_px": 474.1,
+  "span": 1
+ },
+ "pansy_a": {
+  "name": "三色堇·甲",
+  "cell_px": 429,
+  "span": 1
+ },
+ "pansy_b": {
+  "name": "三色堇·乙",
+  "cell_px": 432.3,
+  "span": 1
+ },
+ "pansy_c": {
+  "name": "三色堇·丙",
+  "cell_px": 464.2,
+  "span": 1
+ },
+ "parasite": {
+  "name": "寄生藤",
+  "cell_px": 440,
+  "span": 1
+ },
+ "lantern": {
+  "name": "灯笼草",
+  "cell_px": 477,
+  "span": 1
+ },
+ "shade": {
+  "name": "避光草",
+  "cell_px": 514.8,
+  "span": 1
+ },
+ "rapid": {
+  "name": "速生草",
+  "cell_px": 438.9,
+  "span": 1
+ },
+ "bamboo": {
+  "name": "窜天竹",
+  "cell_px": 685,
+  "span": 1
+ },
+ "moss": {
+  "name": "润泽苔",
+  "cell_px": 529.1,
+  "span": 1
+ },
+ "sunbloom": {
+  "name": "阳光花",
+  "cell_px": 246.5,
+  "span": 2
+ },
+ "fern": {
+  "name": "折光蕨",
+  "cell_px": 539,
+  "span": 1
+ },
+ "rootnet": {
+  "name": "光络根",
+  "cell_px": 489.5,
+  "span": 1
+ },
+ "bodhi": {
+  "name": "菩提藤",
+  "cell_px": 668,
+  "span": 1
+ }
+}

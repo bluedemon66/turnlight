@@ -6,8 +6,7 @@ namespace OneBeam.Levels.Presentation.Chamber;
 
 /// <summary>
 /// One info card for one pit (监控画面案 ⑤). Several can be open at once; ChamberGame decides
-/// which are open, places them and draws their leader lines. The card lets clicks through to
-/// the pits underneath, except on its two buttons: close (×) and, for a mother, harvest.
+/// which are open, places them and draws their leader lines. The panel captures field clicks while its buttons handle card actions.
 /// </summary>
 public partial class PlantCard : PanelContainer
 {
@@ -15,19 +14,21 @@ public partial class PlantCard : PanelContainer
 
     public event Action<int>? CloseRequested;
     public event Action<int>? HarvestRequested;
+    public event Action<int>? BudRequested;
 
     public int Slot { get; }
 
     private readonly Label _title, _state, _note, _growth, _darkness;
     private readonly MeterBar _growthBar, _darkBar;
     private readonly Control _rows;
-    private readonly Button _close, _harvest;
+    private readonly Button _close, _harvest, _bud;
+    private readonly Label _extra;
 
     public PlantCard(int slot)
     {
         Slot = slot;
         Name = $"Card{slot}";
-        MouseFilter = MouseFilterEnum.Ignore;
+        MouseFilter = MouseFilterEnum.Stop;
         AddThemeStyleboxOverride("panel", ChamberStyle.Box(ChamberStyle.Panel with { A = .86f }, ChamberStyle.Gold));
         var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         box.AddThemeConstantOverride("separation", 4);
@@ -63,10 +64,15 @@ public partial class PlantCard : PanelContainer
         rows.AddChild(_darkness);
         rows.AddChild(_darkBar);
         rows.AddChild(new Control { CustomMinimumSize = new Vector2(0, 2), MouseFilter = MouseFilterEnum.Ignore });
+        _extra = ChamberStyle.Text("CardExtra", "", 15, ChamberStyle.Muted);
+        rows.AddChild(_extra);
 
         _harvest = SmallButton("Harvest", "", 16);
         _harvest.Pressed += () => HarvestRequested?.Invoke(Slot);
         box.AddChild(_harvest);
+        _bud = SmallButton("Bud", "", 16);
+        _bud.Pressed += () => BudRequested?.Invoke(Slot);
+        box.AddChild(_bud);
     }
 
     private static Button SmallButton(string name, string text, int size)
@@ -80,50 +86,86 @@ public partial class PlantCard : PanelContainer
                 small.ContentMarginTop = small.ContentMarginBottom = 1;
                 b.AddThemeStyleboxOverride(state, small);
             }
+        b.CustomMinimumSize = new Vector2(28, 28);
         b.MouseFilter = MouseFilterEnum.Stop;
         return b;
     }
 
-    /// <summary>Show what is in the pit now.</summary>
-    public void Fill(LevelSimulation game, string plot, bool canHarvest)
+    /// <summary>Show what is in the pit now (a plant, a column and its vine, remains, or nothing).</summary>
+    public void Fill(LevelSimulation game, string plot, bool canAct)
     {
-        var plant = game.Slots[Slot];
-        var remains = game.Remains[Slot];
+        int anchor = game.AnchorOf(Slot) >= 0 ? game.AnchorOf(Slot) : Slot;
+        var plant = game.Slots[anchor];
+        var remains = game.Remains[anchor];
         _state.AddThemeColorOverride("font_color", ChamberStyle.Cream);
-        _harvest.Visible = false;
         if (plant == null)
         {
-            _title.Text = remains != null ? $"{plot} · 残骸" : $"{plot} · 空坑";
+            _title.Text = remains != null ? $"{plot} · {PlantInfo.Name(game, remains.Species)}残骸" : $"{plot} · 空坑";
             _state.Text = "";
             _note.Text = remains != null
                 ? RemainsNote(game, remains)
-                : game.AvailableSeeds > 0 ? "选种子后点这里播种" : "没有可用种子";
+                : game.IsReserved(Slot) ? "保留格：这里不能播种"
+                : game.Level.Phase != LevelPhases.Experiment && game.NextSeed() == null ? "这几天没有种子"
+                : game.CanSow(SpeciesIds.Bodhi) && !System.Linq.Enumerable.Any(game.Campaign.Species, s => !s.OnColumn && game.CanSow(s.Id)) ? "菩提藤只能种在竹柱根部"
+                : game.NextSeed() != null ? "选种子后点这里播种" : "没有可用种子";
             _note.Visible = true;
+            _harvest.Visible = _bud.Visible = false;
             _rows.Visible = false;
             return;
         }
-
-        var rule = game.Rules.Stages[(int)plant.Stage];
-        bool lit = game.IsLit(Slot);
-        _title.Text = $"{plot} · {LevelDish.StageName(plant.Stage)} · ";
-        _state.Text = plant.Wilted ? "打蔫" : lit ? "受光" : "背光";
-        if (plant.Wilted) _state.AddThemeColorOverride("font_color", ChamberStyle.Warn);
-        _note.Text = plant.Wilted ? "生机减半　停止生长" : "";
-        _note.Visible = plant.Wilted;
+        // A column shows its vine when one climbs it.
+        var shown = plant.Column && game.Vines[anchor] is { } vine ? vine : plant;
+        string name = PlantInfo.Name(game, shown.Species);
+        var tier = shown != plant ? LightTier.None : game.TierOf(anchor, game.Light);
+        bool lit = tier >= LightTier.Standard;
+        if (plant.Column && shown == plant)
+        {
+            _title.Text = $"{plot} · {name}竹柱 · ";
+            _state.Text = $"{plant.Nodes} 节";
+            _note.Text = "顶破了玻璃　不再变暗" + (game.Campaign.Get(SpeciesIds.Bodhi) is var b && game.SeedCount(b.Id) > 0 ? $"\n可以在根部种{PlantInfo.Name(game, b.Id)}" : "");
+            _note.Visible = true;
+            _harvest.Visible = _bud.Visible = false;
+            _rows.Visible = false;
+            return;
+        }
+        var rule = game.Rules.Stages[(int)shown.Stage];
+        _title.Text = $"{plot} · {name} · {LevelDish.StageName(shown.Stage)} · ";
+        _state.Text = shown.Wilted ? "打蔫" : tier switch { LightTier.Direct => "直射光", LightTier.Standard => "受光", LightTier.Weak => "弱光", _ => "背光" };
+        if (shown.Wilted) _state.AddThemeColorOverride("font_color", ChamberStyle.Warn);
+        _note.Text = shown.Wilted ? "生机减半　停止生长" : "";
+        _note.Visible = shown.Wilted;
         _rows.Visible = true;
-        bool mother = plant.Stage == GrowthStage.Mother;
-        double goal = rule.GrowthToNext ?? (game.Rules.FirstSeedGrowth + plant.SeedsProduced * game.Rules.SeedGrowthIncrement);
-        _growth.Text = $"{(mother ? "结籽" : "生长")}　{plant.Growth:0} / {goal:0}";
-        _growthBar.Value = (float)(plant.Growth / goal);
-        _darkness.Text = $"黑暗　{plant.Darkness:0} / {rule.DieAt:0}";
-        _darkness.AddThemeColorOverride("font_color", plant.Wilted ? ChamberStyle.Warn : ChamberStyle.Cream);
-        _darkBar.Value = (float)(plant.Darkness / rule.DieAt);
+        double goal = PlantInfo.Goal(game, shown);
+        _growth.Text = $"{PlantInfo.GoalWord(game, shown)}　{shown.Growth:0} / {goal:0}";
+        _growthBar.Value = (float)(shown.Growth / goal);
+        _darkness.Text = $"黑暗　{shown.Darkness:0} / {rule.DieAt:0}";
+        _darkness.AddThemeColorOverride("font_color", shown.Wilted ? ChamberStyle.Warn : ChamberStyle.Cream);
+        _darkBar.Value = (float)(shown.Darkness / rule.DieAt);
         _darkBar.Mark = (float)(rule.WiltAt / rule.DieAt);
         _growthBar.QueueRedraw();
         _darkBar.QueueRedraw();
-        _harvest.Visible = mother;
-        _harvest.Disabled = !canHarvest;
-        _harvest.Text = $"收割　得 {game.Rules.HarvestSeeds} 颗种子";
+        _extra.Text = Extra(game, anchor, shown);
+        _extra.Visible = _extra.Text.Length > 0;
+
+        _harvest.Visible = shown == plant && game.CanHarvest(anchor);
+        _harvest.Disabled = !canAct;
+        _harvest.Text = $"收割　得 {game.Campaign.Get(plant.Species).HarvestSeeds ?? game.Rules.HarvestSeeds} 颗种子";
+        _bud.Visible = plant.Buds > 0;
+        _bud.Disabled = !canAct;
+        _bud.Text = $"送出花苞（{plant.Buds}）";
+    }
+
+    /// <summary>Root age and what the species' traits hold: stored light, nodes, buds.</summary>
+    private static string Extra(LevelSimulation game, int anchor, LevelPlant p)
+    {
+        var def = game.Campaign.Get(p.Species);
+        var parts = new System.Collections.Generic.List<string>();
+        if (game.Rules.MaxRootAge > 0) parts.Add($"根龄 {p.RootAge}");
+        if (def.Trait(TraitTypes.StoreLight) is { } store) parts.Add($"储光 {p.Charge:0} / {store["capacity", 60]:0}{(game.IsGlowing(anchor) ? "　放光中" : "")}");
+        if (def.Has(TraitTypes.Jointing)) parts.Add($"{p.Nodes} 节");
+        if (def.Has(TraitTypes.Climb)) parts.Add($"爬 {p.Nodes} / {game.VineCap(anchor)} 节");
+        if (def.Trait(TraitTypes.Buds) is { } buds) parts.Add($"花苞 {p.Buds} / {buds["maxBuds", 3]:0}");
+        return string.Join("　", parts);
     }
 
     private static string RemainsNote(LevelSimulation game, LevelRemains remains)

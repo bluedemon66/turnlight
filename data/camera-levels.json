@@ -20,18 +20,31 @@
     "diagonalMove": true,
     "leaveRemains": true,
     "remainsDays": 3,
-    "harvestSeeds": 3,
-    "shovelCost": 0
+    "harvestSeeds": 2,
+    "shovelCost": 1,
+    "weakGrowthPerSecond": 0,
+    "weakDarkPerSecond": -1,
+    "directGrowthPerSecond": 5,
+    "directDarkPerSecond": -3,
+    "rootAgeVitality": 0.2,
+    "rootAgeDarkRelief": 0.1,
+    "maxRootAge": 3,
+    "budGrowth": 45,
+    "budDarkRelief": 36
   },
   "interface": {
     "hoursPerDay": 24,
-    "autoCardsForLitPlants": true,
+    "cardHoverGraceSeconds": 0.6,
+    "autoCardsForLitPlants": false,
     "closeCardsOnSpeedChange": true,
     "stuckMessageSeconds": 1.5,
     "messageSeconds": 2.3,
-    "nearWiltDarkness": 54
+    "nearWiltDarkness": 54,
+    "clockLateHours": 3,
+    "clockMilestoneHours": [6, 12, 18],
+    "plantSpecies": "",
+    "roomLoopDb": -22
   },
-  "levels": [
-    { "number": 1, "durationSeconds": 120, "addedSeeds": 3, "lightRange": 2, "targetVitality": 105 }
-  ]
+  "species": "res://data/species.json",
+  "days": "res://data/days.json"
 }

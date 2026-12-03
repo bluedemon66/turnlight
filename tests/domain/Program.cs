@@ -21,6 +21,7 @@ internal static class Program
             SnapshotContinuation();
             LevelChecks.Run();
             StandardLevelChecks.Run();
+            CampaignChecks.Run();
             Console.WriteLine("PASS one-beam domain and checkpoint checks");
             return 0;
         }
