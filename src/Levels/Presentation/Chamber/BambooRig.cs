@@ -198,7 +198,10 @@ public partial class BambooRig : Node2D
     /// and cover the whole picture in flat green: the 「竹柱像一块平板」 of 12-07).
     /// </summary>
     private Vector2 S(Vector3 world) =>
-        View.Camera.IsPositionBehind(world) ? new Vector2(float.NaN, float.NaN) : View.Screen(world) - Host.Position;
+        View.Behind(world) ? new Vector2(float.NaN, float.NaN) : View.Screen(world) - _hostPos;
+
+    // 迭代 4: the host's position read once a frame, not per projected point (Host.Position calls into the engine).
+    private Vector2 _hostPos;
 
     private static bool Ok(Vector2 a) => float.IsFinite(a.X) && float.IsFinite(a.Y);
 
@@ -267,6 +270,9 @@ public partial class BambooRig : Node2D
 
     public override void _Process(double delta)
     {
+        long __probe = PerfProbe.Start();
+        try {
+        _hostPos = Host.Position;
         double now = Now;
         float dt = (float)delta;
         _wiltNow = Mathf.Lerp(_wiltNow, _wilted ? 1 : 0, 1 - Mathf.Exp(-3 * dt));
@@ -300,7 +306,29 @@ public partial class BambooRig : Node2D
             if (t >= BreakSeconds - .05f) { _glancing = false; View.RestoreCamera(); }
             else View.Gaze(_breakPoint + Vector3.Down * .9f, w * .92f);
         }
-        QueueRedraw();
+        if (NeedsRedraw(now, index)) QueueRedraw();
+            } finally { PerfProbe.Stop("竹藤 _Process", __probe); }
+    }
+
+    // 迭代 4: while nothing moves but the slow sway (camera still, no growth, break, climb or fade under way), the shapes
+    // are rebuilt only every GraphicsQuality.RigInterval frames, the rigs taking turns; the canvas keeps the last drawing.
+    private static int _rigCount;
+    private readonly int _stagger = _rigCount++;
+    private int _drawnCamera = -1, _drawnIndex = -1;
+    private Vector2 _drawnHost = new(float.NaN, float.NaN);
+    private float _drawnLight = -1;
+
+    private bool NeedsRedraw(double now, int index)
+    {
+        int interval = GraphicsQuality.RigInterval;
+        if (interval <= 1) return true;
+        bool still = View.CameraVersion == _drawnCamera && index == _drawnIndex && _hostPos == _drawnHost
+            && Mathf.Abs(Host.LightNow - _drawnLight) < .02f
+            && now - _jointAt > 2.2 && now - _bornAt > EmergeSeconds + .2 && now - _breakAt > BreakSeconds + .3
+            && _shards.Count == 0 && !_glancing && _climbShown == _climb
+            && (_vineAlpha <= 0 || _vineAlpha >= 1) && Mathf.Abs(_wiltNow - (_wilted ? 1 : 0)) < .01f
+            && Host.DyingProgress <= 0 && _endingPull <= 0;
+        return !still || (Engine.GetProcessFrames() + (ulong)_stagger) % (ulong)interval == 0;
     }
 
     private void StartBreak(double now)
@@ -340,7 +368,14 @@ public partial class BambooRig : Node2D
 
     public override void _Draw()
     {
+        long __probe = PerfProbe.Start();
+        try {
+        _hostPos = Host.Position;
         int index = Host.Index;
+        _drawnCamera = View.CameraVersion;
+        _drawnIndex = index;
+        _drawnLight = Host.LightNow;
+        _drawnHost = _hostPos;
         if (index < PlantSprite.Normal || index == PlantSprite.Remains || !Host.Visible) return;
         double now = Now;
         var cam = View.Camera.GlobalTransform.Basis;
@@ -388,18 +423,26 @@ public partial class BambooRig : Node2D
 
         _back.Clear();
         _front.Clear();
+        long q = PerfProbe.Start();
         CollectLeaves(g, node, shown, now, env);
         CollectVine(g, node, now);
+        PerfProbe.Stop("  竹:collect", q); q = PerfProbe.Start();
 
         _back.Sort((a, b) => a.Facing.CompareTo(b.Facing));
         foreach (var (_, draw) in _back) draw();
+        PerfProbe.Stop("  竹:back", q); q = PerfProbe.Start();
         DrawStalk(g, node, shown, tip, env);
+        PerfProbe.Stop("  竹:stalk", q); q = PerfProbe.Start();
         _front.Sort((a, b) => a.Facing.CompareTo(b.Facing));
         foreach (var (_, draw) in _front) draw();
+        PerfProbe.Stop("  竹:front", q); q = PerfProbe.Start();
 
         if (HasVine || _vineAlpha > 0) DrawLamp(g, now);
         DrawBurst(now);
+        PerfProbe.Stop("  竹:lamp+burst", q); q = PerfProbe.Start();
         Flush();
+        PerfProbe.Stop("  竹:flush", q);
+            } finally { PerfProbe.Stop("竹藤 _Draw", __probe); }
     }
 
     /// <summary>The light on a part of the plant: the host's light, the sky, wilting, fog (as plant_lit does for pictures).</summary>
@@ -460,6 +503,7 @@ public partial class BambooRig : Node2D
 
     private void Flush()
     {
+        PerfProbe.Count("  竹:顶点数", _bp.Count);
         if (_bi.Count > 0)
             RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), _bi.ToArray(), _bp.ToArray(), _bc.ToArray(), _bt.ToArray(),
                 texture: BambooPaint.Atlas.GetRid());
@@ -978,7 +1022,7 @@ public partial class BambooRig : Node2D
     private void DrawHole(float g, double now)
     {
         var center = new Vector3(_foot.X, GlassY, _foot.Z);
-        if (View.Camera.IsPositionBehind(center)) return;
+        if (View.Behind(center)) return;
         var n = ChamberView.GlassNormalAt(center);
         var (t1, t2) = Tangents(n);
         float since = (float)(now - _breakAt);
@@ -1093,7 +1137,7 @@ public partial class BambooRig : Node2D
     {
         float since = (float)(now - _breakAt);
         if (since > 3) return;
-        if (since < .7f && !View.Camera.IsPositionBehind(_breakPoint))
+        if (since < .7f && !View.Behind(_breakPoint))
         {
             float k = since / .7f;
             float px = PixelsPerUnit(_breakPoint) * (.5f + 2.2f * k);
@@ -1101,7 +1145,7 @@ public partial class BambooRig : Node2D
         }
         foreach (var s in _shards)
         {
-            if (View.Camera.IsPositionBehind(s.P)) continue;
+            if (View.Behind(s.P)) continue;
             float life = Mathf.Clamp(1 - since / 3f, 0, 1);
             var c = S(s.P);
             float px = PixelsPerUnit(s.P) * s.Size;
@@ -1440,7 +1484,7 @@ public partial class BambooRig : Node2D
     {
         if (!_column) return;
         var lamp = LampPoint();
-        if (View.Camera.IsPositionBehind(lamp)) return;
+        if (View.Behind(lamp)) return;
         // Only worth drawing when the vine is on its way there, or holds it.
         int bambooNodes = Math.Max(1, _nodes);
         if (_climbShown < bambooNodes + .3f && !VineReached) return;

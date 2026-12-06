@@ -251,6 +251,7 @@ public partial class ChamberGame : Node
         _overlay.ActionFeedbackOn = Ui.ActionFeedback;
         BambooPaint.On = Ui.BambooPainted;
         _overlay.SoilContactOn = Ui.SoilContact;
+        SetQuality(GraphicsQuality.Parse(Ui.Quality));
 
         var hud = new CanvasLayer { Name = "Hud", Layer = 2 };
         AddChild(hud);
@@ -453,12 +454,22 @@ public partial class ChamberGame : Node
             if (_game.TurningReady) Turning();
         }
         else if (TimeRuns)
+        {
+            long ta = PerfProbe.Start();
             _game.Advance(delta * Speeds[_speedIndex]);
+            PerfProbe.Stop("规则 Advance", ta);
+        }
         _uiSeconds += delta;
         _messageTime -= delta;
+        UpdateAutoQuality(delta);
+        long tb = PerfProbe.Start();
         UpdateBeam((float)delta);
         UpdateTutorial(delta);
+        PerfProbe.Stop("UpdateBeam+引导", tb);
+        tb = PerfProbe.Start();
         Refresh();
+        PerfProbe.Stop("Refresh 合计", tb);
+        PerfProbe.Frame();
     }
 
     private void UpdateBeam(float delta)
@@ -1200,17 +1211,23 @@ public partial class ChamberGame : Node
         _overlay.Giving = _givingFrom >= 0 && !over;
         // Pinned cards can cover the next pit. Keep them pinned while the shovel targets the field.
         _cardLayer.Visible = !_overlay.Shoveling;
+        long tc = PerfProbe.Start();
         RefreshCards();
+        PerfProbe.Stop("RefreshCards", tc);
         if (!_cardLayer.Visible) _frame.Leaders.Clear();
         _overlay.Marked.Clear();
         _overlay.Marked.UnionWith(_open);
         _overlay.Selected = Selected;
         _overlay.SyncPansyEffects(_game);
+        tc = PerfProbe.Start();
         _overlay.Render(_game);
+        PerfProbe.Stop("overlay.Render", tc);
+        tc = PerfProbe.Start();
         RefreshHint(over);
         RefreshGuide(over);
         RefreshResult(over && !_clock.Flashing && !_resultHeld && !_story.Running && !_overlay.SeedShowRunning);   // 24:00 flashes twice first
         PlaySounds();
+        PerfProbe.Stop("提示/引导/结算/声音", tc);
         _frame.QueueRedraw();
     }
 

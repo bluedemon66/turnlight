@@ -254,9 +254,20 @@ public partial class FieldOverlay : Control
         MouseExited += () => Hover = -1;
     }
 
+    /// <summary>迭代 4: apply <see cref="GraphicsQuality.Current"/> to the overlay (the shadow blur).</summary>
+    public void ApplyQuality()
+    {
+        (_shadowLayer.Material as ShaderMaterial)?.SetShaderParameter("taps", GraphicsQuality.ShadowTaps);
+        var live = (_post.Material as ShaderMaterial)?.GetShaderParameter("live") ?? default;
+        var post = new ShaderMaterial { Shader = GD.Load<Shader>(GraphicsQuality.PostReadsScreen ? "res://shaders/chamber_post.gdshader" : "res://shaders/chamber_post_lite.gdshader") };
+        if (live.VariantType != Variant.Type.Nil) post.SetShaderParameter("live", live);
+        _post.Material = post;
+    }
+
     public void Render(LevelSimulation sim)
     {
         _sim = sim;
+        ((ShaderMaterial)_post.Material).SetShaderParameter("clock", (float)(Time.GetTicksMsec() % 1000000 / 1000.0));
         _lettering.QueueRedraw();
         SyncLight(sim);
         SyncPlants(sim);
@@ -356,6 +367,8 @@ public partial class FieldOverlay : Control
 
     public override void _Draw()
     {
+        long __probe = PerfProbe.Start();
+        try {
         if (_sim is not { } sim) return;
         int n = sim.GridSize;
         var gold = ChamberStyle.Gold;
@@ -412,6 +425,7 @@ public partial class FieldOverlay : Control
             if (slot != Selected) Dashed(_view.PitOutline(slot, .03f), gold with { A = .75f }, 1.8f);
         if (Selected >= 0)
             Dashed(_view.PitOutline(Selected, .03f), gold, 2.4f);
+            } finally { PerfProbe.Stop("overlay._Draw", __probe); }
     }
 
     private void DrawSowing(LevelSimulation sim, Color gold)
@@ -466,6 +480,8 @@ public partial class FieldOverlay : Control
     /// </summary>
     private void SyncLight(LevelSimulation sim)
     {
+        long __probe = PerfProbe.Start();
+        try {
         int n = sim.GridSize;
         var field = sim.Light;
         var bytes = new byte[n * n * 4];
@@ -494,6 +510,7 @@ public partial class FieldOverlay : Control
                 fog.Add(new Vector4((float)area.X - origin, (float)area.Y - origin, (float)area.Radius + .35f, area.Warning ? .35f : 1f));
         _view.SetFog(fog);
         _view.SetFogShields(FogShields.Select(c => new Vector2(c % n - origin, c / n - origin)).ToList());
+            } finally { PerfProbe.Stop("overlay.SyncLight", __probe); }
     }
 
     /// <summary>Cells the fern light passes, from the cell after the fern to the end of its band.</summary>
@@ -518,6 +535,8 @@ public partial class FieldOverlay : Control
     /// </summary>
     private void DrawShadows()
     {
+        long __probe = PerfProbe.Start();
+        try {
         if (_sim is not { } sim) return;
         foreach (var (slot, view) in _plants.Concat(_remains))
         {
@@ -566,6 +585,7 @@ public partial class FieldOverlay : Control
                 new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, vbase), new Vector2(0, vbase) },
                 tex);
         }
+            } finally { PerfProbe.Stop("overlay.Shadows", __probe); }
     }
 
     /// <summary>
@@ -575,6 +595,8 @@ public partial class FieldOverlay : Control
     /// </summary>
     private void DrawContacts()
     {
+        long __probe = PerfProbe.Start();
+        try {
         if (!SoilContactOn || _sim is not { } sim) return;
         foreach (var (slot, view) in _plants.Concat(_remains))
         {
@@ -592,11 +614,14 @@ public partial class FieldOverlay : Control
                 new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) },
                 Soft);
         }
+            } finally { PerfProbe.Stop("overlay.Contacts", __probe); }
     }
 
     /// <summary>Light drawn over the plants: the fern's refracted ray and glowing lantern bulbs.</summary>
     private void DrawGlows()
     {
+        long __probe = PerfProbe.Start();
+        try {
         if (_sim is not { } sim) return;
         float t = Time.GetTicksMsec() / 1000f;
         int n = sim.GridSize;
@@ -619,6 +644,7 @@ public partial class FieldOverlay : Control
             _glowLayer.DrawTextureRect(Soft, new Rect2(bulb - Vector2.One * r, Vector2.One * r * 2), false, new Color(1f, .62f, .25f, .5f));
             _glowLayer.DrawTextureRect(Soft, new Rect2(bulb - Vector2.One * r * .35f, Vector2.One * r * .7f), false, new Color(1f, .9f, .6f, .55f));
         }
+            } finally { PerfProbe.Stop("overlay.Glows", __probe); }
     }
 
     /// <summary>
@@ -707,6 +733,8 @@ public partial class FieldOverlay : Control
 
     private void DrawFieldLabels()
     {
+        long __probe = PerfProbe.Start();
+        try {
         if (_sim is not { } sim) return;
         int n = sim.GridSize;
         for (int i = 0; i < n; i++)
@@ -735,6 +763,7 @@ public partial class FieldOverlay : Control
             LabelAt(text, (pit[2] + pit[3]) / 2, 14);
         }
         DrawFogCountdowns(sim);
+            } finally { PerfProbe.Stop("overlay.Labels", __probe); }
     }
 
     /// <summary>
@@ -1016,6 +1045,8 @@ public partial class FieldOverlay : Control
 
     private void SyncPlants(LevelSimulation sim)
     {
+        long __probe = PerfProbe.Start();
+        try {
         for (int slot = 0; slot < sim.SlotCount; slot++)
         {
             SyncVine(sim, slot);
@@ -1083,6 +1114,7 @@ public partial class FieldOverlay : Control
             _dying[i].QueueFree();
             _dying.RemoveAt(i);
         }
+            } finally { PerfProbe.Stop("overlay.SyncPlants", __probe); }
     }
 
     /// <summary>A vine on a column: drawn beside the column, taller as it climbs.</summary>

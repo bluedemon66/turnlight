@@ -4,6 +4,9 @@
     <Nullable>enable</Nullable>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>OneBeam</RootNamespace>
+    <!-- 迭代 4: optimise the C# even in the Debug build the editor runs (the bamboo rig and the overlay rebuild their
+         geometry every frame; unoptimised that was about twice as slow on the dev machine). -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />

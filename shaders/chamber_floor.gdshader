@@ -44,6 +44,9 @@ uniform vec2 shields[8];
 uniform int shield_count = 0;
 uniform vec3 shield_color : source_color = vec3(1.0, 0.82, 0.4);
 
+// 迭代 4 (GraphicsQuality): 2 high (as before), 1 medium (moss and grain one octave less), 0 low (two less).
+uniform int detail = 2;
+
 const int MAX_SEGMENTS = 48;
 uniform vec4 shadow_segments[MAX_SEGMENTS];
 uniform int shadow_count = 0;
@@ -63,6 +66,17 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+// Fewer octaves for the lower qualities; the missing ones are filled with their average so the brightness stays.
+float fbm_n(vec2 p, int octaves) {
+	float a = 0.5, s = 0.0;
+	for (int i = 0; i < 4; i++) {
+		if (i >= octaves) { s += a * (1.0 - pow(0.5, float(4 - i))); break; }
+		s += a * vnoise(p); p = p * 2.03 + 7.1; a *= 0.5;
+	}
+	return s;
+}
+
+int oct_mist() { return detail >= 2 ? 4 : 2; }
 
 // ---- light ----------------------------------------------------------------------------
 
@@ -133,11 +147,16 @@ vec3 stone_at(vec2 p, float lod, out float outside) {
 	}
 	float edge = max(abs(f.x), abs(f.y));
 	float rnd = hash(id + 3.7);
-	float grain = fbm(p * 2.3 + rnd * 20.0);
+	int oct = 2 + detail;
+	float grain = fbm_n(p * 2.3 + rnd * 20.0, oct);
 	vec3 stone = vec3(0.41, 0.42, 0.45) * (0.62 + 0.55 * grain) * (0.88 + 0.24 * rnd);
-	stone = mix(stone, stone * vec3(0.8, 1.02, 0.95), smoothstep(0.55, 0.8, fbm(p * 0.9 + 31.0)));   // a little moss
-	float crack = smoothstep(0.022, 0.0, abs(fbm(p * 1.6 + 11.0) - 0.5)) * smoothstep(0.45, 0.7, vnoise(p * 0.7 + 5.0));
-	stone *= 1.0 - 0.55 * crack * lod;
+	stone = mix(stone, stone * vec3(0.8, 1.02, 0.95), smoothstep(0.55, 0.8, fbm_n(p * 0.9 + 31.0, oct)));   // a little moss
+	// 迭代 4: the crack's fbm only where the crack mask is open (same picture).
+	float crack_mask = smoothstep(0.45, 0.7, vnoise(p * 0.7 + 5.0)) * lod;
+	if (crack_mask > 0.0) {
+		float crack = smoothstep(0.022, 0.0, abs(fbm(p * 1.6 + 11.0) - 0.5)) * crack_mask;
+		stone *= 1.0 - 0.55 * crack;
+	}
 	if (!in_field) {
 		float joint = smoothstep(0.5 - 0.022 * jw, 0.5 - 0.004 * jw, edge);
 		stone *= 1.0 - 0.7 * joint;
@@ -215,10 +234,12 @@ void fragment() {
 
 	// Ink hatching: thin, faint lines only in the darkest stone outside the field, never near light.
 	float lum = dot(col, vec3(0.33));
-	float h1 = smoothstep(0.86, 0.98, sin((p.x * 0.8 + p.y) * 22.0 + 2.0 * vnoise(p * 3.0)));
-	float h2 = smoothstep(0.88, 0.98, sin((p.x * 0.8 - p.y) * 22.0 + 2.0 * vnoise(p * 3.0 + 9.0)));
 	float hatch = smoothstep(11.0, 3.5, dist) * (1.0 - surface) * outside * smoothstep(grid_size * 0.55, grid_size * 0.75, length(p));
-	col *= 1.0 - hatch * (0.22 * h1 * smoothstep(0.07, 0.03, lum) + 0.18 * h2 * smoothstep(0.04, 0.015, lum));
+	if (hatch > 0.0 && lum < 0.07) {   // 迭代 4: the noise only where hatching can show (same picture)
+		float h1 = smoothstep(0.86, 0.98, sin((p.x * 0.8 + p.y) * 22.0 + 2.0 * vnoise(p * 3.0)));
+		float h2 = smoothstep(0.88, 0.98, sin((p.x * 0.8 - p.y) * 22.0 + 2.0 * vnoise(p * 3.0 + 9.0)));
+		col *= 1.0 - hatch * (0.22 * h1 * smoothstep(0.07, 0.03, lum) + 0.18 * h2 * smoothstep(0.04, 0.015, lum));
+	}
 
 	// 迷雾: a slow, swirling violet-grey layer over the cells it covers; while it is announced only its
 	// edge shows, breathing, so the player sees where it will come.
@@ -249,7 +270,9 @@ void fragment() {
 
 	// Mist far out and at the sides.
 	float far = smoothstep(grid_size * 0.76, grid_size * 1.8, length(p * vec2(1.0, 1.15)));
-	float mist = far * (0.35 + 0.65 * fbm(p * 0.33 + vec2(TIME * 0.025, -TIME * 0.012)));
-	col = mix(col, mist_color, mist * 0.9);
+	if (far > 0.0) {   // 迭代 4: no mist noise inside (same picture)
+		float mist = far * (0.35 + 0.65 * fbm_n(p * 0.33 + vec2(TIME * 0.025, -TIME * 0.012), oct_mist()));
+		col = mix(col, mist_color, mist * 0.9);
+	}
 	ALBEDO = col;
 }

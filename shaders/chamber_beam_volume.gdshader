@@ -12,6 +12,8 @@ uniform vec4 beams[MAX_BEAMS];       // floor centre x, z; radius along, across
 uniform vec4 beam_shape[MAX_BEAMS];  // long axis x, z; lamp height (0 = parallel); selected (1)
 uniform vec4 beam_tilt[MAX_BEAMS];   // x, z offset per unit of height; hardness; streak grain (1 = usual, finer above)
 uniform vec4 beam_color[MAX_BEAMS];  // colour × brightness; drift (1 = streaks drift, 0 = a lamp that stands still)
+// 迭代 4: samples along the view ray per shaft (GraphicsQuality: high 28, medium 16, low 10).
+uniform int steps = 28;
 uniform float dome_radius = 7.9;
 uniform float dome_width = 0.66;
 uniform vec3 select_color : source_color = vec3(1.0, 0.8, 0.36);
@@ -68,10 +70,11 @@ void fragment() {
 		t0 = max(t0, 0.0);
 		t1 = min(t1, exit_t);
 		if (t1 <= t0) continue;
-		const int STEPS = 28;
-		float dt = (t1 - t0) / float(STEPS);
+		int n_steps = clamp(steps, 4, 28);
+		float dt = (t1 - t0) / float(n_steps);
 		float acc = 0.0, rim = 0.0;
-		for (int s = 0; s < STEPS; s++) {
+		for (int s = 0; s < 28; s++) {
+			if (s >= n_steps) break;
 			float t = t0 + (float(s) + jitter) * dt;
 			vec3 pos = ro + rd * t;
 			float h = pos.y;
@@ -80,6 +83,11 @@ void fragment() {
 			vec2 q = vec2(dot(rel, ax), dot(rel, vec2(-ax.y, ax.x))) / (beams[i].zw * narrow);
 			float r = length(q);
 			float dens = mix(pow(smoothstep(1.18, 0.62, r), 1.3), smoothstep(1.04, 0.96, r), hard);
+			float rim_here = smoothstep(0.84, 0.97, r) * (1.0 - smoothstep(0.99, 1.1, r)) * smoothstep(0.2, 1.5, h) * dt;
+			rim += rim_here;
+			// 迭代 4: outside the shaft (most samples of the bounding cylinder, the cone narrows toward the lamp) there is
+			// nothing to add: skip the two noise lookups. Same picture, less work.
+			if (dens <= 0.0) continue;
 			// Streaks that run along the light: frosted glass leaves them.
 			vec2 qs = q * narrow;
 			float rays = 0.3 + 1.5 * smoothstep(0.2, 0.8, vnoise(qs * 2.6 * grain + vec2(TIME * 0.03 * drift, float(i) * 7.0)))
@@ -89,7 +97,6 @@ void fragment() {
 			float along = mix(0.1, 1.0, smoothstep(0.5, 3.4, h)) * (1.0 + 1.2 * exp(-h * 7.0))
 				* mix(0.7 + 0.9 * smoothstep(2.0, dome_radius, h), 1.0, hard);
 			acc += dens * rays * along * dt;
-			rim += smoothstep(0.84, 0.97, r) * (1.0 - smoothstep(0.99, 1.1, r)) * smoothstep(0.2, 1.5, h) * dt;
 		}
 		sum += beam_color[i].rgb * acc + select_color * rim * selected * (0.5 + 0.12 * sin(TIME * 3.0));
 	}

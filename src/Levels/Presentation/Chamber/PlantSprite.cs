@@ -237,6 +237,8 @@ public partial class PlantSprite : Node2D
 
     public override void _Process(double delta)
     {
+        long __probe = PerfProbe.Start();
+        try {
         EaseLight(delta);
         if (_motion != Motion.None && Progress >= 1)
         {
@@ -249,10 +251,13 @@ public partial class PlantSprite : Node2D
             _motion = Motion.None;
         }
         QueueRedraw();
+            } finally { PerfProbe.Stop("植物 _Process", __probe); }
     }
 
     public override void _Draw()
     {
+        long __probe = PerfProbe.Start();
+        try {
         if (RigDraws) return;   // BambooRig draws it
         DrawBody();
         if (Finished || Index < Normal || Index == Remains || _motion == Motion.Die) return;
@@ -269,6 +274,7 @@ public partial class PlantSprite : Node2D
             DrawPart(bamboo ? "part_bamboo_top" : "part_bodhi_tip",tip,unit*.20f);
         }
         for (int i=0; i<Buds; i++) DrawPart("part_sunbloom_bud", new Vector2(sway+(i-1)*unit*.16f,-stem*.62f),unit*.18f);
+            } finally { PerfProbe.Stop("植物 _Draw", __probe); }
     }
 
     private float DrawPart(string name, Vector2 foot, float height)
@@ -486,9 +492,14 @@ public partial class PlantSprite : Node2D
 
         const float outer = 160;   // the mother's side lanterns live in the outer 160 columns
         var top = Row(0);
-        for (int r = 0; r < rootY; r += RowStep)
+        // 迭代 4: at medium / low quality a strip is about GraphicsQuality.PlantStripPixels screen pixels tall instead of
+        // 6 source rows (often under one screen pixel); every strip is one command for the renderer to go through.
+        int step = RowStep;
+        if (GraphicsQuality.PlantStripPixels > 0 && s * Stretch > 1e-4f)
+            step = Mathf.Clamp(Mathf.RoundToInt(GraphicsQuality.PlantStripPixels / (s * Stretch)), RowStep, 48);
+        for (int r = 0; r < rootY; r += step)
         {
-            float end = Mathf.Min(r + RowStep, rootY);
+            float end = Mathf.Min(r + step, rootY);
             var bottom = Row(end);
             float v0 = r / height, v1 = end / height;
             if (index == Mother && _species.SideFold && (top.Fold > .005f || bottom.Fold > .005f))

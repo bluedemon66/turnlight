@@ -205,13 +205,32 @@ public partial class PlantStatusBar : Node2D
                 float nearEdge = 1 - Mathf.Min(1, Mathf.Abs(px + .5f - edge) / 2);
                 col = col.Lerp(Warn, red * nearEdge * .9f + (_wilted ? .12f : 0) * f);
             }
-            DrawRect(new Rect2(px, 0, 1, Height), col);
-            if (px < gx && !_wilted)
-            {
-                DrawRect(new Rect2(px, 0, 1, 1), col.Lerp(Colors.White, .18f));
-                DrawRect(new Rect2(px, Height - 1, 1, 1), col.Lerp(Colors.Black, .18f));
-            }
+            // 迭代 4: neighbouring pixels of the same colour go out as one rect (same picture, a tenth of the rects;
+            // the renderer's cost on day 12 went with the number of things drawn).
+            bool edge = px < gx && !_wilted;
+            Run(0, px, col);
+            Run(1, px, edge ? col.Lerp(Colors.White, .18f) : Colors.Transparent);
+            Run(2, px, edge ? col.Lerp(Colors.Black, .18f) : Colors.Transparent);
         }
+        for (int k = 0; k < 3; k++) EndRun(k, Width);
+    }
+
+    private readonly int[] _runStart = new int[3];
+    private readonly Color[] _runColor = new Color[3];
+
+    private void Run(int k, int px, Color color)
+    {
+        if (px > 0 && color == _runColor[k]) return;
+        if (px > 0) EndRun(k, px);
+        _runStart[k] = px;
+        _runColor[k] = color;
+    }
+
+    private void EndRun(int k, int px)
+    {
+        if (_runColor[k].A <= 0) return;
+        float y = k == 2 ? Height - 1 : 0, h = k == 0 ? Height : 1;
+        DrawRect(new Rect2(_runStart[k], y, px - _runStart[k], h), _runColor[k]);
     }
 
     /// <summary>Soft red light around the bar while it warns (about a 2.5 px blur).</summary>
@@ -229,8 +248,20 @@ public partial class PlantStatusBar : Node2D
     {
         float tx = Mathf.Round(Width * (1 - _wiltLine)), ty = Height + 1;
         var col = _wilted || _darkness >= NearWiltDarkness ? Warn : Mark;
-        DrawColoredPolygon(new[] { new Vector2(tx, ty - 1), new Vector2(tx - 4, ty + 3.5f), new Vector2(tx + 4, ty + 3.5f) }, Ring);
-        DrawColoredPolygon(new[] { new Vector2(tx, ty), new Vector2(tx - 3, ty + 3), new Vector2(tx + 3, ty + 3) }, col);
+        // 迭代 4: rows of rects instead of DrawColoredPolygon. In the Compatibility renderer every polygon command makes its
+        // own vertex buffer; two per bar per frame cost ~0.4 ms on the dev machine (Intel HD 5500). Rects are batched.
+        Triangle(tx, ty - 1, 4.5f, 4, Ring);
+        Triangle(tx, ty, 3, 3, col);
+    }
+
+    /// <summary>An upward triangle from the apex (<paramref name="x"/>, <paramref name="y"/>) down <paramref name="height"/> px to a base <paramref name="half"/> px each side, as 1-px rows.</summary>
+    private void Triangle(float x, float y, float height, float half, Color color)
+    {
+        for (float r = 0; r < height; r++)
+        {
+            float w = half * Mathf.Min(1, (r + .9f) / height);
+            DrawRect(new Rect2(Mathf.Round(x - w), y + r, Mathf.Round(x + w) - Mathf.Round(x - w), Mathf.Min(1, height - r)), color);
+        }
     }
 
     /// <summary>Seed icon left of a mother's bar: about 4×6, light with a dark outline.</summary>
@@ -243,9 +274,14 @@ public partial class PlantStatusBar : Node2D
 
     private void Ellipse(Vector2 center, Vector2 radius, Color color)
     {
-        DrawSetTransform(center, 0, radius);
-        DrawCircle(Vector2.Zero, 1, color);
-        DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+        // 迭代 4: rows of rects (see Triangle), not DrawCircle.
+        for (float y = -radius.Y; y < radius.Y; y++)
+        {
+            float mid = y + .5f;
+            float w = radius.X * Mathf.Sqrt(Mathf.Max(0, 1 - mid * mid / (radius.Y * radius.Y)));
+            if (w < .3f) continue;
+            DrawRect(new Rect2(center.X - w, center.Y + y, 2 * w, 1), color);
+        }
     }
 
     /// <summary>Stage-up / new seed: flash the full bar, then a thin light line floats off the top.</summary>

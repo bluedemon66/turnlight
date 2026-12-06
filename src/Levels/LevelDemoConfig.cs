@@ -47,7 +47,11 @@ public sealed record InterfaceSettings(
     // creeping over the pane to a lamp just above it, the long bamboo shadow); false: the 12-07 flat drawing.
     bool BambooPainted = true,
     // 迭代 3: a soft dark spot on the soil where each plant meets it (FieldOverlay.DrawContacts).
-    bool SoilContact = true)
+    bool SoilContact = true,
+    // 迭代 4: picture quality, high / medium / low (GraphicsQuality); high is 迭代 3's picture. With QualityAutoLower the
+    // game drops one step when the frame rate stays low while a day runs.
+    string Quality = "high",
+    bool QualityAutoLower = false)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).

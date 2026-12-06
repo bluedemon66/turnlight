@@ -96,6 +96,8 @@ public partial class ActionFeedback : Node2D
 
     public override void _Process(double delta)
     {
+        long __probe = PerfProbe.Start();
+        try {
         if (!Busy) return;
         float dt = (float)delta;
         for (int i = _specks.Count - 1; i >= 0; i--)
@@ -127,10 +129,13 @@ public partial class ActionFeedback : Node2D
             _flights[i] = f;
         }
         QueueRedraw();
+            } finally { PerfProbe.Stop("回应 _Process", __probe); }
     }
 
     public override void _Draw()
     {
+        long __probe = PerfProbe.Start();
+        try {
         foreach (var s in _specks)
         {
             float t = s.Age / s.Life;
@@ -165,5 +170,6 @@ public partial class ActionFeedback : Node2D
             DrawString(_font, Vector2.Zero, n.Text, HorizontalAlignment.Left, -1, size, new Color(1f, .9f, .66f, a));
             DrawSetTransform(Vector2.Zero, 0, Vector2.One);
         }
+            } finally { PerfProbe.Stop("回应 _Draw", __probe); }
     }
 }

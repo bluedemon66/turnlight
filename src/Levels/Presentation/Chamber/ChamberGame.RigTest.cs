@@ -6,6 +6,10 @@ namespace OneBeam.Levels.Presentation.Chamber;
 /// <summary>Tests only (tests/capture_bamboo_vine.gd): set 窜天竹 and 菩提藤 to a given state without playing the rules.</summary>
 public partial class ChamberGame
 {
+    /// <summary>迭代 4（tests/perf_iterate04.gd）：PerfProbe 各段每帧平均毫秒，打印后清零。</summary>
+    public string PerfReportForTest() => PerfProbe.Report();
+    public void PerfResetForTest() => PerfProbe.Reset();
+
     /// <summary>A bamboo at <paramref name="slot"/> (planted today, under the day's pane if the slot is its marker).</summary>
     public void SetBambooForTest(int slot, int nodes, double growth)
     {

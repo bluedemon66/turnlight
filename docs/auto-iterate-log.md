@@ -113,3 +113,50 @@
   - 藤在后排竹柱上的默认镜头没有单独截图看。
   - 图鉴 / 陈列里的竹藤预览没改。
 - 怎么撤：`git revert <迭代 3 的提交>`。只回到 12-07 的竹藤画法：`data/camera-levels.json` 的 `interface.bambooPainted` 改成 false（合批仍在，帧率不会退回去）。只关接触阴影：`interface.soilContact` 改成 false。
+
+### 迭代 4（2026-12-07 早上，总策划对话派的子代理）
+- 重点：性能（落雪白天要在这台机器上完整试玩）。B 部分（破顶期每分钟的决定）只做了分析，见末尾「下一轮建议」。
+- 先量（`tests/perf_iterate04.gd`，带窗口、关垂直同步、没有别的 Godot；`ONEBEAM_PERF=1` 时 `PerfProbe` 打出各段每帧毫秒）。这台机器是 i5-5300U + Intel HD 5500 核显，走 ANGLE（D3D11）。帧率表（也在 `docs/ui-mockup/iterate/04/帧率表.md`；同一配置多次相差约 ±15%，战役种子每次随机）：
+
+  | 场景 | 改前 983fe12 | 改后 高 | 改后 中（默认） | 改后 低 |
+  | --- | --- | --- | --- | --- |
+  | 第 2 天 3×3 | 22.3 | 28～29 | 26～31 | 25～33 |
+  | 第 6 天 5×5 | 14.5 | 22～25 | 22～27 | 26～30 |
+  | 第 12 天 7×7 | 7.1 | 约 12 | 约 14.5 | 约 17.5 |
+
+  **目标没达到**：第 12 天中档约 14.5、低档约 17.5 帧/秒（目标 30）；第 2 天约 30（目标 45）。
+- 各项开销的大头（改前，第 12 天 / 第 2 天）：
+  1. 竹和藤的 `_Draw`：第 12 天每帧 44 毫秒。其中一大半是每个投影点调两次引擎（`IsPositionBehind` + `UnprojectPosition`），上万次一帧；其次是每株每帧把几万个顶点重新交给渲染器（兼容渲染器每个多边形命令都新建一块顶点缓冲）。
+  2. 状态条的 `_Draw`：第 6 天 15 根 17 毫秒、第 12 天 15～20 毫秒。原因不是逐像素的 `DrawRect`（50 次只要 0.02 毫秒），而是萎蔫三角（`DrawColoredPolygon`×2）和母体的种子圆点（`DrawCircle`×2）：兼容渲染器里每个多边形命令都要新建顶点缓冲，一根条 0.6～1 毫秒。
+  3. 第 2 天主要卡在显卡：关掉整个 3D 从 22 到 42～55 帧/秒。3D 里地面着色器（每像素十几次噪声 + 48 段骨架影子）和光柱体积（28 步 × 每步两次噪声）各约 8～12 毫秒，泛光、浮尘各几毫秒。3D 降分辨率（`scaling_3d_scale` 0.5 / 0.75）在这台机器上反而更慢，没用。
+  4. 第 12 天关掉整个场地 2D 层（植物、影子、状态条、竹藤、字、后期）能到 30～33 帧/秒，「渲染 CPU」从约 39 降到 5 毫秒。但逐项关（影子、接触阴影、状态条、光晕、竹藤、植物）每项只降 2～6 毫秒，加起来对不上；把后期那块全屏矩形藏掉或换一个新建的材质会降 27 毫秒，挪到单独的画布层后反而没有差别、总帧率也不变。**这一块原因没查清**，是下一轮最该查的。
+  5. 其余：规则推进、界面刷新、植物 `_Draw` 合起来 3～6 毫秒，不是大头。
+- 改了什么 / 参考：
+  1. 画质档位（新文件 `GraphicsQuality.cs`、`ChamberGame.Quality.cs`；`data/camera-levels.json` 的 `interface.quality` = high / medium / low，默认 **medium**；`interface.qualityAutoLower` 默认 true：一天开着跑时帧率连续约 4 秒低于 24 就降一档，只降不升，只在输出里打一行，不提示玩家）。high 是迭代 3 的画面原样。参考《INSIDE》体积光低精度算、《Townscaper》《Dorfromantik》静的部分不每帧重算。
+     - medium：光柱每根 20 步（原 28）、地面石纹和苔痕少一层噪声、远处雾两层、浮尘 6 成、植物影子 3×3 模糊（原 5×5，范围不变）、后期换成只做乘法的 `chamber_post_lite`（暗角、扫描线、颗粒、冷 / 暖色调；**没有色边和「暗部冷、亮部暖」**）、竹藤静止时隔 3 帧重算一次（几株错开）、植物弯曲的横条约 2.5 屏幕像素一条（原来 6 行原图一条，常常不到 1 像素）。
+     - low：光柱 10 步、地面少两层噪声、关泛光、浮尘 4 成、竹藤隔 6 帧、横条约 4 像素。
+  2. 不分档、画面不变的优化：
+     - 投影改在 C# 里算（`ChamberView.Screen` / `Behind`，缓存镜头矩阵，镜头动了才重算；公式同 `Camera3D::unproject_position`），竹藤 `S()` 不再每点读 `Host.Position`。
+     - 状态条的三角和种子圆点改成一行行矩形；同色相邻的像素列合成一个矩形。
+     - 竹藤：镜头不动、没在长节 / 破顶 / 爬藤 / 淡入淡出 / 蔫 / 死 / 结尾时，按档位隔帧重算（high 每帧）。
+     - 光柱着色器：采样点在光柱外时跳过两次噪声（结果相同）。地面着色器：裂纹、排线、远处雾的噪声只在会显示的地方算（结果相同）。
+     - 浮尘：粒子数量只在变了的时候设（原来每帧设一次，引擎会重新分配粒子）。**这一条会让浮尘比以前稳定、看起来略多**。
+     - 后期的时间改由 C# 每帧传进去（不读内置的 TIME）。
+     - C# 在 Debug 编译里也开优化（`OneBeam.csproj` 的 `Optimize`）。
+  3. 测量工具：`PerfProbe.cs`（`ONEBEAM_PERF=1` 才计时）；`tests/perf_iterate04.gd`（逐项关）；`tests/capture_iterate04.gd`（对比图）。
+- 改到的文件、配置项：`OneBeam.csproj`；`data/camera-levels.json`（`interface.quality`、`interface.qualityAutoLower`）；`shaders/chamber_beam_volume.gdshader`（`steps`）、`chamber_floor.gdshader`（`detail`）、`chamber_post.gdshader`（`clock`）、新 `chamber_post_lite.gdshader`、`plant_shadow.gdshader`（`taps`）；`LevelDemoConfig.cs`；`ChamberView.cs`（`Screen`、`Behind`、`SetCamera`、`CameraVersion`、`ApplyQuality`、浮尘数量）；`BambooRig.cs`（`_hostPos`、`NeedsRedraw`）；`PlantStatusBar.cs`（`Triangle`、`Ellipse`、`Run`）；`PlantSprite.cs`（横条高度）；`FieldOverlay.cs`（`ApplyQuality`、后期 `clock`）；`ChamberGame.cs`（`UpdateAutoQuality`、计时点）；`ChamberGame.RigTest.cs`（`PerfReportForTest`）；`ActionFeedback.cs`（计时点）。
+- 验证：编译 0 错误；smoke、ui_v2、campaign_days 通过（campaign_days 在最后一处小改「后期挪层又挪回」之前跑的，那处只动界面）。对比图 `docs/ui-mockup/iterate/04/`：`before/`（983fe12，用临时 worktree 拍）、`after-high/`、`after-medium/`、`after-low/`，各 d02、d06、d12、d12-near。看过 d06、d12 的改前 / 中档和 d12-near 中档：中档光柱的竖条纹略明显、整体略少一点暖色，植物、状态条、竹子看不出差别。每次战役种子随机，第 12 天的局面前后不一样（破口、死的株不同），只能比画面质感不能逐像素比。
+- 没验证的、可能有争议的（落雪看这里）：
+  - **帧率目标没达到**。白天试玩建议：第 1～6 天中档大约 25～30 帧/秒可玩；第 7 天起会自动降到低档（约 17 帧/秒），仍然偏卡，演出计时会被拖慢一些。若太卡，把 `interface.quality` 直接改成 "low"。
+  - 第 12 天「场地 2D 层」那 25～30 毫秒的原因没查清（见上第 4 条）。
+  - 中档的后期没有色边、没有「暗部冷亮部暖」，监控画面的味道淡了一点；嫌不对就把 `quality` 改回 "high"（只是慢）。
+  - 竹藤隔帧重算：慢摆动会以 10～20 帧/秒的步子动，近看可能有点一顿一顿；镜头一动就恢复每帧。
+  - 自动降档只降不升，也不提示玩家；降档的条件只在「一天开着跑」时算。
+  - 没在落雪的其他机器上量；高档在这台机器上比改前也快了（第 12 天 7 → 12）。
+  - B（破顶期每分钟的决定）没做出数据：写的机器人数动作的脚本跑了 10 分钟没出结果，删了。
+- 下一轮建议：
+  1. 查第 12 天场地 2D 层的 25～30 毫秒：用 RenderDoc 或 Godot 的可视化分析器看一帧里的画布命令；怀疑是兼容渲染器里每个带自己 ShaderMaterial 的植物（28 株各一份）打断合批、加上每帧新建的竹藤顶点缓冲。可试：植物共用一份材质、参数改走实例参数或顶点颜色；竹藤的顶点缓冲在不变时复用。
+  2. 地面着色器：把不变的石纹、土纹烘成一张贴图（`Dorfromantik` 的做法），着色器里只算光和雾。
+  3. 光柱体积：真正的半分辨率（单独的 SubViewport 只画光柱、再放大叠加），要注意现在光柱在色调映射和泛光之前加。
+  4. B：破顶期（第 7、9 天）玩家能做的只有送花苞、搬家 / 交换、播种收割。建议先做「信息和预览」：搬家时目标格显示搬过去之后的受光档（强 / 普通 / 弱 / 暗）和会不会进雾；送花苞时可选的植株上标出送了之后的效果（灯笼草储光 +15、长 +20 / 别的植株黑暗 −60）。都不改数值。
+- 怎么撤：`git revert <迭代 4 的提交>`。只要原画面：`data/camera-levels.json` 的 `interface.quality` 改成 "high"、`qualityAutoLower` 改成 false（不分档的优化仍在，画面除浮尘外不变）。

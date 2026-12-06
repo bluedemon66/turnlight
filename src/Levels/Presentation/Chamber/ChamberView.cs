@@ -117,7 +117,7 @@ public partial class ChamberView : Node3D
     {
         Restores++;
         _show = false;
-        Camera.Transform = _normalCamera;
+        SetCamera(_normalCamera);
     }
 
     /// <summary>Wheel: <paramref name="steps"/> &gt; 0 moves in. The ground under the pointer stays under the pointer.</summary>
@@ -169,7 +169,7 @@ public partial class ChamberView : Node3D
         _yaw = _pitch = _yawGoal = _pitchGoal = 0;
         _zoom = _zoomGoal = 1;
         _focus = _focusGoal = Vector2.Zero;
-        if (!_show) Camera.Transform = _normalCamera;
+        if (!_show) SetCamera(_normalCamera);
     }
 
     // The nearer the camera, the farther from the middle it may look; at the far end it looks at the middle.
@@ -184,16 +184,19 @@ public partial class ChamberView : Node3D
     private Vector3? GroundUnder(Vector2 screen, Transform3D view)
     {
         var kept = Camera.Transform;
-        Camera.Transform = view;
+        SetCamera(view);
         Vector3 origin = Camera.ProjectRayOrigin(screen), dir = Camera.ProjectRayNormal(screen);
-        Camera.Transform = kept;
+        SetCamera(kept);
         if (dir.Y > -1e-4f) return null;
         return origin + dir * (-origin.Y / dir.Y);
     }
 
     public override void _Process(double delta)
     {
+        long __probe = PerfProbe.Start();
+        try {
         if (Camera == null) return;
+        _projDirty = true;
         float k = 1 - Mathf.Exp(-12 * (float)delta);
         _arrive = Mathf.Min(1, _arrive + (float)delta / _arriveSeconds);
         _yaw = Mathf.Lerp(_yaw, _yawGoal, k);
@@ -204,7 +207,8 @@ public partial class ChamberView : Node3D
         if (Mathf.Abs(_pitch - _pitchGoal) < 1e-4f) _pitch = _pitchGoal;
         if (Mathf.Abs(_zoom - _zoomGoal) < 1e-4f) _zoom = _zoomGoal;
         if (_focus.DistanceSquaredTo(_focusGoal) < 1e-8f) _focus = _focusGoal;
-        if (!_show) Camera.Transform = _normalCamera;
+        if (!_show) SetCamera(_normalCamera);
+            } finally { PerfProbe.Stop("ChamberView _Process", __probe); }
     }
 
     /// <summary>
@@ -229,14 +233,14 @@ public partial class ChamberView : Node3D
         LastStoryShot = Engine.GetProcessFrames();
         var top = _normalCamera.LookingAt(new Vector3(0, RoomRadius, 0), Vector3.Up);
         float weight = Mathf.Clamp(Mathf.Min(t * 3, (1 - t) * 3), 0, 1);
-        Camera.Transform = _normalCamera.InterpolateWith(top, weight);
+        SetCamera(_normalCamera.InterpolateWith(top, weight));
     }
 
     public void PullBack(float t)
     {
         _show = true;
         LastStoryShot = Engine.GetProcessFrames();
-        Camera.Transform = _normalCamera.Translated(new Vector3(0, 3, 4) * t);
+        SetCamera(_normalCamera.Translated(new Vector3(0, 3, 4) * t));
     }
 
     // ---- 窜天竹 / 菩提藤 (BambooRig, 12-07) ----------------------------------------------------
@@ -269,7 +273,7 @@ public partial class ChamberView : Node3D
         _show = true;
         var from = _normalCamera.Translated(new Vector3(0, 3, 4) * pullBack);
         var look = from.LookingAt(target, Vector3.Up);
-        Camera.Transform = from.InterpolateWith(look, Mathf.Clamp(weight, 0, 1));
+        SetCamera(from.InterpolateWith(look, Mathf.Clamp(weight, 0, 1)));
     }
 
     public Camera3D Camera { get; private set; } = null!;
@@ -301,7 +305,7 @@ public partial class ChamberView : Node3D
 
         AddChild(new WorldEnvironment
         {
-            Environment = new Godot.Environment
+            Environment = _environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
                 BackgroundColor = new Color(.012f, .016f, .024f),
@@ -320,7 +324,7 @@ public partial class ChamberView : Node3D
         });
         Camera = new Camera3D { Name = "Camera", Fov = 50, Near = .05f, Far = 60 };
         AddChild(Camera);
-        Camera.Transform = _normalCamera;
+        SetCamera(_normalCamera);
 
         AddChild(new MeshInstance3D { Name = "Floor", Mesh = BuildFloor() });
         AddChild(new MeshInstance3D { Name = "Glass", Mesh = BuildDome(), MaterialOverride = _glass });
@@ -381,14 +385,76 @@ public partial class ChamberView : Node3D
         RecenterCamera();
         _zoom = 1;
         _focus = Vector2.Zero;
-        Camera.Transform = _normalCamera;
+        SetCamera(_normalCamera);
     }
 
     public Vector3 CellCenter(int slot, float y = 0) =>
         new(slot % GridSize - (GridSize - 1) * .5f, y, slot / GridSize - (GridSize - 1) * .5f);
 
     /// <summary>Screen position of a world point (viewport coordinates).</summary>
-    public Vector2 Screen(Vector3 world) => Camera.UnprojectPosition(world);
+    public Vector2 Screen(Vector3 world)
+    {
+        // 迭代 4: projected in C# from a cached camera (Camera.UnprojectPosition is a call into the engine; the
+        // bamboo rig alone made tens of thousands a frame). Same formula as Camera3D::unproject_position.
+        if (_projDirty) CacheProjection();
+        var local = _camInverse * world;
+        var p = _projection * new Vector4(local.X, local.Y, local.Z, 1);
+        if (Mathf.IsZeroApprox(p.W)) return new Vector2(float.NaN, float.NaN);
+        return new Vector2((p.X / p.W * .5f + .5f) * _screenSize.X, (-p.Y / p.W * .5f + .5f) * _screenSize.Y);
+    }
+
+    /// <summary>Camera3D.IsPositionBehind from the cached camera (迭代 4).</summary>
+    public bool Behind(Vector3 world)
+    {
+        if (_projDirty) CacheProjection();
+        return _camForward.Dot(world - _camOrigin) < _camNear;
+    }
+
+    private bool _projDirty = true;
+    private Transform3D _camInverse;
+    private Projection _projection;
+    private Vector2 _screenSize;
+    private Vector3 _camForward, _camOrigin;
+    private float _camNear;
+
+    private Transform3D _cameraSet;
+
+    /// <summary>Goes up whenever the camera actually moves (迭代 4: the bamboo rig redraws less often while it stands still).</summary>
+    public int CameraVersion { get; private set; }
+
+    private Godot.Environment _environment = null!;
+
+    /// <summary>迭代 4: apply <see cref="GraphicsQuality.Current"/> (beam samples, bloom, dust).</summary>
+    public void ApplyQuality()
+    {
+        _beamMaterial.SetShaderParameter("steps", GraphicsQuality.BeamSteps);
+        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("detail", GraphicsQuality.FloorDetail);
+        _environment.GlowEnabled = GraphicsQuality.Glow;
+        _dustScale = GraphicsQuality.DustScale;
+    }
+
+    private float _dustScale = 1;
+
+    private void SetCamera(Transform3D transform)
+    {
+        if (transform.IsEqualApprox(_cameraSet)) return;
+        _cameraSet = transform;
+        Camera.Transform = transform;
+        _projDirty = true;
+        CameraVersion++;
+    }
+
+    private void CacheProjection()
+    {
+        var t = Camera.GlobalTransform;
+        _camInverse = t.AffineInverse();
+        _projection = Camera.GetCameraProjection();
+        _screenSize = Camera.GetViewport().GetVisibleRect().Size;
+        _camForward = -t.Basis.Z;
+        _camOrigin = t.Origin;
+        _camNear = Camera.Near;
+        _projDirty = false;
+    }
 
     /// <summary>The four corners of a pit opening on the plate, back-left first, clockwise.</summary>
     public Vector2[] PitOutline(int slot, float grow = 0)
@@ -643,7 +709,9 @@ public partial class ChamberView : Node3D
             dust.Visible = dust.Emitting = true;
             dust.EmissionBoxExtents = new Vector3(s.Half.X * .8f, 1.6f, s.Half.Y * .8f);
             dust.Position = new Vector3(s.Center.X + s.Tilt.X * 1.6f, 1.6f, s.Center.Y + s.Tilt.Y * 1.6f);
-            dust.Amount = Mathf.Max(16, (int)(160 * s.Half.X * s.Half.Y / .3f));
+            // 迭代 4: only when it changes (setting Amount restarts the particles and reallocates them).
+            int amount = Mathf.Max(8, (int)(160 * s.Half.X * s.Half.Y / .3f * _dustScale));
+            if (dust.Amount != amount) dust.Amount = amount;
             dust.SpeedScale = lampLight && _lampsFixed ? .25f : 1;
             if (dust.MaterialOverride is StandardMaterial3D m) m.AlbedoColor = new Color(s.Color.R, s.Color.G, s.Color.B) * (s.Hard > .5f ? .7f : 1f);
         }
