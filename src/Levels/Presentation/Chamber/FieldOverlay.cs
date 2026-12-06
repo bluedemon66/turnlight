@@ -176,6 +176,10 @@ public partial class FieldOverlay : Control
     private readonly Node2D _glowLayer = new() { Name = "Glow", ZIndex = 9, Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add } };
     // Plant shadows lie on the soil, under every plant and outline (plant_shadow.gdshader).
     private readonly Node2D _shadowLayer = new() { Name = "Shadows", ZIndex = -1 };
+    // 迭代 3: a soft dark spot where each plant meets the soil (contact shadow), under the cast shadows.
+    private readonly Node2D _contactLayer = new() { Name = "Contact", ZIndex = -1 };
+    /// <summary>Switch for the contact shadows (data/camera-levels.json interface.soilContact).</summary>
+    public bool SoilContactOn { get; set; } = true;
     // The camera feed's finish over the chamber and this overlay, under the HUD (chamber_post.gdshader).
     private readonly ColorRect _post = new() { Name = "Post", ZIndex = 60, MouseFilter = MouseFilterEnum.Ignore };
     private static GradientTexture2D? _soft;
@@ -232,6 +236,8 @@ public partial class FieldOverlay : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
         AddChild(_plantLayer);
+        _contactLayer.Draw += DrawContacts;
+        AddChild(_contactLayer);
         _shadowLayer.Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/plant_shadow.gdshader") };
         _shadowLayer.Draw += DrawShadows;
         AddChild(_shadowLayer);
@@ -257,6 +263,7 @@ public partial class FieldOverlay : Control
         QueueRedraw();
         _glowLayer.QueueRedraw();
         _shadowLayer.QueueRedraw();
+        _contactLayer.QueueRedraw();
     }
 
     /// <summary>World point on the soil at the middle of what stands at <paramref name="anchor"/>.</summary>
@@ -520,6 +527,16 @@ public partial class FieldOverlay : Control
             float s = 1.05f / view.Kind.CellPx;
             float x0 = -ground.X * s, x1 = (tex.GetWidth() - ground.X) * s;
             float h = ground.Y * s * view.Stretch;
+            if (view.RigDrawsBody)
+            {
+                // 迭代 3: the bamboo drawn from code casts a long thin culm-and-tufts shadow (BambooPaint.Shadow), not the
+                // old one-cell picture's; the vine on it casts none of its own.
+                if (!BambooPaint.On || view.RigTop <= 0) continue;
+                tex = BambooPaint.Shadow;
+                ground = ground with { X = tex.GetWidth() * .5f, Y = tex.GetHeight() };
+                x0 = -.3f; x1 = .3f;
+                h = Mathf.Min(view.RigTop * .55f, 3.2f) / .7f;
+            }
             float lit = view.LightNow;
             var foot3 = FootCenter(sim, slot, -ChamberView.PitDepth);
             var at = new Vector2(foot3.X, foot3.Z);
@@ -548,6 +565,32 @@ public partial class FieldOverlay : Control
                 new[] { color, color, color, color },
                 new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, vbase), new Vector2(0, vbase) },
                 tex);
+        }
+    }
+
+    /// <summary>
+    /// 迭代 3 (the painted plants' pictures stop at the soil line, so they looked set on the soil rather than in it):
+    /// a soft dark oval on the soil round each plant's foot, wider for grown plants, a little weaker in the light.
+    /// 《Hollow Knight》 and 《Gris》 seat every prop with a dark pool at its base.
+    /// </summary>
+    private void DrawContacts()
+    {
+        if (!SoilContactOn || _sim is not { } sim) return;
+        foreach (var (slot, view) in _plants.Concat(_remains))
+        {
+            if (!view.Visible || view.Index < PlantSprite.Seedling) continue;
+            bool grown = view.Index >= PlantSprite.Normal && view.Index != PlantSprite.Remains;
+            float r = grown ? .36f : .2f;
+            float rz = r * .8f;
+            var foot = FootCenter(sim, slot, -ChamberView.PitDepth) + new Vector3(0, .004f, .02f);
+            float strength = Mathf.Lerp(.62f, .42f, view.LightNow) * view.Modulate.A;
+            var color = new Color(.01f, .012f, .025f, strength);
+            _contactLayer.DrawPrimitive(
+                new[] { _view.Screen(foot + new Vector3(-r, 0, -rz)), _view.Screen(foot + new Vector3(r, 0, -rz)),
+                        _view.Screen(foot + new Vector3(r, 0, rz)), _view.Screen(foot + new Vector3(-r, 0, rz)) },
+                new[] { color, color, color, color },
+                new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) },
+                Soft);
         }
     }
 

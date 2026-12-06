@@ -249,6 +249,8 @@ public partial class ChamberGame : Node
         _overlay.Species = Ui.PlantSpecies is { Length: > 0 } art && PlantCatalog.Has(art) ? art : null;
         _overlay.SlotPressed += PressSlot;
         _overlay.ActionFeedbackOn = Ui.ActionFeedback;
+        BambooPaint.On = Ui.BambooPainted;
+        _overlay.SoilContactOn = Ui.SoilContact;
 
         var hud = new CanvasLayer { Name = "Hud", Layer = 2 };
         AddChild(hud);

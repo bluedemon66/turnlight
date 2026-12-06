@@ -95,6 +95,9 @@ public partial class PlantSprite : Node2D
     /// <summary>Height for the status bar while <see cref="Rigged"/> (set by the rig).</summary>
     public float RiggedHeight { get; set; }
     private bool RigDraws => Rigged && Index >= Normal && Index != Remains;
+    public bool RigDrawsBody => RigDraws;
+    /// <summary>迭代 3: height of the drawn bamboo above its foot in world units (0 for the vine); for its shadow.</summary>
+    public float RigTop { get; set; }
     public float StarveNow => Mathf.Max(_starve, 0);
     public float FogNow => Mathf.Max(_fog, 0);
     /// <summary>0 while alive; 0–1 while sinking into the soil.</summary>

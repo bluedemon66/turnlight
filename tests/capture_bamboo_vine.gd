@@ -4,7 +4,8 @@ extends SceneTree
 ##   godot --path . -s res://tests/capture_bamboo_vine.gd
 ## 输出到 res://docs/ui-mockup/bamboo-vine-1207/：第 5 天 4 节；第 8 天拔节、玻璃吃力、顶破；
 ## 第 9 天竹柱；第 12 天藤从种下到缠住灯，和结尾的两个镜头。
-const DIRECTORY := "res://docs/ui-mockup/bamboo-vine-1207"
+## 环境变量 BV_DIR 可改输出目录（迭代对比图用），例如 res://docs/ui-mockup/iterate/03/after 。
+var DIRECTORY := "res://docs/ui-mockup/bamboo-vine-1207"
 var game: Node
 var hud: Control
 var bot: Node
@@ -15,6 +16,8 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
+	if OS.get_environment("BV_DIR") != "":
+		DIRECTORY = OS.get_environment("BV_DIR")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIRECTORY))
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
@@ -133,15 +136,18 @@ func _run() -> void:
 	game.call("SetVineForTest", column, 2, cap, 0.0)
 	game.call("AdvanceForTest", 0.02)
 	# The ending story: 藤缠住了灯 (5 s), 灯被拉了下来 (3.5 s).
+	# 迭代 3：竹和藤合批后帧率正常了，原来按 0.5 帧/秒调的长等待会错过这两句；改成按台词的真实时长。
 	await _until_caption("藤缠住了灯。")
-	await _wait(14.0)
+	await _wait(1.6)
 	await _shot("d12-6-ending-gaze-a")
-	await _wait(22.0)
+	await _wait(2.2)
 	await _shot("d12-7-ending-gaze-b")
 	print("ending: ", game.call("EndingDebugForTest"))
 	await _until_caption("灯被拉了下来。")
-	await _wait(14.0)
+	await _wait(1.0)
 	await _shot("d12-8-ending-pull")
+	await _wait(1.6)
+	await _shot("d12-9-ending-pull-late")
 	print("bamboo/vine capture: %d PNG" % saved)
 	quit(0)
 

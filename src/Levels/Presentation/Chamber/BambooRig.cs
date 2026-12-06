@@ -32,6 +32,13 @@ public partial class BambooRig : Node2D
     private const float StalkRadius = .085f, ColumnRadius = .115f;
     private const float JointSeconds = .62f, UnfurlSeconds = .95f, EmergeSeconds = .55f, BreakSeconds = 3.6f;
     private const float VineWidth = .06f, VineTurnsPerNode = 1.1f;
+    /// <summary>迭代 3: the vine's stem is at least this many pixels across, its leaves at least <see cref="VineLeafMinPixels"/> long.</summary>
+    private const float VineMinPixels = 3.2f, VineLeafMinPixels = 16f;
+    /// <summary>迭代 3: how far above the glass (along its light) the lamp hangs.</summary>
+    private const float LampAboveGlass = 1.15f;
+    /// <summary>迭代 3: the camera this near the culm (horizontally, world units) starts / ends thinning it out.</summary>
+    private const float NearFadeFrom = 1.3f, NearFadeTo = .45f;
+    private float _nearFade = 1;
 
     public ChamberView View = null!;
     public PlantSprite Host = null!;
@@ -74,6 +81,8 @@ public partial class BambooRig : Node2D
     {
         Array.Fill(_nodeBorn, -1e9);
         ZAsRelative = true;
+        // 迭代 3: the painted surfaces come from one atlas (BambooPaint.Atlas), sampled smoothly.
+        TextureFilter = TextureFilterEnum.Linear;
     }
 
     /// <summary>
@@ -183,7 +192,64 @@ public partial class BambooRig : Node2D
         return _foot + Vector3.Up * (y * _emerge * (1 - _sink)) + _right * bend;
     }
 
-    private Vector2 S(Vector3 world) => View.Screen(world) - Host.Position;
+    /// <summary>
+    /// World → this node's drawing space. 迭代 3: a point behind the camera comes back as NaN and every shape using it
+    /// is skipped (with the camera pushed in among the plants, a leaf behind it used to unproject mirrored and huge
+    /// and cover the whole picture in flat green: the 「竹柱像一块平板」 of 12-07).
+    /// </summary>
+    private Vector2 S(Vector3 world) =>
+        View.Camera.IsPositionBehind(world) ? new Vector2(float.NaN, float.NaN) : View.Screen(world) - Host.Position;
+
+    private static bool Ok(Vector2 a) => float.IsFinite(a.X) && float.IsFinite(a.Y);
+
+    // 迭代 3: lines are drawn as strips of quads with a one-pixel feathered fringe instead of DrawPolyline / DrawLine.
+    // Measured on the dev machine (day 12, a column with the vine at the lamp): an antialiased DrawPolyline cost about
+    // 0.27 ms a call and the rig made ~1500 of them a frame; DrawPrimitive quads cost about 2 µs.
+    private void Poly(Vector2[] points, Color color, float width, bool antialiased) => Strip(points, color, width, width);
+
+    private void Line(Vector2 a, Vector2 b, Color color, float width, bool antialiased) => Strip(new[] { a, b }, color, width, width);
+
+    /// <summary>A line from <paramref name="points"/>, <paramref name="w0"/> wide at the start to <paramref name="w1"/> at the end, soft-edged.</summary>
+    private void Strip(Vector2[] points, Color color, float w0, float w1)
+    {
+        int n = points.Length;
+        if (n < 2) return;
+        foreach (var p in points) if (!Ok(p)) return;
+        var left = new Vector2[n];
+        var right = new Vector2[n];
+        var nrm = new Vector2[n];
+        for (int i = 0; i < n; i++)
+        {
+            var dir = points[Math.Min(i + 1, n - 1)] - points[Math.Max(i - 1, 0)];
+            if (dir.LengthSquared() < 1e-6f) dir = Vector2.Down;
+            nrm[i] = new Vector2(-dir.Y, dir.X).Normalized();
+            // Thin lines keep their core at least half a pixel wide and let the fringe carry the rest.
+            float w = Mathf.Max(Mathf.Lerp(w0, w1, i / (n - 1f)) - 1, .5f) * .5f;
+            left[i] = points[i] + nrm[i] * w;
+            right[i] = points[i] - nrm[i] * w;
+        }
+        var clear = color with { A = 0 };
+        for (int i = 0; i + 1 < n; i++)
+        {
+            Quad(left[i], left[i + 1], right[i + 1], right[i], color, color, color, color);
+            Quad(left[i] + nrm[i], left[i + 1] + nrm[i + 1], left[i + 1], left[i], clear, clear, color, color);
+            Quad(right[i], right[i + 1], right[i + 1] - nrm[i + 1], right[i] - nrm[i], color, color, clear, clear);
+        }
+    }
+
+    private void Circle(Vector2 c, float radius, Color color)
+    {
+        if (!Ok(c) || !float.IsFinite(radius) || radius <= 0) return;
+        int n = Mathf.Clamp((int)(radius * .8f) + 8, 8, 32);
+        var prev = c + new Vector2(radius, 0);
+        for (int k = 1; k <= n; k++)
+        {
+            float a = Mathf.Tau * k / n;
+            var next = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius;
+            Tri(c, prev, next, color, color, color);
+            prev = next;
+        }
+    }
 
     private float PixelsPerUnit(Vector3 at) => S(at + _right * .5f).DistanceTo(S(at - _right * .5f));
 
@@ -191,7 +257,8 @@ public partial class BambooRig : Node2D
     {
         var entry = View.EntryPoint;
         var dir = (View.LampPosition - entry).Normalized();
-        var lamp = entry + dir * (2.4f * Height() / 7.5f + 1.2f);
+        // 迭代 3: the lamp hangs just above the glass where its light comes in, so the vine can creep to it over the pane.
+        var lamp = entry + dir * (BambooPaint.On ? LampAboveGlass : 2.4f * Height() / 7.5f + 1.2f);
         var crown = Axis(ColumnTop(Height()) + NodeLength(Height()) * .4f);
         return lamp.Lerp(crown + Vector3.Up * .5f, _endingPull * .85f);
     }
@@ -299,7 +366,20 @@ public partial class BambooRig : Node2D
         float strain = lastNode ? Smooth(Mathf.Clamp((_fill - .35f) / .65f, 0, 1)) : 0;
         _strainNow = Mathf.Lerp(_strainNow, strain, .08f);
 
+        // 迭代 3: with the camera pushed in right beside the culm it would fill the picture as a flat board; like the
+        // foliage near the lens in most 3D games, the plant thins out instead (NearFadeFrom … NearFadeTo units).
+        _nearFade = 1;
+        if (BambooPaint.On)
+        {
+            var eye = View.Camera.GlobalPosition;
+            float dx = eye.X - _foot.X, dz = eye.Z - _foot.Z;
+            float d = Mathf.Sqrt(dx * dx + dz * dz);
+            if (eye.Y > _foot.Y - .5f && eye.Y < _foot.Y + _topY + 1)
+                _nearFade = Mathf.Lerp(.18f, 1, Smooth((d - NearFadeTo) / (NearFadeFrom - NearFadeTo)));
+        }
+        fade *= _nearFade;
         var env = new Env(Host, fade);
+        Host.RigTop = _topY;
         Host.RiggedHeight = Mathf.Min(S(Axis(_topY)).DistanceTo(Vector2.Zero) + 6, Host.SeedHeight / PlantSprite.SeedCellFraction * 1.3f);
 
         // Glass: cracks (straining), the hole (broken), the burst.
@@ -319,6 +399,7 @@ public partial class BambooRig : Node2D
 
         if (HasVine || _vineAlpha > 0) DrawLamp(g, now);
         DrawBurst(now);
+        Flush();
     }
 
     /// <summary>The light on a part of the plant: the host's light, the sky, wilting, fog (as plant_lit does for pictures).</summary>
@@ -368,11 +449,70 @@ public partial class BambooRig : Node2D
     private static readonly float[] Across = { -1f, -.9f, -.72f, -.5f, -.26f, 0f, .26f, .5f, .72f, .9f, 1f };
     private static readonly Vector2[] NoUv = new Vector2[4];
 
-    private void Quad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color ca, Color cb, Color cc, Color cd) =>
-        DrawPrimitive(new[] { a, b, c, d }, new[] { ca, cb, cc, cd }, NoUv);
+    // 迭代 3: every shape of the rig goes into one triangle array, handed to the renderer once per frame (Flush).
+    // Drawn one by one (DrawPrimitive / DrawPolyline) a column with the vine cost ~0.5 s a frame on the dev machine's
+    // integrated graphics; as one array it is a few milliseconds. Order is kept, so the painter's order still holds.
+    private readonly List<Vector2> _bp = new(4096), _bt = new(4096);
+    private readonly List<Color> _bc = new(4096);
+    private readonly List<int> _bi = new(8192);
 
-    private void Tri(Vector2 a, Vector2 b, Vector2 c, Color ca, Color cb, Color cc) =>
-        DrawPrimitive(new[] { a, b, c }, new[] { ca, cb, cc }, new Vector2[3]);
+    private void Vert(Vector2 p, Color c, Vector2 uv) { _bp.Add(p); _bc.Add(c); _bt.Add(uv); }
+
+    private void Flush()
+    {
+        if (_bi.Count > 0)
+            RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), _bi.ToArray(), _bp.ToArray(), _bc.ToArray(), _bt.ToArray(),
+                texture: BambooPaint.Atlas.GetRid());
+        _bp.Clear(); _bc.Clear(); _bt.Clear(); _bi.Clear();
+    }
+
+    private void Quad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color ca, Color cb, Color cc, Color cd)
+    {
+        if (!Ok(a) || !Ok(b) || !Ok(c) || !Ok(d)) return;
+        var w = BambooPaint.WhiteUv;
+        int i = _bp.Count;
+        Vert(a, ca, w); Vert(b, cb, w); Vert(c, cc, w); Vert(d, cd, w);
+        _bi.Add(i); _bi.Add(i + 1); _bi.Add(i + 2); _bi.Add(i); _bi.Add(i + 2); _bi.Add(i + 3);
+    }
+
+    private void Tri(Vector2 a, Vector2 b, Vector2 c, Color ca, Color cb, Color cc)
+    {
+        if (!Ok(a) || !Ok(b) || !Ok(c)) return;
+        var w = BambooPaint.WhiteUv;
+        int i = _bp.Count;
+        Vert(a, ca, w); Vert(b, cb, w); Vert(c, cc, w);
+        _bi.Add(i); _bi.Add(i + 1); _bi.Add(i + 2);
+    }
+
+    /// <summary>A quad with a painted surface (迭代 3); plain when <see cref="BambooPaint.On"/> is off.</summary>
+    private void QuadT(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color ca, Color cb, Color cc, Color cd,
+        Vector2 ta, Vector2 tb, Vector2 tc, Vector2 td, Rect2 region)
+    {
+        if (!BambooPaint.On) { Quad(a, b, c, d, ca, cb, cc, cd); return; }
+        if (!Ok(a) || !Ok(b) || !Ok(c) || !Ok(d)) return;
+        // The pictures are a little darker than white on average: lift the colours to keep the old brightness.
+        const float lift = 1.1f;
+        // Into the picture's place in the atlas, half a texel in from its edges.
+        Vector2 A(Vector2 t) => new Vector2(
+            region.Position.X + .5f + Mathf.Clamp(t.X, 0, 1) * (region.Size.X - 1),
+            region.Position.Y + .5f + Mathf.Clamp(t.Y, 0, region == BambooPaint.BarkRegion ? 1.99f : 1) * (region == BambooPaint.BarkRegion ? region.Size.Y * .5f : region.Size.Y - 1))
+            / BambooPaint.AtlasSize;
+        int i = _bp.Count;
+        Vert(a, Lift(ca, lift), A(ta)); Vert(b, Lift(cb, lift), A(tb)); Vert(c, Lift(cc, lift), A(tc)); Vert(d, Lift(cd, lift), A(td));
+        _bi.Add(i); _bi.Add(i + 1); _bi.Add(i + 2); _bi.Add(i); _bi.Add(i + 2); _bi.Add(i + 3);
+    }
+
+    private static Color Lift(Color c, float k) => new(c.R * k, c.G * k, c.B * k, c.A);
+
+    /// <summary>Across the culm by angle, so the grain crowds toward the edges as on a round stalk.</summary>
+    private static float CulmU(float u) => Mathf.Asin(Mathf.Clamp(u, -1, 1)) / Mathf.Pi + .5f;
+
+    /// <summary>An ink line whose width runs from <paramref name="w0"/> to <paramref name="w1"/> along it (brush pressure).</summary>
+    private void InkLine(Vector2[] points, Color color, float w0, float w1)
+    {
+        if (!BambooPaint.On) { Strip(points, color, (w0 + w1) * .5f, (w0 + w1) * .5f); return; }
+        Strip(points, color, w0, w1);
+    }
 
     /// <summary>A point on the front of the stalk: u −1 (left edge) … 1 (right edge), on the side facing the camera.</summary>
     private Vector3 Surface(float y, float u, float r) =>
@@ -406,29 +546,60 @@ public partial class BambooRig : Node2D
             float h0 = rows[i] / g, h1 = rows[i + 1] / g;
             // Each internode is a little darker toward its lower node, lighter just under the next (as real culms read).
             float f0 = InternodeShade(rows[i], node), f1 = InternodeShade(rows[i + 1], node);
+            // 迭代 3: the painted culm, one picture per internode; each internode turned a little so they differ.
+            int seg = Mathf.FloorToInt((rows[i] + rows[i + 1]) * .5f / node);
+            float v0 = (rows[i] - seg * node) / node, v1 = (rows[i + 1] - seg * node) / node;
+            float turn = Hash(seg * 17 + (int)(_phase * 100)) * .5f;
             for (int j = 0; j + 1 < m; j++)
             {
                 float u0 = Across[j], u1 = Across[j + 1];
-                Quad(grid[i, j], grid[i, j + 1], grid[i + 1, j + 1], grid[i + 1, j],
+                float x0 = CulmU(u0) * .5f + turn, x1 = CulmU(u1) * .5f + turn;
+                QuadT(grid[i, j], grid[i, j + 1], grid[i + 1, j + 1], grid[i + 1, j],
                     env.Apply(Cylinder(shade, mid, lit, u0).Darkened(f0), h0), env.Apply(Cylinder(shade, mid, lit, u1).Darkened(f0), h0),
-                    env.Apply(Cylinder(shade, mid, lit, u1).Darkened(f1), h1), env.Apply(Cylinder(shade, mid, lit, u0).Darkened(f1), h1));
+                    env.Apply(Cylinder(shade, mid, lit, u1).Darkened(f1), h1), env.Apply(Cylinder(shade, mid, lit, u0).Darkened(f1), h1),
+                    new Vector2(x0, v0), new Vector2(x1, v0), new Vector2(x1, v1), new Vector2(x0, v1), BambooPaint.CulmRegion);
             }
         }
         // A glossy highlight down the lit side, and fine fibres.
         var gloss = env.Apply(lit.Lightened(.35f), .5f) with { A = .55f * env.Alpha };
         var fibre = env.Apply(shade) with { A = .35f * env.Alpha };
-        foreach (var (u, color, width) in new[] { (-.5f, gloss, 1.6f), (-.15f, fibre, 1f), (.3f, fibre, 1f) })
+        if (BambooPaint.On)
+        {
+            // 迭代 3: a soft sheen band instead of hard lines (the grain is in the picture now), and a faint
+            // reflected light just inside the shaded edge so the culm turns away instead of ending flat.
+            foreach (var (uc, half, alpha, color) in new[] { (-.48f, .16f, .32f, lit.Lightened(.45f)), (.9f, .06f, .14f, mid.Lightened(.2f)) })
+                for (int i = 0; i + 1 < rows.Count; i++)
+                {
+                    float r0 = Radius(rows[i], g), r1 = Radius(rows[i + 1], g);
+                    var core = env.Apply(color, .5f) with { A = alpha * env.Alpha };
+                    var clear = core with { A = 0 };
+                    var a0 = S(Surface(rows[i], uc - half, r0)); var b0 = S(Surface(rows[i], uc, r0)); var c0 = S(Surface(rows[i], uc + half, r0));
+                    var a1 = S(Surface(rows[i + 1], uc - half, r1)); var b1 = S(Surface(rows[i + 1], uc, r1)); var c1 = S(Surface(rows[i + 1], uc + half, r1));
+                    Quad(a0, b0, b1, a1, clear, core, core, clear);
+                    Quad(b0, c0, c1, b1, core, clear, clear, core);
+                }
+        }
+        else foreach (var (u, color, width) in new[] { (-.5f, gloss, 1.6f), (-.15f, fibre, 1f), (.3f, fibre, 1f) })
         {
             var line = new Vector2[rows.Count];
             for (int i = 0; i < rows.Count; i++) line[i] = S(Surface(rows[i], u, Radius(rows[i], g)));
-            if (line.Length > 1) DrawPolyline(line, color, width, true);
+            if (line.Length > 1) Poly(line, color, width, true);
         }
         // Ink edges.
         var ink = Ink with { A = .6f * env.Alpha };
         var left = new Vector2[rows.Count];
         var right = new Vector2[rows.Count];
         for (int i = 0; i < rows.Count; i++) { left[i] = grid[i, 0]; right[i] = grid[i, m - 1]; }
-        if (rows.Count > 1) { DrawPolyline(left, ink, 1.2f, true); DrawPolyline(right, ink, 1.5f, true); }
+        if (rows.Count > 1)
+        {
+            // 迭代 3: the ink grows with the culm on screen (a hairline on a culm filling the picture read as a flat board),
+            // heavier on the shaded side, lighter toward the top.
+            float widthPx = grid[0, 0].DistanceTo(grid[0, m - 1]);
+            float topPx = grid[rows.Count - 1, 0].DistanceTo(grid[rows.Count - 1, m - 1]);
+            float k0 = BambooPaint.On ? Mathf.Clamp(widthPx * .045f, 1.2f, 7) : 1.2f, k1 = BambooPaint.On ? Mathf.Clamp(topPx * .045f, 1, 7) : 1.2f;
+            InkLine(left, ink with { A = ink.A * .75f }, k0 * .7f, k1 * .6f);
+            InkLine(right, ink, k0 * 1.2f, k1);
+        }
 
         // Nodes: a raised ring (light ridge over a dark groove), a bloom of white powder under it.
         int rings = column ? Mathf.FloorToInt(body / node + .01f) : Mathf.FloorToInt(shown + .001f);
@@ -460,12 +631,13 @@ public partial class BambooRig : Node2D
         float r = Radius(y, g);
         float band = Mathf.Clamp(r * .32f, .012f, .035f);
         int m = Across.Length;
+        float bulge = BambooPaint.On ? 1.055f : 1.1f, bulgeTop = BambooPaint.On ? 1.035f : 1.06f;
         // The ridge: a short band a little wider than the culm, lit on top.
         for (int j = 0; j + 1 < m; j++)
         {
             float u0 = Across[j], u1 = Across[j + 1];
-            var a0 = S(Surface(y - band * .2f, u0, r * 1.1f)); var a1 = S(Surface(y - band * .2f, u1, r * 1.1f));
-            var b0 = S(Surface(y + band, u0, r * 1.06f)); var b1 = S(Surface(y + band, u1, r * 1.06f));
+            var a0 = S(Surface(y - band * .2f, u0, r * bulge)); var a1 = S(Surface(y - band * .2f, u1, r * bulge));
+            var b0 = S(Surface(y + band, u0, r * bulgeTop)); var b1 = S(Surface(y + band, u1, r * bulgeTop));
             var top0 = env.Apply(Cylinder(mid, lit, lit.Lightened(.3f), u0), .6f);
             var top1 = env.Apply(Cylinder(mid, lit, lit.Lightened(.3f), u1), .6f);
             var low0 = env.Apply(Cylinder(shade, mid, lit, u0));
@@ -478,11 +650,25 @@ public partial class BambooRig : Node2D
         for (int j = 0; j < m; j++)
         {
             groove[j] = S(Surface(y - band * .45f, Across[j], r * 1.02f));
-            edge[j] = S(Surface(y + band, Across[j], r * 1.06f));
+            edge[j] = S(Surface(y + band, Across[j], r * bulgeTop));
         }
         float px = PixelsPerUnit(Axis(y));
-        DrawPolyline(groove, Ink with { A = .75f * env.Alpha }, Mathf.Clamp(px * .02f, 1, 3), true);
-        DrawPolyline(edge, env.Apply(lit.Lightened(.4f), 1) with { A = .7f * env.Alpha }, Mathf.Clamp(px * .012f, .8f, 2), true);
+        if (BambooPaint.On)
+        {
+            // 迭代 3: the groove heavy in the shade, thin on the lit side; the ridge's highlight only on the lit half
+            // (a full lit arc read as a crescent pasted on the culm).
+            float w = Mathf.Clamp(px * .022f, 1, 6);
+            var half = m / 2 + 1;
+            InkLine(groove, Ink with { A = .7f * env.Alpha }, w * .45f, w * 1.25f);
+            var litEdge = new Vector2[half];
+            Array.Copy(edge, litEdge, half);
+            InkLine(litEdge, env.Apply(lit.Lightened(.4f), 1) with { A = .6f * env.Alpha }, Mathf.Clamp(px * .014f, .8f, 4), .5f);
+        }
+        else
+        {
+            Poly(groove, Ink with { A = .75f * env.Alpha }, Mathf.Clamp(px * .02f, 1, 3), true);
+            Poly(edge, env.Apply(lit.Lightened(.4f), 1) with { A = .7f * env.Alpha }, Mathf.Clamp(px * .012f, .8f, 2), true);
+        }
         // 竹粉: a pale band just under the node.
         float drop = Mathf.Min(.14f, r * 1.6f);
         var powder = new Color(.86f, .9f, .86f, (column ? .16f : .1f) * env.Alpha);
@@ -517,7 +703,7 @@ public partial class BambooRig : Node2D
             var side = dir.Cross(Vector3.Up).Normalized() * r * .5f;
             var col = SheathMid.Lerp(SheathShade, .65f + .3f * Hash(s));
             Tri(S(foot - side), S(foot + side), S(peak), env.Apply(col), env.Apply(col.Darkened(.3f)), env.Apply(SheathLit.Lerp(col, .5f)));
-            DrawPolyline(new[] { S(foot - side), S(peak), S(foot + side) }, Ink with { A = .45f * env.Alpha }, 1, true);
+            Poly(new[] { S(foot - side), S(peak), S(foot + side) }, Ink with { A = .45f * env.Alpha }, 1, true);
         }
     }
 
@@ -547,14 +733,14 @@ public partial class BambooRig : Node2D
         var top = S(Axis(y1)); var th = S(Axis(y1) + _right * Radius(y1, g) * widen * .75f) - top;
         var peak = S(Axis(y1 + (y1 - y0) * .45f) + _right * Radius(y1, g) * .35f);
         Tri(top - th, top + th, peak, env.Apply(mid), env.Apply(lit), env.Apply(Cylinder(shade, mid, lit, .2f)));
-        DrawPolyline(new[] { top - th, peak, top + th }, Ink with { A = .5f * env.Alpha }, 1, true);
+        Poly(new[] { top - th, peak, top + th }, Ink with { A = .5f * env.Alpha }, 1, true);
         // Dark speckles on a fresh sheath.
         if (freshness > .5f)
             for (int i = 0; i < 4; i++)
             {
                 float fy = Mathf.Lerp(y0, y1, .2f + .18f * i), fu = (i % 2 == 0 ? -.3f : .25f);
                 var p = S(Axis(fy) + _right * Radius(fy, g) * widen * fu);
-                DrawCircle(p, Mathf.Max(.8f, PixelsPerUnit(Axis(fy)) * .008f), SheathShade with { A = .6f * env.Alpha });
+                Circle(p, Mathf.Max(.8f, PixelsPerUnit(Axis(fy)) * .008f), SheathShade with { A = .6f * env.Alpha });
             }
     }
 
@@ -578,7 +764,7 @@ public partial class BambooRig : Node2D
                 env.Apply(Cylinder(shade, mid, lit, 1)), env.Apply(Cylinder(shade, mid, lit, -1)));
             Quad(ca - ha * .1f, ca + ha * .1f, cb + hb * .1f, cb - hb * .1f,
                 env.Apply(lit), env.Apply(lit), env.Apply(lit), env.Apply(lit));
-            DrawPolyline(new[] { ca - ha, cb - hb, cb + hb, ca + ha }, Ink with { A = .45f * env.Alpha }, 1, true);
+            Poly(new[] { ca - ha, cb - hb, cb + hb, ca + ha }, Ink with { A = .45f * env.Alpha }, 1, true);
         }
         var point = S(Axis(y0 + tip));
         var baseC = S(Axis(y0 + tip * .72f));
@@ -639,7 +825,7 @@ public partial class BambooRig : Node2D
                 var shade = aboveGlass ? LeafShade.Lightened(.05f) : LeafShade;
                 (facing >= 0 ? _front : _back).Add((facing, () =>
                 {
-                    DrawPolyline(new[] { S(start), S(end) }, env.Apply(StalkMid.Darkened(.2f)), Mathf.Max(1, PixelsPerUnit(start) * .014f), true);
+                    Poly(new[] { S(start), S(end) }, env.Apply(StalkMid.Darkened(.2f)), Mathf.Max(1, PixelsPerUnit(start) * .014f), true);
                     for (int i = 0; i < leaves; i++)
                     {
                         float spread = (i - (leaves - 1) * .5f) / Mathf.Max(1, leaves - 1);
@@ -647,7 +833,7 @@ public partial class BambooRig : Node2D
                         float pitch = Mathf.Lerp(.85f, -.05f - .3f * Mathf.Abs(spread), open) - wilt * .7f;
                         var dir = new Vector3(Mathf.Cos(yaw) * Mathf.Cos(pitch), Mathf.Sin(pitch), Mathf.Sin(yaw) * Mathf.Cos(pitch));
                         float length = (.3f + .1f * Hash(k * 31 + i)) * sizeK * (.35f + .65f * open);
-                        LeafAt(end, dir, length, length * .13f, .3f + .35f * Mathf.Abs(spread) + wilt * .6f, env, shade, LeafMid, LeafLit, false, hashK - .5f);
+                        LeafAt(end, dir, length, length * .13f, .3f + .35f * Mathf.Abs(spread) + wilt * .6f, env, shade, LeafMid, LeafLit, false, hashK - .5f, k * 31 + f * 7 + i);
                     }
                 }));
             }
@@ -658,8 +844,23 @@ public partial class BambooRig : Node2D
     /// One leaf from <paramref name="root"/> along <paramref name="dir"/>: a bamboo blade, or a 菩提 heart with a drip tip
     /// (<paramref name="heart"/>). <paramref name="droop"/> bends it down toward the tip; <paramref name="twist"/> turns the face.
     /// </summary>
-    private void LeafAt(Vector3 root, Vector3 dir, float length, float width, float droop, Env env, Color shade, Color mid, Color lit, bool heart, float twist)
+    private void LeafAt(Vector3 root, Vector3 dir, float length, float width, float droop, Env env, Color shade, Color mid, Color lit, bool heart, float twist, int seed = 0)
     {
+        if (BambooPaint.On)
+        {
+            // 迭代 3: no two leaves the same: a little lighter or darker, yellower or bluer, and all a touch
+            // less saturated, closer to the painted plants' greens.
+            float h1 = Hash(seed * 7 + 1), h2 = Hash(seed * 7 + 2);
+            Color Vary(Color c)
+            {
+                float luma = c.R * .3f + c.G * .55f + c.B * .15f;
+                c = c.Lerp(new Color(luma, luma, luma), .18f);
+                c = c.Lerp(new Color(c.R * 1.12f, c.G * 1.04f, c.B * .7f), Mathf.Max(0, h1 - .5f) * .9f);
+                c = c.Lerp(new Color(c.R * .85f, c.G * .97f, c.B * 1.1f), Mathf.Max(0, .5f - h1) * .7f);
+                return (c * (.86f + .26f * h2)) with { A = c.A };
+            }
+            shade = Vary(shade); mid = Vary(mid); lit = Vary(lit);
+        }
         if (length < .005f) return;
         var side = dir.Cross(Vector3.Up);
         if (side.LengthSquared() < 1e-4f) side = _right;
@@ -689,16 +890,42 @@ public partial class BambooRig : Node2D
         var ra = leftLit ? b : a;
         var edgeL = env.Apply(leftLit ? lit : mid);
         var edgeR = env.Apply(leftLit ? mid : shade);
-        for (int i = 0; i + 1 < n; i++)
+        if (BambooPaint.On)
         {
-            Quad(mids[i], mids[i + 1], lefts[i + 1], lefts[i], la, la, edgeL, edgeL);
-            Quad(mids[i], rights[i], rights[i + 1], mids[i + 1], ra, edgeR, edgeR, ra);
+            // 迭代 3: the painted blade (veins, pale midrib, darker margin, a dry tip); the shaded half of a 菩提 leaf
+            // toward the tip darker still, as the pictures of the other plants are shaded.
+            var tex = heart ? BambooPaint.HeartRegion : BambooPaint.BladeRegion;
+            for (int i = 0; i + 1 < n; i++)
+            {
+                float u0 = Mathf.Min(ts[i], 1), u1 = Mathf.Min(ts[i + 1], 1);
+                // Darker toward the stalk, lighter toward the middle of the blade (the light catches the curve).
+                float k0 = .86f + .2f * Mathf.Sin(Mathf.Pi * Mathf.Min(u0 * 1.15f, 1)), k1 = .86f + .2f * Mathf.Sin(Mathf.Pi * Mathf.Min(u1 * 1.15f, 1));
+                QuadT(mids[i], mids[i + 1], lefts[i + 1], lefts[i], Lift(la, k0), Lift(la, k1), Lift(edgeL, k1), Lift(edgeL, k0),
+                    new Vector2(u0, .5f), new Vector2(u1, .5f), new Vector2(u1, 0), new Vector2(u0, 0), tex);
+                QuadT(mids[i], rights[i], rights[i + 1], mids[i + 1], Lift(ra, k0), Lift(edgeR, k0), Lift(edgeR, k1), Lift(ra, k1),
+                    new Vector2(u0, .5f), new Vector2(u0, 1), new Vector2(u1, 1), new Vector2(u1, .5f), tex);
+            }
+            // Ink: heavier on the shaded edge and at the stalk end, tapering off at the tip.
+            float span = lefts[n / 2].DistanceTo(rights[n / 2]);
+            float w = Mathf.Clamp(span * .09f, .7f, 3.2f);
+            var ink = Ink with { A = .55f * env.Alpha };
+            InkLine(leftLit ? lefts : rights, ink with { A = ink.A * .6f }, w * .7f, .35f);
+            InkLine(leftLit ? rights : lefts, ink, w * 1.25f, .4f);
+            if (span > 6) InkLine(mids, env.Apply(lit.Lightened(.25f)) with { A = .4f * env.Alpha }, Mathf.Clamp(span * .05f, .6f, 2), .3f);
         }
-        var ink = Ink with { A = .42f * env.Alpha };
-        var outline = new Vector2[n * 2];
-        for (int i = 0; i < n; i++) { outline[i] = lefts[i]; outline[n * 2 - 1 - i] = rights[i]; }
-        DrawPolyline(outline, ink, 1f, true);
-        DrawPolyline(mids, env.Apply(lit.Lightened(.2f)) with { A = .55f * env.Alpha }, 1f, true);
+        else
+        {
+            for (int i = 0; i + 1 < n; i++)
+            {
+                Quad(mids[i], mids[i + 1], lefts[i + 1], lefts[i], la, la, edgeL, edgeL);
+                Quad(mids[i], rights[i], rights[i + 1], mids[i + 1], ra, edgeR, edgeR, ra);
+            }
+            var ink = Ink with { A = .42f * env.Alpha };
+            var outline = new Vector2[n * 2];
+            for (int i = 0; i < n; i++) { outline[i] = lefts[i]; outline[n * 2 - 1 - i] = rights[i]; }
+            Poly(outline, ink, 1f, true);
+            Poly(mids, env.Apply(lit.Lightened(.2f)) with { A = .55f * env.Alpha }, 1f, true);
+        }
     }
 
     private static readonly float[] BladeT = { 0, .1f, .28f, .5f, .72f, .9f, 1 };
@@ -731,7 +958,7 @@ public partial class BambooRig : Node2D
                 points[s] = S(p);
             }
             ends.Add(p);
-            DrawPolyline(points, color, 2f, true);
+            Poly(points, color, 2f, true);
         }
         // A ring of cross cracks once it is close to giving way.
         if (alpha > .55f)
@@ -743,9 +970,9 @@ public partial class BambooRig : Node2D
                 float a = Mathf.Tau * i / rays;
                 arc[i] = S(center + (t1 * Mathf.Cos(a) + t2 * Mathf.Sin(a)) * ring * (.85f + .3f * Hash(i)));
             }
-            DrawPolyline(arc, color with { A = color.A * (alpha - .55f) / .45f }, 1, true);
+            Poly(arc, color with { A = color.A * (alpha - .55f) / .45f }, 1, true);
         }
-        DrawCircle(S(center), Mathf.Max(2, PixelsPerUnit(center) * .05f), new Color(1, 1, 1, .35f * alpha));
+        Circle(S(center), Mathf.Max(2, PixelsPerUnit(center) * .05f), new Color(1, 1, 1, .35f * alpha));
     }
 
     private void DrawHole(float g, double now)
@@ -757,6 +984,7 @@ public partial class BambooRig : Node2D
         float since = (float)(now - _breakAt);
         float open = since < .35f ? Smooth(since / .35f) : 1;
         float radius = (.5f + .06f * Height() / 8f) * open;
+        if (BambooPaint.On) { DrawHolePainted(center, n, t1, t2, radius, open); return; }
         const int points = 14;
         var rim = new Vector2[points + 1];
         var c = S(center);
@@ -770,10 +998,95 @@ public partial class BambooRig : Node2D
         var inner = new Color(1.8f, 1.8f, 1.7f, 1f);
         var outer = new Color(.75f, .85f, 1f, .3f);
         for (int i = 0; i < points; i++) Tri(c, rim[i], rim[i + 1], inner, outer, outer);
-        DrawPolyline(rim, new Color(1, 1, 1, .55f), 1.1f, true);
+        Poly(rim, new Color(1, 1, 1, .55f), 1.1f, true);
         if (open > .5f) DrawCracks(center, .55f, radius * 2.1f);
         // A soft halo of the sky outside.
         Halo(c, PixelsPerUnit(center) * radius * 2.6f, new Color(.9f, .95f, 1f, .22f));
+    }
+
+    /// <summary>
+    /// 迭代 3: the hole as broken glass, not a white patch (《INSIDE》: the light through a break is cold and soft, the
+    /// break itself is read from its edge). Through the hole: the night outside, cold blue at the rim and paler in
+    /// the middle; teeth of glass still in the frame point into it, each with a glint on the edge facing the light;
+    /// round it the pane is crazed with cracks that run out and a few that ring round.
+    /// </summary>
+    private void DrawHolePainted(Vector3 center, Vector3 n, Vector3 t1, Vector3 t2, float radius, float open)
+    {
+        const int points = 20;
+        var c = S(center);
+        var rimW = new Vector3[points];
+        var rim = new Vector2[points + 1];
+        for (int i = 0; i < points; i++)
+        {
+            float a = Mathf.Tau * i / points + (Hash(i + 40) - .5f) * .2f;
+            float r = radius * (.78f + .3f * Hash(i + 3));
+            rimW[i] = center + (t1 * Mathf.Cos(a) + t2 * Mathf.Sin(a)) * r;
+            rim[i] = S(rimW[i]);
+        }
+        rim[points] = rim[0];
+        float px = PixelsPerUnit(center);
+        // A faint frosting of the crazed pane round the hole.
+        Halo(c, px * radius * 1.9f, new Color(.75f, .85f, 1f, .1f));
+        // The outside through the hole: the same night as through the rest of the glass, only clearer (no pane in
+        // the way), so just a faint cold lift; the break is read from its teeth and cracks.
+        var skyMid = new Color(.85f, .92f, 1f, .2f * open);
+        var skyRim = new Color(.6f, .72f, .9f, .06f * open);
+        for (int i = 0; i < points; i++) Tri(c, rim[i], rim[i + 1], skyMid, skyRim, skyRim);
+        // Teeth of glass left in the frame.
+        for (int i = 0; i < points; i++)
+        {
+            if (Hash(i + 77) < .3f) continue;
+            var a = rimW[i]; var b = rimW[(i + 1) % points];
+            float t = .3f + .4f * Hash(i + 91);
+            var baseMid = a.Lerp(b, t);
+            float reach = .3f + .45f * Hash(i + 120);
+            var tip = baseMid.Lerp(center, reach);
+            var sa = S(a); var sb = S(b); var st = S(tip);
+            var glass = new Color(.72f, .84f, .98f, .42f * open);
+            Tri(sa, sb, st, glass, glass, glass with { A = glass.A * .55f });
+            // The edge facing up-left catches the light; the other is a thin dark line.
+            bool firstLit = (sa - st).Normalized().Dot(new Vector2(-.6f, -.8f)) > (sb - st).Normalized().Dot(new Vector2(-.6f, -.8f));
+            var glint = new Color(1.3f, 1.3f, 1.25f, .85f * open);
+            var dull = new Color(.12f, .16f, .22f, .55f * open);
+            Line(firstLit ? sa : sb, st, glint, 1.3f, true);
+            Line(firstLit ? sb : sa, st, dull, 1, true);
+        }
+        Poly(rim, new Color(.1f, .13f, .18f, .5f * open), 1.4f, true);
+        if (open < .5f) return;
+        // Cracks: jagged rays out from the rim, fading and thinning; a few short arcs between them.
+        var random = new Random((int)(center.X * 911 + center.Z * 127));
+        int rays = 11;
+        var reachOut = new float[rays];
+        for (int i = 0; i < rays; i++)
+        {
+            float a = Mathf.Tau * i / rays + (float)random.NextDouble() * .4f;
+            float length = radius * (.5f + .8f * (float)random.NextDouble());
+            reachOut[i] = length;
+            var pts = new Vector2[6];
+            for (int s = 0; s < 6; s++)
+            {
+                float r = radius * .9f + length * s / 5f;
+                float wob = ((float)random.NextDouble() - .5f) * .22f;
+                pts[s] = S(center + (t1 * Mathf.Cos(a + wob) + t2 * Mathf.Sin(a + wob)) * r);
+            }
+            InkLine(pts, new Color(.85f, .92f, 1f, .42f), Mathf.Clamp(px * .008f, .8f, 1.8f), .3f);
+        }
+        for (int ring = 0; ring < 2; ring++)
+        {
+            float rr = radius * (1.25f + ring * .35f);
+            for (int i = 0; i < rays; i++)
+            {
+                if (random.NextDouble() < .45f) continue;
+                float a0 = Mathf.Tau * i / rays, a1 = a0 + Mathf.Tau / rays * (.6f + .3f * (float)random.NextDouble());
+                var arc = new Vector2[4];
+                for (int s = 0; s < 4; s++)
+                {
+                    float a = Mathf.Lerp(a0, a1, s / 3f);
+                    arc[s] = S(center + (t1 * Mathf.Cos(a) + t2 * Mathf.Sin(a)) * rr * (.95f + .1f * (float)random.NextDouble()));
+                }
+                Poly(arc, new Color(.85f, .92f, 1f, .26f - ring * .1f), 1, true);
+            }
+        }
     }
 
     private void DrawBurst(double now)
@@ -798,7 +1111,7 @@ public partial class BambooRig : Node2D
             float glint = .5f + .5f * Mathf.Sin(s.Angle * 2.3f);
             var fill = new Color(.78f + .2f * glint, .86f + .12f * glint, .95f, .65f * life);
             Tri(a, b, d, fill, fill with { A = fill.A * .6f }, fill with { A = fill.A * .4f });
-            DrawPolyline(new[] { a, b, d, a }, new Color(1, 1, 1, .7f * life), 1, true);
+            Poly(new[] { a, b, d, a }, new Color(1, 1, 1, .7f * life), 1, true);
         }
     }
 
@@ -834,21 +1147,55 @@ public partial class BambooRig : Node2D
         }
         crownArc = arc;
         if (!_column) return;
-        // Through the air to the lamp: a lazy S, then three turns round the lamp's shade from below.
         var lamp = LampPoint();
-        var p0 = last;
-        var p1 = p0 + Vector3.Up * 1.4f + (lamp - p0).Normalized() * .4f;
-        var p2 = lamp + Vector3.Down * 1.3f + _right * .6f;
         var p3 = lamp + Vector3.Down * .45f + _right * .5f;
-        for (int i = 1; i <= 26; i++)
+        void Curve(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int steps, Func<Vector3, Vector3>? outward = null)
         {
-            float t = i / 26f;
-            var p = Bezier(p0, p1, p2, p3, t);
-            arc += p.DistanceTo(last);
-            var tangent = (p - last).Normalized();
-            var o = tangent.Cross(Vector3.Up);
-            _path.Add(new PathPoint { P = p, Out = o.LengthSquared() > 1e-4f ? o.Normalized() : _right, Arc = arc });
-            last = p;
+            for (int i = 1; i <= steps; i++)
+            {
+                var p = Bezier(a, b, c, d, i / (float)steps);
+                arc += p.DistanceTo(last);
+                var o = outward?.Invoke(p) ?? (p - last).Normalized().Cross(Vector3.Up);
+                _path.Add(new PathPoint { P = p, Out = o.LengthSquared() > 1e-4f ? o.Normalized() : _right, Arc = arc });
+                last = p;
+            }
+        }
+        if (BambooPaint.On)
+        {
+            // 迭代 3 (《Ori》's vines: growth hugs a surface and only leaps a short gap): from the crown the vine bends
+            // down onto the outside of the glass, creeps over the pane toward the lamp with a slow side-to-side wave,
+            // and only the last stretch reaches up through the air to the shade.
+            var hole = new Vector3(_foot.X, GlassY, _foot.Z);
+            Vector3 OnGlass(Vector3 q, float lift) { q.Y = View.GlassHeightAt(q); return q + ChamberView.GlassNormalAt(q) * lift; }
+            var flat = new Vector3(lamp.X - hole.X, 0, lamp.Z - hole.Z);
+            float dist = flat.Length();
+            var fdir = dist > 1e-3f ? flat / dist : _right;
+            var side = fdir.Cross(Vector3.Up).Normalized();
+            var land = OnGlass(hole + fdir * Mathf.Min(.8f, dist * .45f), .05f);
+            Curve(last, last + Vector3.Up * .3f + fdir * .3f, land + ChamberView.GlassNormalAt(land) * .45f, land, 12);
+            var from = new Vector3(land.X, 0, land.Z);
+            var to = new Vector3(lamp.X, 0, lamp.Z) - fdir * .25f;
+            float span = from.DistanceTo(to);
+            int steps = Math.Max(6, (int)(span * 12));
+            for (int i = 1; i <= steps; i++)
+            {
+                float t = i / (float)steps;
+                var q = from.Lerp(to, t) + side * Mathf.Sin(t * Mathf.Pi * Mathf.Max(1, span * .9f)) * .14f;
+                var p = OnGlass(q, .05f);
+                arc += p.DistanceTo(last);
+                _path.Add(new PathPoint { P = p, Out = ChamberView.GlassNormalAt(p), Arc = arc });
+                last = p;
+            }
+            var lift = ChamberView.GlassNormalAt(last);
+            Curve(last, last + lift * .4f, p3 + Vector3.Down * .3f + _right * .1f, p3, 14);
+        }
+        else
+        {
+            // Through the air to the lamp: a lazy S, then three turns round the lamp's shade from below.
+            var p0 = last;
+            var p1 = p0 + Vector3.Up * 1.4f + (lamp - p0).Normalized() * .4f;
+            var p2 = lamp + Vector3.Down * 1.3f + _right * .6f;
+            Curve(p0, p1, p2, p3, 26);
         }
         for (int i = 1; i <= 54; i++)
         {
@@ -891,7 +1238,7 @@ public partial class BambooRig : Node2D
         }
         if (VineReached) tipArc = total;
         if (tipArc <= .01f) tipArc = .01f;
-        var env = new Env(_vine, _vineAlpha * (1 - _sink));
+        var env = new Env(_vine, _vineAlpha * (1 - _sink) * _nearFade);
         float reached = VineReached ? (float)(now - _reachedAt) : -1;
 
         // Stem segments, split front / back of the stalk, thick behind the tip, thin at the tip.
@@ -920,7 +1267,8 @@ public partial class BambooRig : Node2D
             float wa = VineWidth * (.35f + .65f * ageA), wb = VineWidth * (.35f + .65f * ageB);
             var pa = a.P; var pb = b.P; var outA = a.Out;
             float glow = reached >= 0 ? Pulse(a.Arc, total, reached) : 0;
-            (facing >= -.05f ? _front : _back).Add((facing - .02f, () => VineSegment(pa, pb, wa, wb, outA, env, facing, glow)));
+            float arcA = a.Arc, arcB = b.Arc;
+            (facing >= -.05f ? _front : _back).Add((facing - .02f, () => VineSegment(pa, pb, wa, wb, outA, env, facing, glow, arcA, arcB)));
         }
 
         // A second, thinner strand twisting round the first (the double helix of the old picture), a node behind.
@@ -935,13 +1283,14 @@ public partial class BambooRig : Node2D
             float facing = oa.Dot(_toward);
             float wa = VineWidth * .55f * Mathf.Clamp((tipArc - lag - a.Arc) / node, .35f, 1);
             float wb = VineWidth * .55f * Mathf.Clamp((tipArc - lag - b.Arc) / node, .35f, 1);
-            (facing >= -.05f ? _front : _back).Add((facing - .03f, () => VineSegment(pa, pb, wa, wb, oa, env, facing, 0)));
+            float arcA = a.Arc + .37f, arcB = b.Arc + .37f;
+            (facing >= -.05f ? _front : _back).Add((facing - .03f, () => VineSegment(pa, pb, wa, wb, oa, env, facing, 0, arcA, arcB)));
         }
 
         // Leaves: alternate sides, every so often along the stem; each unfolds as the tip goes past.
         float spacing = Mathf.Max(.13f, node * .2f);
         int leafIndex = 0;
-        for (float at = spacing * .6f; at < tipArc - .04f; at += Sample(at).Helix ? spacing : spacing * 2.6f, leafIndex++)
+        for (float at = spacing * .6f; at < tipArc - .04f; at += Sample(at).Helix ? spacing : spacing * (BambooPaint.On ? 1.5f : 2.6f), leafIndex++)
         {
             var p = Sample(at);
             float grow = Smooth(Mathf.Clamp((tipArc - at) / (node * .55f), 0, 1));
@@ -960,10 +1309,16 @@ public partial class BambooRig : Node2D
             var leafEnv = new Env(_vine, env.Alpha);
             float twist = side * .25f + sway;
             float sizeNow = size * grow * (1 + burst);
+            // 迭代 3: far away (a back-row column at the default camera) the leaves keep a readable size.
+            if (BambooPaint.On)
+            {
+                float px = PixelsPerUnit(root) * sizeNow;
+                if (px > .5f && px < VineLeafMinPixels * grow) sizeNow *= Mathf.Min(1.7f, VineLeafMinPixels * grow / px);
+            }
             (facing >= 0 ? _front : _back).Add((facing, () =>
             {
-                DrawPolyline(new[] { S(root), S(petioleEnd) }, leafEnv.Apply(VineMid), Mathf.Max(1, PixelsPerUnit(root) * .01f), true);
-                LeafAt(petioleEnd, dir, sizeNow, sizeNow * .5f, .35f + wilt * .5f, leafEnv, VineLeafShade, VineLeafMid, VineLeafLit, true, twist);
+                Poly(new[] { S(root), S(petioleEnd) }, leafEnv.Apply(VineMid), Mathf.Max(1, PixelsPerUnit(root) * .01f), true);
+                LeafAt(petioleEnd, dir, sizeNow, sizeNow * .5f, .35f + wilt * .5f, leafEnv, VineLeafShade, VineLeafMid, VineLeafLit, true, twist, 500 + leafIndex);
             }));
         }
         // Tendrils: small curls off the stem.
@@ -1021,14 +1376,16 @@ public partial class BambooRig : Node2D
         return Mathf.Clamp(1 - d / .9f, 0, 1) + Mathf.Clamp(since / 3f, 0, 1) * .25f;
     }
 
-    private void VineSegment(Vector3 a, Vector3 b, float wa, float wb, Vector3 outward, Env env, float facing, float glow)
+    private void VineSegment(Vector3 a, Vector3 b, float wa, float wb, Vector3 outward, Env env, float facing, float glow, float arcA = 0, float arcB = 0)
     {
         var sa = S(a); var sb = S(b);
         var along = sb - sa;
         if (along.LengthSquared() < .01f) return;
         var n = new Vector2(-along.Y, along.X).Normalized();
         float pa = PixelsPerUnit(a) * wa * .5f, pb = PixelsPerUnit(b) * wb * .5f;
-        pa = Mathf.Max(pa, .7f); pb = Mathf.Max(pb, .7f);
+        // 迭代 3: never thinner than VineMinPixels across (on a back-row column at the default camera it was a hair).
+        float least = BambooPaint.On ? VineMinPixels * .5f * Mathf.Clamp(Mathf.Max(wa, wb) / VineWidth, .45f, 1) : .7f;
+        pa = Mathf.Max(pa, least); pb = Mathf.Max(pb, least);
         // Front of the stalk: lit upper edge; behind it: dim.
         float k = Mathf.Clamp(facing * .5f + .5f, 0, 1);
         var shadeC = env.Apply(VineShade);
@@ -1038,11 +1395,27 @@ public partial class BambooRig : Node2D
         var c1 = upLit ? litC : shadeC;
         var c2 = upLit ? shadeC : litC;
         var mid = litC.Lerp(shadeC, .35f);
-        Quad(sa + n * pa, sb + n * pb, sb, sa, c1, c1, mid, mid);
-        Quad(sa, sb, sb - n * pb, sa - n * pa, mid, mid, c2, c2);
-        DrawCircle(sb, pb, mid);
+        if (BambooPaint.On)
+        {
+            // Bark: the picture runs along the stem (two repeats per unit of length); ink on the shaded edge.
+            float va = arcA * 2.2f, vb = arcB * 2.2f;
+            float whole = Mathf.Floor(va);
+            va -= whole; vb = Mathf.Min(vb - whole, 1.99f);
+            QuadT(sa + n * pa, sb + n * pb, sb, sa, c1, c1, mid, mid, new Vector2(0, va), new Vector2(0, vb), new Vector2(.5f, vb), new Vector2(.5f, va), BambooPaint.BarkRegion);
+            QuadT(sa, sb, sb - n * pb, sa - n * pa, mid, mid, c2, c2, new Vector2(.5f, va), new Vector2(.5f, vb), new Vector2(1, vb), new Vector2(1, va), BambooPaint.BarkRegion);
+            Circle(sb, pb * .92f, mid);
+            var shadeSide = upLit ? -1 : 1;
+            float ink = Mathf.Clamp(pb * .35f, .6f, 2.4f);
+            Line(sa + n * pa * shadeSide, sb + n * pb * shadeSide, Ink with { A = .5f * env.Alpha }, ink, true);
+        }
+        else
+        {
+            Quad(sa + n * pa, sb + n * pb, sb, sa, c1, c1, mid, mid);
+            Quad(sa, sb, sb - n * pb, sa - n * pa, mid, mid, c2, c2);
+            Circle(sb, pb, mid);
+        }
         if (k < .3f) return;
-        DrawLine(sa + n * pa * .45f, sb + n * pb * .45f, litC.Lightened(.18f) with { A = .5f * env.Alpha }, 1, true);
+        Line(sa + n * pa * .45f, sb + n * pb * .45f, litC.Lightened(.18f) with { A = .5f * env.Alpha }, 1, true);
     }
 
     private void Tendril(Vector3 root, Vector3 outward, float grow, Env env)
@@ -1060,7 +1433,7 @@ public partial class BambooRig : Node2D
             float a = baseAngle - Mathf.Pi * .5f + t * Mathf.Tau * 1.3f;
             points[i] = start + o2.Normalized() * px * .07f * t + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * t;
         }
-        DrawPolyline(points, env.Apply(VineMid.Lerp(VineLeafMid, .35f)), Mathf.Max(1, px * .008f), true);
+        Poly(points, env.Apply(VineMid.Lerp(VineLeafMid, .35f)), Mathf.Max(1, px * .008f), true);
     }
 
     private void DrawLamp(float g, double now)
@@ -1078,9 +1451,10 @@ public partial class BambooRig : Node2D
         Vector2 R(Vector2 v) => new(v.X * tilt.X - v.Y * tilt.Y, v.X * tilt.Y + v.Y * tilt.X);
         // Glow first (behind the shade).
         float pulse = VineReached ? .5f + .5f * Mathf.Sin((float)(now - _reachedAt) * 3) : 0;
+        if (BambooPaint.On) { DrawLampPainted(lamp, c, px, R, pulse); return; }
         Halo(c + R(new Vector2(0, px * .25f)), px * 3f * (1 + pulse * .15f), new Color(1, .84f, .55f, .55f + .2f * pulse));
         // Cable.
-        DrawLine(c + R(new Vector2(0, -px * .3f)), S(lamp + Vector3.Up * 12), new Color(.05f, .05f, .06f), Mathf.Max(1.5f, px * .03f), true);
+        Line(c + R(new Vector2(0, -px * .3f)), S(lamp + Vector3.Up * 12), new Color(.05f, .05f, .06f), Mathf.Max(1.5f, px * .03f), true);
         // Shade: a wide metal dome.
         var shade = new List<Vector2>();
         for (int i = 0; i <= 12; i++)
@@ -1095,11 +1469,83 @@ public partial class BambooRig : Node2D
             var col = new Color(.11f, .11f, .12f).Lerp(new Color(.3f, .27f, .22f), Mathf.Clamp(1 - Mathf.Abs(k - .3f) * 3, 0, 1));
             Tri(hub, shade[i], shade[i + 1], col, col, col);
         }
-        DrawPolyline(shade.ToArray(), new Color(.75f, .62f, .4f, .8f), 1.4f, true);
+        Poly(shade.ToArray(), new Color(.75f, .62f, .4f, .8f), 1.4f, true);
         // Bulb under the shade.
         var bulb = c + R(new Vector2(0, px * .21f));
-        DrawCircle(bulb, px * .2f, new Color(1.4f, 1.2f, .9f));
-        DrawCircle(bulb, px * .11f, new Color(2f, 1.9f, 1.6f));
+        Circle(bulb, px * .2f, new Color(1.4f, 1.2f, .9f));
+        Circle(bulb, px * .11f, new Color(2f, 1.9f, 1.6f));
+    }
+
+    /// <summary>
+    /// 迭代 3: the lamp in the plants' manner: an old enamel shade (dark green outside, worn at the rim, white inside),
+    /// shaded from the upper left like everything else, a brass socket and a cord, inked with a heavier line on the
+    /// shaded side; the bulb's light fills the inside of the shade and spills down.
+    /// </summary>
+    private void DrawLampPainted(Vector3 lamp, Vector2 c, float px, Func<Vector2, Vector2> R, float pulse)
+    {
+        var warm = new Color(1, .82f, .52f);
+        // Light first: a wide soft spill below, a tight hot core round the bulb.
+        Halo(c + R(new Vector2(0, px * .45f)), px * 2.6f * (1 + pulse * .12f), warm with { A = .42f + .18f * pulse });
+        Halo(c + R(new Vector2(0, px * .3f)), px * .9f, new Color(1.2f, 1, .75f, .55f));
+        // Cord and socket.
+        var top = c + R(new Vector2(0, -px * .36f));
+        var cordColor = new Color(.06f, .055f, .05f);
+        Line(top, S(lamp + Vector3.Up * 5), cordColor, Mathf.Max(1.4f, px * .025f), true);
+        float sw = px * .09f;
+        var s0 = c + R(new Vector2(-sw, -px * .36f)); var s1 = c + R(new Vector2(sw, -px * .36f));
+        var s2 = c + R(new Vector2(sw * 1.2f, -px * .2f)); var s3 = c + R(new Vector2(-sw * 1.2f, -px * .2f));
+        Quad(s0, s1, s2, s3, new Color(.55f, .45f, .26f), new Color(.2f, .15f, .08f), new Color(.16f, .12f, .06f), new Color(.62f, .5f, .3f));
+        // The shade: strips across, each a slice of the dome from its crown down to the rim.
+        const int cols = 16;
+        float w = px * .66f, h = px * .44f, rimY = px * .18f, crownY = -px * .22f;
+        var outerShade = new Color(.05f, .08f, .07f); var outerMid = new Color(.16f, .24f, .2f); var outerLit = new Color(.46f, .54f, .44f);
+        var rimPts = new Vector2[cols + 1];
+        var crownPts = new Vector2[cols + 1];
+        for (int i = 0; i <= cols; i++)
+        {
+            float u = -1 + 2f * i / cols;
+            float bell = Mathf.Sqrt(Mathf.Max(0, 1 - u * u));
+            rimPts[i] = c + R(new Vector2(u * w, rimY + bell * px * .05f));
+            crownPts[i] = c + R(new Vector2(u * w * .34f, crownY + (1 - bell) * px * .04f));
+        }
+        for (int i = 0; i < cols; i++)
+        {
+            float u0 = -1 + 2f * i / cols, u1 = -1 + 2f * (i + 1) / cols;
+            var a0 = Cylinder(outerShade, outerMid, outerLit, u0); var a1 = Cylinder(outerShade, outerMid, outerLit, u1);
+            // A bulge between crown and rim: mid-way points pushed out.
+            var m0 = (crownPts[i] + rimPts[i]) * .5f + R(new Vector2(u0 * px * .1f, -h * .12f));
+            var m1 = (crownPts[i + 1] + rimPts[i + 1]) * .5f + R(new Vector2(u1 * px * .1f, -h * .12f));
+            Quad(crownPts[i], crownPts[i + 1], m1, m0, a0.Darkened(.15f), a1.Darkened(.15f), a1, a0);
+            // Toward the rim the warm light from inside catches the enamel.
+            Quad(m0, m1, rimPts[i + 1], rimPts[i], a0, a1, a1.Lerp(new Color(.55f, .45f, .29f), .35f), a0.Lerp(new Color(.55f, .45f, .29f), .35f));
+        }
+        // Worn spots on the enamel.
+        for (int i = 0; i < 5; i++)
+        {
+            var spot = c + R(new Vector2((Hash(i + 300) - .5f) * w * 1.2f, crownY * .2f + Hash(i + 310) * px * .3f));
+            Circle(spot, Mathf.Max(.8f, px * (.015f + .02f * Hash(i + 320))), new Color(.32f, .22f, .12f, .55f));
+        }
+        // The inside of the shade under the rim: white enamel lit by the bulb.
+        var inside = new List<Vector2>();
+        for (int i = 0; i <= 20; i++)
+        {
+            float a = Mathf.Pi * i / 20f;
+            inside.Add(c + R(new Vector2(Mathf.Cos(a) * w * .97f, rimY + Mathf.Sin(a) * px * .14f)));
+        }
+        var inCenter = c + R(new Vector2(0, rimY + px * .03f));
+        for (int i = 0; i + 1 < inside.Count; i++)
+            Tri(inCenter, inside[i], inside[i + 1], new Color(1.5f, 1.3f, .95f), new Color(.95f, .78f, .52f), new Color(.95f, .78f, .52f));
+        // Bulb.
+        var bulb = c + R(new Vector2(0, rimY + px * .04f));
+        Circle(bulb, px * .15f, new Color(1.5f, 1.3f, .95f));
+        Circle(bulb, px * .08f, new Color(2.1f, 1.95f, 1.6f));
+        // Ink: the outline heavier on the shaded (right) side, the rim a lit line on the left.
+        var ink = Ink with { A = .8f };
+        var leftSide = new[] { rimPts[0], (crownPts[0] + rimPts[0]) * .5f + R(new Vector2(-px * .1f, -h * .12f)), crownPts[0], crownPts[cols / 2] };
+        var rightSide = new[] { crownPts[cols / 2], crownPts[cols], (crownPts[cols] + rimPts[cols]) * .5f + R(new Vector2(px * .1f, -h * .12f)), rimPts[cols] };
+        InkLine(leftSide, ink with { A = .55f }, Mathf.Clamp(px * .02f, 1, 3), Mathf.Clamp(px * .03f, 1, 4));
+        InkLine(rightSide, ink, Mathf.Clamp(px * .03f, 1, 4), Mathf.Clamp(px * .05f, 1.4f, 6));
+        InkLine(rimPts, new Color(.9f, .78f, .55f, .7f), Mathf.Clamp(px * .025f, 1, 3), Mathf.Clamp(px * .012f, .8f, 2));
     }
 
     // ---- Small helpers ------------------------------------------------------------------------

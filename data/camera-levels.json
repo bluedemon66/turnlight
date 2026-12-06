@@ -65,7 +65,11 @@
     "cameraArriveSeconds": 1.4,
     "cameraArriveZoom": 0.9,
     "// 操作的回应": "迭代 2：播种、搬家落地时溅几粒土、植株弹一下；长一截时弹一下、冒几点光；收割时种子沿弧线飞进种子按钮、原地飘「+n」；送花苞落地时弹一下。false 全部关掉。",
-    "actionFeedback": true
+    "actionFeedback": true,
+    "// 竹和藤的画法": "迭代 3：窜天竹、菩提藤贴程序生成的纹理（竹竿纤维和斑点、叶脉、藤皮），墨线随远近和受光变粗细；破洞画成碎玻璃洞；藤从竹冠爬上玻璃、贴着玻璃爬到灯下再够上去，灯挪到玻璃上方不远处并重画；竹子在地上投细长的竹影。false 回到 12-07 的画法。",
+    "bambooPainted": true,
+    "// 植物脚下的接触阴影": "迭代 3：每株植物和土相接处画一块柔和的暗斑，长成的大一些，受光时淡一些。false 关掉。",
+    "soilContact": true
   },
   "species": "res://data/species.json",
   "days": "res://data/days.json"

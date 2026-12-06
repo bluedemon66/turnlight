@@ -42,7 +42,12 @@ public sealed record InterfaceSettings(
     float CameraArriveSeconds = 1.4f,
     float CameraArriveZoom = .9f,
     // 迭代 2: the picture answering sowing, moving, growing, harvesting and giving a bud (ActionFeedback).
-    bool ActionFeedback = true)
+    bool ActionFeedback = true,
+    // 迭代 3: 窜天竹 / 菩提藤 painted (BambooPaint: grain, veins, brush-weight ink, the broken-glass hole, the vine
+    // creeping over the pane to a lamp just above it, the long bamboo shadow); false: the 12-07 flat drawing.
+    bool BambooPainted = true,
+    // 迭代 3: a soft dark spot on the soil where each plant meets it (FieldOverlay.DrawContacts).
+    bool SoilContact = true)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).
