@@ -87,6 +87,10 @@ public partial class ChamberGame : Node
     private int _wiltsToday, _fogDeathsToday;
     private bool _fogOn;
     private Label _resultRecord = null!;
+    // 迭代 2: the result card as a ledger (rows of label and number), and the rules that part it.
+    private PanelContainer _resultCard = null!;
+    private GridContainer _resultLedger = null!, _resultTotal = null!;
+    private readonly ColorRect[] _resultRules = new ColorRect[2];
     private readonly List<string> _eventLog = new();
 
     public LevelSimulation Simulation => _game;
@@ -244,6 +248,7 @@ public partial class ChamberGame : Node
         _overlay.Setup(_view, ChamberStyle.Serif);
         _overlay.Species = Ui.PlantSpecies is { Length: > 0 } art && PlantCatalog.Has(art) ? art : null;
         _overlay.SlotPressed += PressSlot;
+        _overlay.ActionFeedbackOn = Ui.ActionFeedback;
 
         var hud = new CanvasLayer { Name = "Hud", Layer = 2 };
         AddChild(hud);
@@ -379,26 +384,46 @@ public partial class ChamberGame : Node
         var dim = new ColorRect { Color = new Color(0, 0, 0, .45f), MouseFilter = Control.MouseFilterEnum.Ignore };
         dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _result.AddChild(dim);
-        var card = Add(_result, new PanelContainer { Name = "ResultCard" }, size.X * .5f - 375, size.Y * .5f - 195, 750, 390);
-        var style = ChamberStyle.Box(new Color(.03f, .04f, .06f, .9f), ChamberStyle.Gold);
-        style.ContentMarginTop = style.ContentMarginBottom = 22;
-        card.AddThemeStyleboxOverride("panel", style);
-        var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        box.AddThemeConstantOverride("separation", 12);
-        card.AddChild(box);
-        _resultTitle = ChamberStyle.Text("ResultTitle", "", 36, ChamberStyle.Cream);
-        _resultLine = ChamberStyle.Text("ResultLine", "", 19, ChamberStyle.Gold);   // the day's own line (data/texts.json)
-        _resultSummary = ChamberStyle.Text("Summary", "", 22, ChamberStyle.Cream);
-        _resultNote = ChamberStyle.Text("ResultNote", "", 17, ChamberStyle.Muted);
-        _resultRecord = ChamberStyle.Text("ResultRecord", "", 18, ChamberStyle.Cream);   // 迭代 1: a lost day, what happened
+        // 迭代 2（参考《Papers, Please》的日结账单、《Return of the Obra Dinn》的记录页）: a ledger, not a block of
+        // centred sentences — what was asked and what came of it on top, then one row per point, label on the
+        // left and the number in a column on the right, a rule, the total. The card is as tall as its rows.
+        _resultCard = Add(_result, new PanelContainer { Name = "ResultCard" }, size.X * .5f - 340, size.Y * .5f - 195, 680, 0);
+        _resultCard.CustomMinimumSize = new Vector2(680, 0);
+        var style = ChamberStyle.Box(new Color(.03f, .04f, .06f, .92f), ChamberStyle.Gold);
+        style.ContentMarginTop = 26;
+        style.ContentMarginBottom = 24;
+        style.ContentMarginLeft = style.ContentMarginRight = 48;
+        _resultCard.AddThemeStyleboxOverride("panel", style);
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 10);
+        _resultCard.AddChild(box);
+        _resultTitle = ChamberStyle.Text("ResultTitle", "", 34, ChamberStyle.Cream);
+        _resultLine = ChamberStyle.Text("ResultLine", "", 18, ChamberStyle.Gold);   // the day's own line (data/texts.json)
+        _resultSummary = ChamberStyle.Text("Summary", "", 21, ChamberStyle.Cream);
+        _resultNote = ChamberStyle.Text("ResultNote", "", 16, ChamberStyle.Muted);
+        _resultRecord = ChamberStyle.Text("ResultRecord", "", 18, ChamberStyle.Cream);   // 迭代 1; 迭代 2 moved its rows into the ledger
+        _resultRecord.Visible = false;
         _resultSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _resultNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _resultRecord.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        foreach (var l in new[] { _resultTitle, _resultLine, _resultSummary, _resultRecord, _resultNote })
-        {
+        _resultLedger = new GridContainer { Name = "Ledger", Columns = 2, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _resultLedger.AddThemeConstantOverride("h_separation", 24);
+        _resultLedger.AddThemeConstantOverride("v_separation", 6);
+        _resultTotal = new GridContainer { Name = "Total", Columns = 2, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _resultTotal.AddThemeConstantOverride("h_separation", 24);
+        _resultRules[0] = Rule();
+        _resultRules[1] = Rule();
+        box.AddChild(_resultTitle);
+        box.AddChild(_resultLine);
+        box.AddChild(_resultRules[0]);
+        box.AddChild(_resultSummary);
+        box.AddChild(_resultLedger);
+        box.AddChild(_resultRules[1]);
+        box.AddChild(_resultTotal);
+        box.AddChild(_resultRecord);
+        box.AddChild(_resultNote);
+        foreach (var l in new[] { _resultTitle, _resultLine, _resultSummary, _resultNote })
             l.HorizontalAlignment = HorizontalAlignment.Center;
-            box.AddChild(l);
-        }
+        box.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = Control.MouseFilterEnum.Ignore });
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         buttons.AddThemeConstantOverride("separation", 28);
         box.AddChild(buttons);
@@ -1338,29 +1363,76 @@ public partial class ChamberGame : Node
             ? "✓ " + Conditions.Describe(c, _game)
             : "✗ " + Conditions.Describe(c, _game) + ShortBy(c));
         var failed = _game.Level.Fail.Where(c => Conditions.Holds(c, _game)).Select(c => "✗ " + Conditions.Describe(c, _game));
-        var tasks = _game.Level.Rewards?.Tasks.Select(t => $"{(won && Conditions.Holds(t,_game) ? "✓" : "—")} {t.Text}　+{(won && Conditions.Holds(t,_game) ? t.Points : 0)}") ?? Enumerable.Empty<string>();
-        var seedCounts = _game.Campaign.SeedsPerPoint.Select(rate => $"{PlantInfo.Name(_game,rate.Key)} {_game.SeedCount(rate.Key)} 颗（{rate.Value} 颗/点）");
-        // 过关时结出的种子（带到下一天，不折点）。
-        var made = new List<string>();
-        if (won && _game.MutantSeedsMade > 0)
-            made.Add($"结出变异种子　{(_game.MutantSeedSlot >= 0 ? $"{Plot(_game.MutantSeedSlot)} 的{PlantInfo.Name(_game, _game.Level.MutantSeed!.From)}" : "试验田")}结出 {_game.MutantSeedsMade} 颗，带到下一天");
-        if (won && _game.BudSeedsMade.Seeds > 0)
-            made.Add($"花苞变成{PlantInfo.SeedName(_game, _game.Level.BudSeeds!.Species)}　{(_game.BudSeedsMade.Buds > 0 ? $"{_game.BudSeedsMade.Buds} 个花苞没送出，" : "")}得到 {_game.BudSeedsMade.Seeds} 颗，带到下一天");
-        tasks = tasks.Concat(made);
-        _resultSummary.Text = $"生机 {ShownVitality}　　{string.Join("　", failed.Concat(goals))}" + "\n" + string.Join("\n", tasks.Append($"种子折点　{string.Join("、",seedCounts)}　+{_game.Earned.Where(e => e.Text == "剩余种子").Sum(e => e.Points)}（上限 {_game.Campaign.SeedPointLimit}）"));
+        _resultSummary.Text = $"生机 {ShownVitality}　　{string.Join("　", failed.Concat(goals))}";
+        foreach (Node c in _resultLedger.GetChildren().Concat(_resultTotal.GetChildren()).ToList())
+        {
+            c.GetParent().RemoveChild(c);
+            c.QueueFree();
+        }
+        if (won)
+        {
+            // One row per point: 通关, each task (met: gold +n; not met: muted —), the seeds turned into points.
+            int pass = _game.Earned.Where(e => e.Text == "通关").Sum(e => e.Points);
+            if (pass > 0) LedgerRow(_resultLedger, "通关", $"+{pass}", ChamberStyle.Cream, ChamberStyle.Gold);
+            foreach (var t in _game.Level.Rewards?.Tasks ?? Enumerable.Empty<ConditionDefinition>())
+            {
+                bool met = Conditions.Holds(t, _game);
+                LedgerRow(_resultLedger, (met ? "✓ " : "— ") + t.Text, met ? $"+{t.Points}" : "+0",
+                    met ? ChamberStyle.Cream : ChamberStyle.Muted, met ? ChamberStyle.Gold : ChamberStyle.Muted);
+            }
+            var left = _game.Campaign.SeedsPerPoint.Where(rate => _game.SeedCount(rate.Key) > 0)
+                .Select(rate => $"{PlantInfo.Name(_game, rate.Key)} {_game.SeedCount(rate.Key)} 颗（{rate.Value} 颗/点）").ToList();
+            int folded = _game.Earned.Where(e => e.Text == "剩余种子").Sum(e => e.Points);
+            if (left.Count > 0)
+                LedgerRow(_resultLedger, $"种子折点　{string.Join("、", left)}", $"+{folded}　上限 {_game.Campaign.SeedPointLimit}",
+                    ChamberStyle.Cream, folded > 0 ? ChamberStyle.Gold : ChamberStyle.Muted);
+            // 过关时结出的种子（带到下一天，不折点）: counted in seeds, not points.
+            if (_game.MutantSeedsMade > 0)
+                LedgerRow(_resultLedger, $"变异种子　{(_game.MutantSeedSlot >= 0 ? $"{Plot(_game.MutantSeedSlot)} 的{PlantInfo.Name(_game, _game.Level.MutantSeed!.From)}结出" : "试验田结出")}，带到下一天",
+                    $"{_game.MutantSeedsMade} 颗", ChamberStyle.Cream, ChamberStyle.Cream);
+            if (_game.BudSeedsMade.Seeds > 0)
+                LedgerRow(_resultLedger, $"花苞变成{PlantInfo.SeedName(_game, _game.Level.BudSeeds!.Species)}{(_game.BudSeedsMade.Buds > 0 ? $"（{_game.BudSeedsMade.Buds} 个没送出）" : "")}，带到下一天",
+                    $"{_game.BudSeedsMade.Seeds} 颗", ChamberStyle.Cream, ChamberStyle.Cream);
+            if (_game.Earned.Count > 0)
+                LedgerRow(_resultTotal, $"本日共得 {_game.Earned.Sum(e => e.Points)} 点", $"现有 {_game.RewardPoints} 点", ChamberStyle.Cream, ChamberStyle.Gold);
+        }
+        else
+            // 迭代 1's record of a lost day. 迭代 2: no points are kept on a lost day, so no point rows.
+            foreach (var (label, value) in DayRecord())
+                LedgerRow(_resultLedger, label, value, ChamberStyle.Muted, ChamberStyle.Cream, valueLeft: true);
+        _resultLedger.Visible = _resultLedger.GetChildCount() > 0;
+        _resultTotal.Visible = _resultRules[1].Visible = _resultTotal.GetChildCount() > 0;
         _next.Visible = won && !last;
         _next.Text = $"进入第 {day + 1} 天";
-        string rewards = _game.Earned.Count > 0
-            ? $"本日共得 {_game.Earned.Sum(e => e.Points)} 点　现有 {_game.RewardPoints} 点\n"
-            : "";
-        _resultRecord.Visible = !won;
-        _resultRecord.Text = won ? "" : DayRecord();
-        _resultNote.Text = rewards + (!won
+        _resultRecord.Text = won ? "" : string.Join("\n", DayRecord().Select(r => r.Label + "　" + r.Value));
+        _resultNote.Text = !won
             ? "重开会回到这一天开始时的样子"
             : _next.Visible
                 ? Days[day].ClearField ? "科学家会清空试验田，下一天从空场开始" : "下一天保留植株，黑暗清零，根龄 +1"
-                : "重开会回到这一天开始时的样子");
+                : "重开会回到这一天开始时的样子";
         _retry.Text = "重开这一天";
+        // As tall as its rows, in the middle of the screen.
+        _resultCard.Size = new Vector2(680, 0);
+        Callable.From(() => _resultCard.Position = ((_result.Size - _resultCard.Size) * .5f).Floor()).CallDeferred();
+    }
+
+    private static ColorRect Rule() => new()
+    {
+        Color = ChamberStyle.Gold with { A = .28f }, CustomMinimumSize = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore
+    };
+
+    /// <summary>迭代 2: one ledger row — the label, and its number in the right-hand column (or, for the record of a lost day, its text).</summary>
+    private static void LedgerRow(GridContainer grid, string label, string value, Color labelColor, Color valueColor, bool valueLeft = false)
+    {
+        var l = ChamberStyle.Text("Label", label, 18, labelColor);
+        var v = ChamberStyle.Text("Value", value, 18, valueColor);
+        l.SizeFlagsHorizontal = valueLeft ? Control.SizeFlags.Fill : Control.SizeFlags.ExpandFill;
+        v.SizeFlagsHorizontal = valueLeft ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
+        v.HorizontalAlignment = valueLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        if (valueLeft) { v.AutowrapMode = TextServer.AutowrapMode.WordSmart; v.CustomMinimumSize = new Vector2(380, 0); }
+        else { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(380, 0); }
+        grid.AddChild(l);
+        grid.AddChild(v);
     }
 
     /// <summary>生机 as shown: rounded down, so 219.6 never reads as a met 220.</summary>
@@ -1377,23 +1449,23 @@ public partial class ChamberGame : Node
     };
 
     /// <summary>迭代 1: a lost day, in the record's own words — only what the camera saw, no advice.</summary>
-    private string DayRecord()
+    private List<(string Label, string Value)> DayRecord()
     {
-        var parts = new List<string>();
+        var rows = new List<(string, string)>();
+        // 迭代 2: one fact per row of the ledger.
         if (_deathsToday.Count > 0)
         {
             var (slot, species) = _deathsToday[0];
-            parts.Add($"死了 {_deathsToday.Count} 株，最先是 {Plot(slot)} 的{PlantInfo.Name(_game, species)}" +
-                (_fogDeathsToday > 0 ? $"，{_fogDeathsToday} 株死在雾里" : ""));
+            rows.Add(("死了", $"{_deathsToday.Count} 株，最先是 {Plot(slot)} 的{PlantInfo.Name(_game, species)}" +
+                (_fogDeathsToday > 0 ? $"，{_fogDeathsToday} 株死在雾里" : "")));
         }
-        if (_wiltsToday > 0) parts.Add($"蔫过 {_wiltsToday} 次");
-        if (parts.Count == 0) parts.Add("没有植株蔫，也没有死");
-        string record = "这一天　" + string.Join("，", parts);
+        if (_wiltsToday > 0) rows.Add(("蔫过", $"{_wiltsToday} 次"));
+        if (rows.Count == 0) rows.Add(("这一天", "没有植株蔫，也没有死"));
         // Seeds still in hand: by kind, so day 8's unsown 窜天竹 reads as clearly as day 4's pansies.
         var left = _game.Campaign.Species.Where(s => _game.SeedCount(s.Id) > 0)
             .Select(s => $"{PlantInfo.Name(_game, s.Id)} {_game.SeedCount(s.Id)} 颗").ToList();
-        if (left.Count > 0) record += $"\n没种下的种子　{string.Join("、", left)}";
-        return record;
+        if (left.Count > 0) rows.Add(("没种下的种子", string.Join("、", left)));
+        return rows;
     }
 
     // ---- Events: sounds, messages, story (音效案 1.2, 关卡设计 转折) -----------------------------
@@ -1425,6 +1497,28 @@ public partial class ChamberGame : Node
         if (tier == 3) { _heavyToday++; _sound.Accent(duration); }
     }
 
+    // 迭代 2: where harvested seeds fly to (the icon on the seed button), and its little jump when they land.
+    private Vector2 SeedButtonTarget() => _seeds.GlobalPosition + new Vector2(24, _seeds.Size.Y * .5f);
+    private Tween? _seedPop;
+    private void SeedButtonPop()
+    {
+        _seedPop?.Kill();
+        _seeds.PivotOffset = _seeds.Size * .5f;
+        _seeds.Scale = new Vector2(1.07f, 1.07f);
+        _seedPop = CreateTween();
+        _seedPop.TweenProperty(_seeds, "scale", Vector2.One, .22).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+    }
+
+    /// <summary>Screenshots only (tests/capture_iterate02.gd): the action feedback of a harvest, a sowing and a stage grown, at once.</summary>
+    public void FeedbackShowcaseForTest()
+    {
+        var lived = Enumerable.Range(0, _game.SlotCount).Where(s => _game.Slots[s] is { Column: false } p && p.Species != SpeciesIds.Bamboo && _game.AnchorOf(s) == s).ToList();
+        var empty = Enumerable.Range(0, _game.SlotCount).Where(s => _game.IsPitEmpty(s)).ToList();
+        if (lived.Count > 0) _overlay.Harvested(lived[0], _game.Slots[lived[0]]!.Species, 3, SeedButtonTarget(), SeedButtonPop);
+        if (lived.Count > 1) _overlay.Grew(lived[^1], true);
+        if (empty.Count > 0) _overlay.Landed(empty[0]);
+    }
+
     private void TakeEvents()
     {
         foreach (var e in _game.TakeEvents())
@@ -1446,9 +1540,10 @@ public partial class ChamberGame : Node
             Feedback(kind, tier, e.Slot);
             switch (e.Kind)
             {
-                case LevelEventKind.Moved: _sound.Play(Sfx.D8); _sound.Play(Sfx.D3); break;
-                case LevelEventKind.Planted: _sound.Play(Sfx.D3); break;
+                case LevelEventKind.Moved: _sound.Play(Sfx.D8); _sound.Play(Sfx.D3); _overlay.Landed(e.Slot); break;
+                case LevelEventKind.Planted: _sound.Play(Sfx.D3); _overlay.Landed(e.Slot); break;
                 case LevelEventKind.StageUp:
+                    _overlay.Grew(e.Slot, e.Value == (int)GrowthStage.Mother);
                     // C1 a little higher at each stage (音效案: 越高音高越高).
                     if (e.Value == (int)GrowthStage.Mother) _sound.Play(Sfx.C2);
                     else _sound.Play(Sfx.C1, 1 + .06f * (e.Value - 1));
@@ -1467,11 +1562,12 @@ public partial class ChamberGame : Node
                 case LevelEventKind.Harvested:
                     _sound.Play(Sfx.D9);
                     _sound.Play(Sfx.D6);   // the seeds land on the seed button
+                    if (e.Species != null) _overlay.Harvested(e.Slot, e.Species, e.Value, SeedButtonTarget(), SeedButtonPop);
                     Notify($"已收割 {Plot(e.Slot)}，得到 {e.Value} 颗{PlantInfo.Name(_game, e.Species!)}种子。");
                     break;
                 case LevelEventKind.Shovelled: _sound.Play(Sfx.D8); break;
                 case LevelEventKind.BudMade: _sound.Play(Sfx.J1); break;
-                case LevelEventKind.BudGiven: _overlay.FlyBud(e.Value, e.Slot); _sound.Play(Sfx.J3); _sound.Play(Sfx.J4); Notify($"花苞送到了 {Plot(e.Slot)}。"); break;
+                case LevelEventKind.BudGiven: _overlay.FlyBud(e.Value, e.Slot); _overlay.TookBud(e.Slot); _sound.Play(Sfx.J3); _sound.Play(Sfx.J4); Notify($"花苞送到了 {Plot(e.Slot)}。"); break;
                 case LevelEventKind.NodeGrown: _sound.Play(Sfx.K2, Math.Min(1.3f, 1 + .03f * e.Value)); break;   // higher node, higher note
                 case LevelEventKind.PaneBroken:
                     _view.RecenterCamera();   // the sunlight lands somewhere on the field: show all of it

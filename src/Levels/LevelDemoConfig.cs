@@ -40,7 +40,9 @@ public sealed record InterfaceSettings(
     float BreakthroughLive = .6f,
     float PhaseShiftSeconds = 3,
     float CameraArriveSeconds = 1.4f,
-    float CameraArriveZoom = .9f)
+    float CameraArriveZoom = .9f,
+    // 迭代 2: the picture answering sowing, moving, growing, harvesting and giving a bud (ActionFeedback).
+    bool ActionFeedback = true)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).

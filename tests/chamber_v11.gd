@@ -206,10 +206,14 @@ func _run() -> void:
 	var result := hud.get_node("Result") as Control
 	if not _check(result.visible and (result.find_child("ResultTitle", true, false) as Label).text == "第 1 天　未达标", "the failed day says 第 1 天　未达标"):
 		return
-	var details := (result.find_child("Summary", true, false) as Label).text
-	if not _check(details.contains("种子折点") and details.contains("三色堇") and details.contains("折光蕨") and details.contains("上限 2"), "settlement itemizes seed exchange"):
+	# 迭代 2: a lost day keeps no points, so its card lists what happened instead of a seed exchange.
+	var ledger := result.find_child("Ledger", true, false) as Control
+	var rows := PackedStringArray()
+	for child in ledger.get_children():
+		rows.append((child as Label).text)
+	if not _check(rows.size() >= 2 and not " ".join(rows).contains("种子折点"), "a lost day lists its record, not the seed exchange"):
 		return
-	if not _check((result.find_child("ResultNote", true, false) as Label).text.ends_with("第 1 天未达标，可以重开这一天") and (result.find_child("Retry", true, false) as Button).text == "重开这一天", "and offers to replay the day"):
+	if not _check((result.find_child("ResultNote", true, false) as Label).text == "重开会回到这一天开始时的样子" and (result.find_child("Retry", true, false) as Button).text == "重开这一天", "and offers to replay the day"):
 		return
 	if not _check(game.call("OpenCardSlots").is_empty(), "cards are hidden at the result"):
 		return

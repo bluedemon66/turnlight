@@ -63,7 +63,9 @@
     "breakthroughLive": 0.6,
     "phaseShiftSeconds": 3,
     "cameraArriveSeconds": 1.4,
-    "cameraArriveZoom": 0.9
+    "cameraArriveZoom": 0.9,
+    "// 操作的回应": "迭代 2：播种、搬家落地时溅几粒土、植株弹一下；长一截时弹一下、冒几点光；收割时种子沿弧线飞进种子按钮、原地飘「+n」；送花苞落地时弹一下。false 全部关掉。",
+    "actionFeedback": true
   },
   "species": "res://data/species.json",
   "days": "res://data/days.json"

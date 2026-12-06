@@ -60,6 +60,53 @@ public partial class FieldOverlay : Control
         return true;
     }
 
+    // ---- 迭代 2: the picture answering what the player did (ActionFeedback) --------------------------
+    private readonly ActionFeedback _feedback = new();
+    private readonly Dictionary<int, float> _pendingBounce = new();
+    /// <summary>Switch for all of it (data/camera-levels.json interface.actionFeedback).</summary>
+    public bool ActionFeedbackOn { get; set; } = true;
+
+    /// <summary>A plant was sown or moved here: soil specks now, a squash and spring once its picture is there.</summary>
+    public void Landed(int slot)
+    {
+        if (!ActionFeedbackOn || _sim == null || slot < 0 || slot >= _sim.SlotCount) return;
+        _feedback.Puff(_view.Screen(_view.CellCenter(slot, -ChamberView.PitDepth * .55f)), _view.CellPixels(slot));
+        _pendingBounce[slot] = .14f;
+    }
+
+    /// <summary>A plant grew a stage: a spring and a few motes of light (more for a mother).</summary>
+    public void Grew(int slot, bool mother)
+    {
+        if (!ActionFeedbackOn || _sim == null || slot < 0 || slot >= _sim.SlotCount) return;
+        int anchor = _sim.AnchorOf(slot) >= 0 ? _sim.AnchorOf(slot) : slot;
+        if (_sim.Slots[anchor] is { Column: true } || _sim.Slots[anchor]?.Species == SpeciesIds.Bamboo) return;   // the bamboo rig has its own growth
+        _pendingBounce[anchor] = mother ? .12f : .08f;
+        _feedback.Sparkle(PlantAnchor(anchor), _view.CellPixels(anchor), mother ? 9 : 5);
+    }
+
+    /// <summary>A bud given to a plant: it springs when the bud lands (FlyBud takes 0.4 s).</summary>
+    public void TookBud(int slot)
+    {
+        if (!ActionFeedbackOn) return;
+        GetTree().CreateTimer(.4).Timeout += () =>
+        {
+            if (_plants.TryGetValue(slot, out var plant)) ActionFeedback.Bounce(plant, .09f);
+            if (_sim != null && slot >= 0 && slot < _sim.SlotCount) _feedback.Sparkle(PlantAnchor(slot), _view.CellPixels(slot), 6);
+        };
+    }
+
+    /// <summary>A harvest: the seeds fly from the plant into the seed button, 「+n」 rises where it stood.</summary>
+    public void Harvested(int slot, string species, int seeds, Vector2 button, Action? arrived)
+    {
+        if (!ActionFeedbackOn || _sim == null || slot < 0 || slot >= _sim.SlotCount) { arrived?.Invoke(); return; }
+        float cell = _view.CellPixels(slot);
+        var soil = _view.Screen(_view.CellCenter(slot, -ChamberView.PitDepth * .55f));
+        _feedback.Puff(soil, cell);
+        // Above the plant's head (and its status bar), where the eye already is.
+        _feedback.FloatText(PlantAnchor(slot) - new Vector2(0, cell * .62f), $"+{seeds} 颗");
+        _feedback.Fly(PlantCatalog.Get(PlantInfo.ArtOf(_sim, species)).Icon, soil - new Vector2(0, cell * .2f), button, seeds, Mathf.Clamp(cell * .24f, 20, 34), arrived);
+    }
+
     public void FlyBud(int from, int to)
     {
         var texture = PlantCatalog.Piece("part_sunbloom_bud_flying");
@@ -193,6 +240,8 @@ public partial class FieldOverlay : Control
         AddChild(_lettering);
         _lettering.Draw += DrawFieldLabels;
         _glowLayer.Draw += DrawGlows;
+        _feedback.Setup(serif);
+        AddChild(_feedback);
         _post.Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/chamber_post.gdshader") };
         _post.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_post);
@@ -642,6 +691,37 @@ public partial class FieldOverlay : Control
             var pit = _view.PitOutline(slot);
             LabelAt(text, (pit[2] + pit[3]) / 2, 14);
         }
+        DrawFogCountdowns(sim);
+    }
+
+    /// <summary>
+    /// 迭代 2: 「迷雾 n 秒」 used to sit straight above the vent, under the status bars and on the row numbers.
+    /// Now it stands off the field, away from its middle, on a small dark plate above everything on the field
+    /// (like the off-screen markers of 《Into the Breach》: the warning never shares a spot with a unit's health).
+    /// </summary>
+    private void DrawFogCountdowns(LevelSimulation sim)
+    {
+        int n = sim.GridSize;
+        var middle = _view.Screen(CellPoint(sim, (n - 1) * .5, (n - 1) * .5));
+        float blink = (Time.GetTicksMsec() / 250) % 2 == 0 ? 1 : .55f;
+        foreach (var pressure in sim.Pressures)
+            foreach (var area in pressure.Areas)
+            {
+                if (!area.Warning) continue;
+                var vent = _view.Screen(CellPoint(sim, area.X, area.Y));
+                var away = vent - middle;
+                away = away.LengthSquared() < 1 ? Vector2.Up : away.Normalized();
+                string text = $"迷雾 {Math.Ceiling(area.SecondsLeft):0} 秒";
+                const int size = 16;
+                var dims = _serif.GetStringSize(text, HorizontalAlignment.Left, -1, size);
+                // Far enough out that the plate clears the vent dot whichever side it is on.
+                var at = vent + away * (18 + Mathf.Abs(away.X) * dims.X * .5f + Mathf.Abs(away.Y) * 12);
+                var plate = new Rect2(at - new Vector2(dims.X * .5f + 10, 13), new Vector2(dims.X + 20, 26));
+                _lettering.DrawRect(plate, new Color(.03f, .04f, .06f, .78f));
+                _lettering.DrawRect(plate, ChamberStyle.Warn with { A = .55f * blink }, false, 1);
+                var baseline = at + new Vector2(-dims.X * .5f, (_serif.GetAscent(size) - _serif.GetDescent(size)) / 2);
+                _lettering.DrawString(_serif, baseline, text, HorizontalAlignment.Left, -1, size, ChamberStyle.Cream);
+            }
     }
 
     private void LabelAt(string text, Vector2 at, int size)
@@ -683,11 +763,8 @@ public partial class FieldOverlay : Control
                 // The mist itself is drawn on the floor (chamber_floor fog_areas) and over the plants
                 // (plant_lit fog); here only the vent and the countdown while it is announced.
                 var vent = _view.Screen(CellPoint(sim, area.X, area.Y));
-                if (area.Warning)
-                {
-                    DrawCircle(vent, 6, ChamberStyle.Warn with { A = .8f * blink });
-                    DrawCentered($"迷雾 {Math.Ceiling(area.SecondsLeft):0} 秒", vent + new Vector2(0, -20), 16, FogColor);
-                }
+                // 迭代 2: the countdown itself is drawn with the field labels (DrawFogCountdowns), above the status bars.
+                if (area.Warning) DrawCircle(vent, 6, ChamberStyle.Warn with { A = .8f * blink });
                 else DrawCircle(vent, 5, FogColor with { A = .6f });
                 EdgeHint(vent, area.Warning ? $"迷雾 {Math.Ceiling(area.SecondsLeft):0} 秒" : "迷雾",
                     area.Warning ? ChamberStyle.Warn with { A = .55f + .45f * blink } : FogColor);
@@ -902,6 +979,7 @@ public partial class FieldOverlay : Control
             var plant = sim.Slots[slot];
             if (plant == null)
             {
+                _pendingBounce.Remove(slot);
                 if (sim.Remains[slot] is { } remains)
                     SyncRemains(sim, slot, remains);
                 else
@@ -945,6 +1023,7 @@ public partial class FieldOverlay : Control
             Light(sim, view, slot, plant.Column);
             view.Position = _view.Screen(FootCenter(sim, slot, -ChamberView.PitDepth * .55f));
             view.ZIndex = _view.DepthRow(slot);
+            if (_pendingBounce.Remove(slot, out float bounce) && plant.Species != SpeciesIds.Bamboo) ActionFeedback.Bounce(view, bounce);
             if (Species == null && plant.Species == SpeciesIds.Bamboo) SyncRig(sim, slot, plant, view, fresh);
             if (sim.Vines[slot] == null) SyncBar(sim, slot, plant, view, lit, fresh);
         }
