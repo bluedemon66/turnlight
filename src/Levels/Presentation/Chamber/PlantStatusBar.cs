@@ -55,6 +55,15 @@ public partial class PlantStatusBar : Node2D
     public bool Selected { get; set; }
     /// <summary>Screen point where the plant meets the soil; the bar floats above it.</summary>
     public Vector2 Anchor { get; set; }
+    /// <summary>
+    /// 迭代 1: the highest the bar's top may sit (screen y), so it never lands on the bar of the plant
+    /// behind it on a crowded field. Negative infinity = no limit. FieldOverlay.SpaceBars sets it.
+    /// </summary>
+    public float MinTop { get; set; } = float.NegativeInfinity;
+    /// <summary>Top of the bar where it is heading, before <see cref="MinTop"/> pushes it down.</summary>
+    public float NaturalTop => Mathf.Round(Anchor.Y - _heightTo - Gap - Height);
+    private float _push, _pushShown;
+    private bool _snapPush = true;
     public bool Dying => !double.IsNegativeInfinity(_fadeStart);
     public bool Finished => Dying && Seconds - _fadeStart >= FadeSeconds;
     /// <summary>True while the stage-up / seed animation plays (for tests).</summary>
@@ -107,6 +116,7 @@ public partial class PlantStatusBar : Node2D
             _heightStart = double.NegativeInfinity;
             _stageUpStart = double.NegativeInfinity;
             _synced = true;
+            _snapPush = true;
             return;
         }
         if (stageUp) _stageUpStart = Seconds;
@@ -129,9 +139,12 @@ public partial class PlantStatusBar : Node2D
         double now = Seconds;
         float h = Ease((float)((now - _heightStart) / HeightMove));
         _heightShown = Mathf.Lerp(_heightFrom, _heightTo, h);
-        Position = new Vector2(Mathf.Round(Anchor.X - Width * .5f), Mathf.Round(Anchor.Y - _heightShown - Gap - Height));
-
         float follow = 1 - Mathf.Exp(-(float)delta / Follow);
+        _push = float.IsNegativeInfinity(MinTop) ? 0 : Mathf.Max(0, MinTop - NaturalTop);
+        _pushShown = _snapPush ? _push : Mathf.Lerp(_pushShown, _push, follow);
+        _snapPush = false;
+        Position = new Vector2(Mathf.Round(Anchor.X - Width * .5f), Mathf.Round(Anchor.Y - _heightShown - Gap - Height + _pushShown));
+
         if (CelebratingStage)
         {
             // The bar is drawn full, then sweeps up from zero; the shadow holds still.

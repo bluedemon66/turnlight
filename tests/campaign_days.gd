@@ -104,7 +104,7 @@ func _run() -> void:
 		await _frames(2)
 		if day == 7 and not await _finish_turning():
 			return
-		game.call("AdvanceForTest", 130.0)
+		game.call("AdvanceForTest", 140.0)   # 迭代 1: day 11 lasts 135 s
 		await _wait(0.9)
 		if not _check(game.call("StatusForTest") == "Lost" and (hud.get_node("Result") as Control).visible, "day %d is lost doing nothing" % day):
 			return

@@ -619,7 +619,9 @@ public partial class FieldOverlay : Control
         int n = sim.GridSize;
         for (int i = 0; i < n; i++)
         {
-            var row = _view.PitOutline(i * n);
+            // 迭代 1: the numbers stand off the field by most of a cell, so the leaves of column A and the
+            // labels under its pits (标记格) no longer cover them.
+            var row = _view.PitOutline(i * n, .4f);
             // Column letters along the front edge, where tall plants of the back row cannot cover them.
             var front = _view.PitOutline((n - 1) * n + i);
             // With the camera turned or near, the letters stay above the bottom buttons and the
@@ -811,6 +813,33 @@ public partial class FieldOverlay : Control
         bar.ZIndex = slot == Selected ? sim.GridSize + 1 : bar.Selected ? sim.GridSize : _view.DepthRow(slot);
     }
 
+    /// <summary>
+    /// 迭代 1（参考《陷阵之志》每格一条血条、从不叠在一起）: on a crowded field a tall plant's bar used
+    /// to land on the bar of the plant behind it. Going from the back of the picture to the front, a bar
+    /// that would sit within <see cref="BarSpacing"/> of a bar behind it (and overlapping it sideways)
+    /// is pushed down to just under it, never below its own soil. Uncrowded fields are left as they were.
+    /// </summary>
+    private void SpaceBars()
+    {
+        const float BarSpacing = PlantStatusBar.Height + 11;   // the bar, its wilt mark, a gap
+        var bars = _bars.Values.Where(b => b.Visible && !b.Dying).OrderBy(b => b.Anchor.Y).ToList();
+        var tops = new float[bars.Count];
+        for (int i = 0; i < bars.Count; i++)
+        {
+            var bar = bars[i];
+            float top = bar.NaturalTop, limit = float.NegativeInfinity;
+            for (int j = 0; j < i; j++)
+            {
+                if (Mathf.Abs(bars[j].Anchor.X - bar.Anchor.X) >= PlantStatusBar.Width + 14) continue;
+                if (top < tops[j] + BarSpacing) limit = Mathf.Max(limit, tops[j] + BarSpacing);
+            }
+            float lowest = bar.Anchor.Y - PlantStatusBar.Height - 4;
+            if (limit > lowest) limit = lowest;
+            bar.MinTop = limit;
+            tops[i] = float.IsNegativeInfinity(limit) ? top : Mathf.Max(top, limit);
+        }
+    }
+
     /// <summary>The status bar over a slot, if a plant grows there (for tests).</summary>
     /// <summary>The feed's finish: 0 = the experiment's monitor picture, towards 1 the scan lines, grain and fringing ease off and the picture warms (破顶期, chamber_post.gdshader 「live」).</summary>
     public void SetFeedLive(float live) => ((ShaderMaterial)_post.Material).SetShaderParameter("live", live);
@@ -919,6 +948,7 @@ public partial class FieldOverlay : Control
             if (Species == null && plant.Species == SpeciesIds.Bamboo) SyncRig(sim, slot, plant, view, fresh);
             if (sim.Vines[slot] == null) SyncBar(sim, slot, plant, view, lit, fresh);
         }
+        SpaceBars();
         for (int i = _fadingBars.Count - 1; i >= 0; i--)
         {
             if (!_fadingBars[i].Finished) continue;

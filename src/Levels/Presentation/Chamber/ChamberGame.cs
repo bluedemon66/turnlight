@@ -82,6 +82,11 @@ public partial class ChamberGame : Node
     private readonly HashSet<string> _seenFeedback = new();
     private Tween? _hudFeedback;
     private int _heavyToday;
+    // 迭代 1: what happened today, for the result card of a lost day (参考《杀戮尖塔》的结算页：先写清楚这一局发生了什么).
+    private readonly List<(int Slot, string Species)> _deathsToday = new();
+    private int _wiltsToday, _fogDeathsToday;
+    private bool _fogOn;
+    private Label _resultRecord = null!;
     private readonly List<string> _eventLog = new();
 
     public LevelSimulation Simulation => _game;
@@ -385,9 +390,11 @@ public partial class ChamberGame : Node
         _resultLine = ChamberStyle.Text("ResultLine", "", 19, ChamberStyle.Gold);   // the day's own line (data/texts.json)
         _resultSummary = ChamberStyle.Text("Summary", "", 22, ChamberStyle.Cream);
         _resultNote = ChamberStyle.Text("ResultNote", "", 17, ChamberStyle.Muted);
+        _resultRecord = ChamberStyle.Text("ResultRecord", "", 18, ChamberStyle.Cream);   // 迭代 1: a lost day, what happened
         _resultSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _resultNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        foreach (var l in new[] { _resultTitle, _resultLine, _resultSummary, _resultNote })
+        _resultRecord.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        foreach (var l in new[] { _resultTitle, _resultLine, _resultSummary, _resultRecord, _resultNote })
         {
             l.HorizontalAlignment = HorizontalAlignment.Center;
             box.AddChild(l);
@@ -453,6 +460,9 @@ public partial class ChamberGame : Node
     private void ResetInterface()
     {
         _heavyToday = 0;
+        _deathsToday.Clear();
+        _wiltsToday = _fogDeathsToday = 0;
+        _fogOn = false;
         _movingFrom = -1;
         _selectedLamp = 0;
         _story.Cancel();
@@ -1186,19 +1196,19 @@ public partial class ChamberGame : Node
         _score.HorizontalAlignment = HorizontalAlignment.Right;
         if (vitality != null)
         {
-            _score.Text = $"生机  {_game.Vitality:0.#} / {vitality.Min:0.#}";
+            _score.Text = $"生机  {ShownVitality} / {vitality.Min:0.#}";
             _scoreBar.Value = (float)(_game.Vitality / (vitality.Min * 1.2));
             _scoreBar.Mark = 1 / 1.2f;
         }
         else
         {
-            _score.Text = other.Count > 0 ? Progress(other[0]) : $"生机  {_game.Vitality:0.#}";
+            _score.Text = other.Count > 0 ? Progress(other[0]) : $"生机  {ShownVitality}";
             _scoreBar.Value = other.Count > 0 ? (float)ProgressShare(other[0]) : 0;
             _scoreBar.Mark = 1;
         }
         _scoreBar.QueueRedraw();
         _goal.Text = string.Join("　", (vitality != null ? other : other.Skip(1)).Select(Progress)) +
-            (vitality == null ? $"{(other.Count > 1 ? "　" : "")}生机 {_game.Vitality:0.#}" : "");
+            (vitality == null ? $"{(other.Count > 1 ? "　" : "")}生机 {ShownVitality}" : "");
     }
 
     private string Progress(ConditionDefinition c) => c.Type switch
@@ -1324,7 +1334,9 @@ public partial class ChamberGame : Node
         _resultTitle.Text = won ? $"第 {day} 天　通过" : $"第 {day} 天　未达标";
         _resultLine.Text = ResultLine(won);
         _resultLine.Visible = _resultLine.Text.Length > 0;
-        var goals = _game.Level.Goal.All.Select(c => (Conditions.Holds(c, _game) ? "✓ " : "✗ ") + Conditions.Describe(c, _game));
+        var goals = _game.Level.Goal.All.Select(c => Conditions.Holds(c, _game)
+            ? "✓ " + Conditions.Describe(c, _game)
+            : "✗ " + Conditions.Describe(c, _game) + ShortBy(c));
         var failed = _game.Level.Fail.Where(c => Conditions.Holds(c, _game)).Select(c => "✗ " + Conditions.Describe(c, _game));
         var tasks = _game.Level.Rewards?.Tasks.Select(t => $"{(won && Conditions.Holds(t,_game) ? "✓" : "—")} {t.Text}　+{(won && Conditions.Holds(t,_game) ? t.Points : 0)}") ?? Enumerable.Empty<string>();
         var seedCounts = _game.Campaign.SeedsPerPoint.Select(rate => $"{PlantInfo.Name(_game,rate.Key)} {_game.SeedCount(rate.Key)} 颗（{rate.Value} 颗/点）");
@@ -1335,18 +1347,53 @@ public partial class ChamberGame : Node
         if (won && _game.BudSeedsMade.Seeds > 0)
             made.Add($"花苞变成{PlantInfo.SeedName(_game, _game.Level.BudSeeds!.Species)}　{(_game.BudSeedsMade.Buds > 0 ? $"{_game.BudSeedsMade.Buds} 个花苞没送出，" : "")}得到 {_game.BudSeedsMade.Seeds} 颗，带到下一天");
         tasks = tasks.Concat(made);
-        _resultSummary.Text = $"生机 {_game.Vitality:0.#}　　{string.Join("　", failed.Concat(goals))}" + "\n" + string.Join("\n", tasks.Append($"种子折点　{string.Join("、",seedCounts)}　+{_game.Earned.Where(e => e.Text == "剩余种子").Sum(e => e.Points)}（上限 {_game.Campaign.SeedPointLimit}）"));
+        _resultSummary.Text = $"生机 {ShownVitality}　　{string.Join("　", failed.Concat(goals))}" + "\n" + string.Join("\n", tasks.Append($"种子折点　{string.Join("、",seedCounts)}　+{_game.Earned.Where(e => e.Text == "剩余种子").Sum(e => e.Points)}（上限 {_game.Campaign.SeedPointLimit}）"));
         _next.Visible = won && !last;
         _next.Text = $"进入第 {day + 1} 天";
         string rewards = _game.Earned.Count > 0
             ? $"本日共得 {_game.Earned.Sum(e => e.Points)} 点　现有 {_game.RewardPoints} 点\n"
             : "";
+        _resultRecord.Visible = !won;
+        _resultRecord.Text = won ? "" : DayRecord();
         _resultNote.Text = rewards + (!won
-            ? $"第 {day} 天未达标，可以重开这一天"
+            ? "重开会回到这一天开始时的样子"
             : _next.Visible
                 ? Days[day].ClearField ? "科学家会清空试验田，下一天从空场开始" : "下一天保留植株，黑暗清零，根龄 +1"
                 : "重开会回到这一天开始时的样子");
         _retry.Text = "重开这一天";
+    }
+
+    /// <summary>生机 as shown: rounded down, so 219.6 never reads as a met 220.</summary>
+    private string ShownVitality => $"{Math.Floor(_game.Vitality + 1e-9):0}";
+
+    /// <summary>迭代 1（参考《陷阵之志》任务失败时写明差在哪）: how far an unmet goal was, after its ✗.</summary>
+    private string ShortBy(ConditionDefinition c) => c.Type switch
+    {
+        Conditions.Vitality => $"（差 {Math.Max(1, Math.Ceiling(c.Min - _game.Vitality - 1e-9)):0}）",
+        Conditions.BreakPane => $"（{TodayBambooNodes()} / {_game.Campaign.Panes.FirstOrDefault(p => p.Id == c.Pane)?.Nodes ?? 0} 节）",
+        Conditions.BambooNodes => $"（长到 {_game.MostNodes(c.Species ?? SpeciesIds.Bamboo)} 节）",
+        Conditions.VineReachesLamp => $"（{VineProgress()}）",
+        _ => "",
+    };
+
+    /// <summary>迭代 1: a lost day, in the record's own words — only what the camera saw, no advice.</summary>
+    private string DayRecord()
+    {
+        var parts = new List<string>();
+        if (_deathsToday.Count > 0)
+        {
+            var (slot, species) = _deathsToday[0];
+            parts.Add($"死了 {_deathsToday.Count} 株，最先是 {Plot(slot)} 的{PlantInfo.Name(_game, species)}" +
+                (_fogDeathsToday > 0 ? $"，{_fogDeathsToday} 株死在雾里" : ""));
+        }
+        if (_wiltsToday > 0) parts.Add($"蔫过 {_wiltsToday} 次");
+        if (parts.Count == 0) parts.Add("没有植株蔫，也没有死");
+        string record = "这一天　" + string.Join("，", parts);
+        // Seeds still in hand: by kind, so day 8's unsown 窜天竹 reads as clearly as day 4's pansies.
+        var left = _game.Campaign.Species.Where(s => _game.SeedCount(s.Id) > 0)
+            .Select(s => $"{PlantInfo.Name(_game, s.Id)} {_game.SeedCount(s.Id)} 颗").ToList();
+        if (left.Count > 0) record += $"\n没种下的种子　{string.Join("、", left)}";
+        return record;
     }
 
     // ---- Events: sounds, messages, story (音效案 1.2, 关卡设计 转折) -----------------------------
@@ -1406,9 +1453,15 @@ public partial class ChamberGame : Node
                     if (e.Value == (int)GrowthStage.Mother) _sound.Play(Sfx.C2);
                     else _sound.Play(Sfx.C1, 1 + .06f * (e.Value - 1));
                     break;
-                case LevelEventKind.Wilted: _sound.Play(Sfx.C3); break;
+                case LevelEventKind.Wilted: _wiltsToday++; _sound.Play(Sfx.C3); break;
                 case LevelEventKind.Recovered: _sound.Play(Sfx.C4); break;
-                case LevelEventKind.Died: _sound.Play(Sfx.C5); break;
+                case LevelEventKind.Died:
+                    _sound.Play(Sfx.C5);
+                    // 迭代 1: on a crowded field a death was easy to miss; say where, in the hint line.
+                    _deathsToday.Add((e.Slot, e.Species ?? ""));
+                    if (_fogOn) _fogDeathsToday++;
+                    if (!_guided && e.Slot >= 0 && e.Species != null) Notify($"{Plot(e.Slot)} 的{PlantInfo.Name(_game, e.Species)}死了。");
+                    break;
                 case LevelEventKind.RemainsCleared: _sound.Play(Sfx.C6); break;
                 case LevelEventKind.SeedMade: _sound.Play(Sfx.D5); _sound.Play(Sfx.D6); break;
                 case LevelEventKind.Harvested:
@@ -1436,8 +1489,8 @@ public partial class ChamberGame : Node
                     _sound.Play(Sfx.G1);
                     Notify($"迷雾就要从{VentName(e.Text)}出来了", 4);
                     break;
-                case LevelEventKind.FogStarted: _sound.SetLoop(Sfx.G2, true); break;
-                case LevelEventKind.FogCleared: _sound.SetLoop(Sfx.G2, false); _sound.Play(Sfx.G3); break;
+                case LevelEventKind.FogStarted: _fogOn = true; _sound.SetLoop(Sfx.G2, true); break;
+                case LevelEventKind.FogCleared: _fogOn = false; _sound.SetLoop(Sfx.G2, false); _sound.Play(Sfx.G3); break;
                 case LevelEventKind.LampStuck:
                     _sound.Play(Sfx.B3h);
                     Notify("灯转不动了", Ui.StuckMessageSeconds);
