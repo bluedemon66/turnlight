@@ -7,7 +7,7 @@ using OneBeam.Levels.Domain;
 namespace OneBeam.Levels.Presentation.Chamber;
 
 /// <summary>
-/// The ten days seen through the chamber camera (<see cref="LevelSimulation"/>; rules in
+/// The thirteen days seen through the chamber camera (<see cref="LevelSimulation"/>; rules in
 /// data/camera-levels.json, plants in data/species.json, days in data/days.json). The light is moved
 /// only with the keyboard (WASD one cell, two keys at once go diagonally; Q/E turn 45 degrees); seeds
 /// are sown, the shovel used and buds given by clicking pits. Each day has a 24-hour clock.
@@ -42,15 +42,24 @@ public partial class ChamberGame : Node
     private Label _resultTitle = null!, _resultSummary = null!, _resultNote = null!;
     private Button _next = null!, _retry = null!;
 
-    // Info cards (监控画面案 ⑤): pinned by a click, shown while hovered, or shown for lit plants
-    // while time runs. _open keeps the order they appeared in; the last one is drawn on top.
+    // Info cards (监控画面案 ⑤): shown only when a pit is clicked — never on hover, never by themselves.
+    // _open keeps the order they appeared in; the last one is drawn on top.
     private readonly Dictionary<int, PlantCard> _cards = new();
     private readonly List<int> _open = new();
     private readonly List<int> _pinned = new();
-    private readonly HashSet<int> _closedByHand = new();
 
     private bool _readyToStart, _paused, _sowing, _shoveling, _picking;
-    private string _sowSpecies = SpeciesIds.Base;
+    private string _sowSpecies = SpeciesIds.Pansy;
+
+    // ---- 给画面的事件 (12-06)：三色堇换型、结算时结出的种子。数据在 LevelSimulation（FormOf、TurnProgress、
+    // BorrowSource、ShieldCells、MutantSeedSlot、BudSeedsMade）；这里只转发规则事件，演出由画面接。
+    /// <summary>三色堇转了一步：格子、原来的形态、新的形态。</summary>
+    public event Action<int, PansyForm, PansyForm>? PansyTurned;
+    /// <summary>过关时结出变异种子：结出它的三色堇所在格（-1：场上没有三色堇母体，兜底给的）、颗数。</summary>
+    public event Action<int, int>? MutantSeedMade;
+    /// <summary>结算时花苞变成灯笼草种子：阳光花所在格、没送出的花苞数、变成的种子数。</summary>
+    public event Action<int, int, int>? BudsBecameSeeds;
+    private int _movingFrom = -1;              // 搬家: the plant or remains picked up, waiting for an empty cell
     private int _givingFrom = -1;              // the sun flower whose bud is being given
     private bool _resultHeld;                  // a story scene runs before (or instead of) the result
     private bool _ended;                       // the last day was won: the end card
@@ -61,13 +70,18 @@ public partial class ChamberGame : Node
     private float _beamAngle;
     private bool _beamPlaced;
     private (int X, int Y) _seenLampCell;
-    private readonly Dictionary<int, double> _hoverUntil = new();
     private double _uiSeconds;
     private int _hoveredCard = -1;
     private string _pickerStock = "";
+    private int _selectedLamp;
+    private Button _buyLamp = null!;
+    private readonly List<Button> _lampButtons = new();
     private Button _shop = null!;
     private HBoxContainer _shopRow = null!;
     private int _seenHover = -1;
+    private readonly HashSet<string> _seenFeedback = new();
+    private Tween? _hudFeedback;
+    private int _heavyToday;
     private readonly List<string> _eventLog = new();
 
     public LevelSimulation Simulation => _game;
@@ -75,17 +89,32 @@ public partial class ChamberGame : Node
     private InterfaceSettings Ui => _config.Ui;
     private LevelDefinition[] Days => _config.Levels!;
     private int Selected => _pinned.Count > 0 ? _pinned[^1] : -1;
-    private bool TimeRuns => _game.Status == LevelRunStatus.Playing && !_readyToStart && !_paused && !_story.Running;
+    private bool TimeRuns => _game.Status == LevelRunStatus.Playing && !_readyToStart && !_paused && !_story.Running && !TutorialHolding;
     private bool Experiment => _game.Level.Phase == LevelPhases.Experiment;
 
     // ---- For scripted checks (tests/*.gd) ------------------------------------------------------
 
-    public Vector2 CellScreen(int slot) => _view.Screen(_view.CellCenter(slot, -ChamberView.PitDepth));
-    public void SetAutoCardsForTest(bool enabled) => _config = _config with { Interface = Ui with { AutoCardsForLitPlants = enabled } };
+    public int SlotAtScreenForTest(Vector2 point) => _view.SlotAt(point);
+    public Vector2[] FieldBoundaryForCapture()
+    {
+        float half = _game.GridSize * .5f;
+        return new[] { _view.Screen(new(-half, 0, -half)), _view.Screen(new(half, 0, -half)),
+            _view.Screen(new(half, 0, half)), _view.Screen(new(-half, 0, half)) };
+    }
+
+    public Vector2 CellScreen(int slot) => _view.Screen(_view.CellCenter(slot));
     public double ElapsedSeconds() => _game.ElapsedSeconds;
+    public int FeedbackTierForTest() => _overlay.LastPulseTier;
     public string ClockTextForTest() => _clock.Text;
     public string ClockBeatForTest() => _clock.LastBeat?.ToString() ?? "";
     public bool IsSlotLit(int slot) => _game.IsLit(slot);
+    public void PressPitForTest(int slot) => PressSlot(slot);
+    public string SpeciesAtForTest(int slot) => _game.Slots[slot]?.Species ?? "";
+    public int StageAtForTest(int slot) => _game.Slots[slot] is { } p ? (int)p.Stage : -1;
+    public string FernDirectionForTest(int slot) => _game.Slots[slot]?.FernDirection?.ToString() ?? "";
+    public int MarkerCellForTest() => _game.MarkerCell;
+    public int MovingFromForTest() => _movingFrom;
+    public string ShovelTextForTest() => _shovel.Text;
     public int LampTargetSlot() => _game.LampTarget;
     public Vector2 LampPositionForTest() => new(_game.LampPosition.X, _game.LampPosition.Y);
     public void AdvanceForTest(double seconds) => _game.Advance(seconds);
@@ -99,14 +128,6 @@ public partial class ChamberGame : Node
     public void SkipStoryForTest() { if (_story.Running) _story.Skip(); }
     public bool EndedForTest() => _ended;
     public Vector2 BeamHalfForTest() => _view.BeamHalf;
-    public void DisplacedForTest(int slot, string species)
-    {
-        var events = (List<LevelEvent>)typeof(LevelSimulation)
-            .GetField("_events", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(_game)!;
-        events.Add(new LevelEvent(LevelEventKind.Displaced, slot, species));
-        Refresh();
-    }
-
     public void SetSeedCountForTest(string id, int count)
     {
         var store = (Dictionary<string, int>)typeof(LevelSimulation)
@@ -122,7 +143,17 @@ public partial class ChamberGame : Node
         Changed();
     }
 
+    /// <summary>Tests only: make the plant in a slot another species (after SetPlantForTest, which puts the base one).</summary>
+    public void SetSpeciesAtForTest(int slot, string species)
+    {
+        var plants = Field<LevelPlant?>("_slots");
+        plants[slot] = plants[slot]! with { Species = species };
+        Changed();
+    }
+
     public int SeedCountForTest(string species) => _game.SeedCount(species);
+    /// <summary>Tests only: a seed show of the won day is still playing (the result card waits for it).</summary>
+    public bool SeedShowRunningForTest() => _overlay.SeedShowRunning;
     public bool PaneBrokenForTest(int pane) => _game.IsPaneBroken(pane);
     public string LightAtForTest(int slot) => _game.LightAt(slot).ToString();
 
@@ -184,6 +215,7 @@ public partial class ChamberGame : Node
     public override void _Ready()
     {
         _config = LevelDemoConfig.Load(ConfigPath);
+        LoadGuide();
         _game = new LevelSimulation(_config.Rules, Days[0], _config.GridSize, _config.Campaign);
         PlantStatusBar.NearWiltDarkness = Ui.NearWiltDarkness;
 
@@ -194,6 +226,11 @@ public partial class ChamberGame : Node
         _view = new ChamberView { Name = "Chamber" };
         AddChild(_view);
         _view.Build(_config.GridSize);
+        _view.Limits = new ChamberView.CameraLimits(Ui.CameraNearZoom, Ui.CameraYawDegrees, Ui.CameraPitchUpDegrees,
+            Ui.CameraPitchDownDegrees, Ui.CameraWheelStep, Ui.CameraDragDegreesPerPixel);
+        _view.ResizeField(_game.GridSize);
+        // Drawn frames (sprouting, blooming, a pansy turning) of every plant of the campaign, read once here.
+        PlantCatalog.PreloadFrames(_game.Campaign.Species.Select(s => PlantInfo.ArtOf(_game, s.Id)));
 
         var field = new CanvasLayer { Name = "Field", Layer = 1 };
         AddChild(field);
@@ -212,7 +249,7 @@ public partial class ChamberGame : Node
         _story = new StoryScene();
         root.AddChild(_story);
         ResetInterface();
-        _sound.SetStage(SoundDirector.StageOf(_game.Level.Number));
+        _sound.SetStage(SoundDirector.StageOf(_game.Level));
 
         foreach (var arg in OS.GetCmdlineUserArgs())
             if (arg.StartsWith("--day=") && int.TryParse(arg[6..], out int day)) JumpToDay(day);
@@ -240,11 +277,9 @@ public partial class ChamberGame : Node
 
         _journalTab = Add(root, ChamberStyle.Button("JournalTab", "实\n验\n日\n志\n›", 18), 0, 290, 38, 150);
         _journalTab.Pressed += () => { _journal.Visible = !_journal.Visible; _sound.Play(Sfx.F2); Refresh(); };
-        _journal = Add(root, new PanelContainer { Name = "Journal", Visible = false }, 46, 230, 340, 260);
-        _journal.AddThemeStyleboxOverride("panel", ChamberStyle.Box(ChamberStyle.Panel, ChamberStyle.Gold));
-        _journalText = ChamberStyle.Text("JournalText", "", 17, ChamberStyle.Cream);
-        _journalText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _journal.AddChild(_journalText);
+        // 12-07: the journal has two pages, the day's log and the codex (JournalPanel.cs).
+        _journal = Add(root, BuildJournal(), 46, 150, 404, 450);
+        _journalText = _journalPanel.LogText;
 
         _seeds = Add(root, ChamberStyle.Button("Seeds", "", 20), 40, size.Y - 74, 190, 42);
         _seeds.AddThemeConstantOverride("icon_max_width", 26);
@@ -255,11 +290,13 @@ public partial class ChamberGame : Node
         _shovel = Add(root, ChamberStyle.Button("Shovel", "", 20), 242, size.Y - 74, 150, 42);
         _shovel.Pressed += () =>
         {
+            _movingFrom = -1;
             _shoveling = !_shoveling;
             _sowing = _picking = false;
             _givingFrom = -1;
             _messageTime = 0;
             _sound.Play(Sfx.D7);
+            if (_shoveling && _game.Relocating) Signal("moveTool");
             Refresh();
         };
         _shop = Add(root, ChamberStyle.Button("Shop", "商店", 20), 404, size.Y - 74, 82, 42);
@@ -268,12 +305,16 @@ public partial class ChamberGame : Node
         {
             _sowing = _picking = _shoveling = false;
             _givingFrom = -1;
+            _movingFrom = -1;
             _shopRow.Visible = !_shopRow.Visible;
+            if (_shopRow.Visible) Signal("shop");
             Refresh();
         };
         foreach (var (id, price) in _game.Campaign.Shop)
         {
             string name = PlantInfo.Name(_game, id);
+            name = PlantInfo.SeedName(_game, id);
+            name = name.EndsWith("种子") ? name[..^2] : name;
             var buy = ChamberStyle.Button($"Buy_{id}", $"{name} · {price} 点", 18);
             buy.Icon = PlantCatalog.Get(PlantInfo.ArtOf(_game, id)).Icon;
             buy.AddThemeConstantOverride("icon_max_width", 24);
@@ -289,17 +330,42 @@ public partial class ChamberGame : Node
             };
             _shopRow.AddChild(buy);
         }
+        _buyLamp = ChamberStyle.Button("BuyLamp", "", 18);
+        _shopRow.AddChild(_buyLamp);
+        _buyLamp.Pressed += () =>
+        {
+            if (_game.TryBuyLamp())
+            {
+                _selectedLamp = _game.Auxiliary.Count;
+                _sound.Play(Sfx.D6);
+                Feedback("副光购入", 3, LampFeedbackSlot());
+                Notify($"第 {_selectedLamp} 束副光已就位");
+            }
+            else if (_game.NextLampOffer is { } offer) Refuse($"奖励点不够，还差 {offer.Price - _game.RewardPoints} 点");
+            Refresh();
+        };
+        var lamps = Add(root, new HBoxContainer { Name = "LampControls" }, 500, size.Y - 74, 0, 42);
+        for (int i = 0; i <= _game.Campaign.AuxiliaryOffers.Length; i++)
+        {
+            int id = i;
+            var button = ChamberStyle.Button($"Lamp{i}", i == 0 ? "主光" : $"副光 {i}", 16);
+            button.Pressed += () => { if (_game.TurningActive) { StuckOpening(); return; } _selectedLamp = id; Refresh(); };
+            lamps.AddChild(button);
+            _lampButtons.Add(button);
+        }
+        _overlay.LampPressed += id => { if (_game.TurningActive) { StuckOpening(); return; } _selectedLamp = id; Refresh(); };
         _restart = Add(root, ChamberStyle.Button("Restart", "重来"), right - 82, size.Y - 74, 82, 42);
         _speed = Add(root, ChamberStyle.Button("Speed", ""), right - 176, size.Y - 74, 82, 42);
         _pause = Add(root, ChamberStyle.Button("Pause", ""), right - 270, size.Y - 74, 82, 42);
         _pause.Pressed += ToggleClock;
         _speed.Pressed += ChangeSpeed;
         _restart.Pressed += Restart;
-        _hint = Add(root, ChamberStyle.Text("Hint", "", 17, ChamberStyle.Cream with { A = .82f }), size.X * .5f - 320, size.Y - 54, 640, 26);
+        _hint = Add(root, ChamberStyle.Text("Hint", "", 17, ChamberStyle.Cream with { A = .82f }), size.X * .5f - 320, size.Y - 32, 640, 26);
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
 
         _cardLayer = Add(root, new Control { Name = "Cards", MouseFilter = Control.MouseFilterEnum.Ignore }, 0, 0, size.X, size.Y);
         BuildResult(root, size);
+        BuildGuide(root, size);
     }
 
     private void BuildResult(Control root, Vector2 size)
@@ -308,7 +374,7 @@ public partial class ChamberGame : Node
         var dim = new ColorRect { Color = new Color(0, 0, 0, .45f), MouseFilter = Control.MouseFilterEnum.Ignore };
         dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _result.AddChild(dim);
-        var card = Add(_result, new PanelContainer { Name = "ResultCard" }, size.X * .5f - 300, size.Y * .5f - 110, 600, 220);
+        var card = Add(_result, new PanelContainer { Name = "ResultCard" }, size.X * .5f - 375, size.Y * .5f - 195, 750, 390);
         var style = ChamberStyle.Box(new Color(.03f, .04f, .06f, .9f), ChamberStyle.Gold);
         style.ContentMarginTop = style.ContentMarginBottom = 22;
         card.AddThemeStyleboxOverride("panel", style);
@@ -316,9 +382,12 @@ public partial class ChamberGame : Node
         box.AddThemeConstantOverride("separation", 12);
         card.AddChild(box);
         _resultTitle = ChamberStyle.Text("ResultTitle", "", 36, ChamberStyle.Cream);
+        _resultLine = ChamberStyle.Text("ResultLine", "", 19, ChamberStyle.Gold);   // the day's own line (data/texts.json)
         _resultSummary = ChamberStyle.Text("Summary", "", 22, ChamberStyle.Cream);
         _resultNote = ChamberStyle.Text("ResultNote", "", 17, ChamberStyle.Muted);
-        foreach (var l in new[] { _resultTitle, _resultSummary, _resultNote })
+        _resultSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _resultNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        foreach (var l in new[] { _resultTitle, _resultLine, _resultSummary, _resultNote })
         {
             l.HorizontalAlignment = HorizontalAlignment.Center;
             box.AddChild(l);
@@ -344,11 +413,17 @@ public partial class ChamberGame : Node
 
     public override void _Process(double delta)
     {
-        if (TimeRuns)
+        if (_game.TurningActive && !_story.Running)
+        {
+            _game.AdvanceTurning(delta);
+            if (_game.TurningReady) Turning();
+        }
+        else if (TimeRuns)
             _game.Advance(delta * Speeds[_speedIndex]);
         _uiSeconds += delta;
         _messageTime -= delta;
         UpdateBeam((float)delta);
+        UpdateTutorial(delta);
         Refresh();
     }
 
@@ -370,13 +445,21 @@ public partial class ChamberGame : Node
         _beamCenter = _beamCenter.Lerp(target, k);
         _beamAngle = Mathf.LerpAngle(_beamAngle, angle, k);
         var (major, minor) = LevelSimulation.BeamAxes(_game.Direction, _game.Level.LightRange);
+        _view.LampsFixed = !_game.Level.LampControl && !_game.TurningActive;
+        _view.SetAuxiliaryBeams(_game.Auxiliary);
         _view.SetBeam(_beamCenter, _beamAngle, new Vector2((float)major, (float)minor));
     }
 
     private void ResetInterface()
     {
+        _heavyToday = 0;
+        _movingFrom = -1;
+        _selectedLamp = 0;
         _story.Cancel();
         _view.RestoreCamera();
+        // A new day (or a restart): back to the whole field, so the opening — the plant that withers on day 7,
+        // the marked cells, a bigger field — is in view. The player's angle stays.
+        _view.RecenterCamera();
         _ended = false;
         _shopRow.Visible = false;
         _sound.SetLoop(Sfx.L5, false);
@@ -402,9 +485,16 @@ public partial class ChamberGame : Node
         _sound.SetLoop(Sfx.A3, !Experiment);
         _seenLampCell = LampCell();
         _overlay.ShowPanes = !Experiment;
+        // 破顶期 has its own view and picture; the day the lamp sticks keeps the experiment's until 「现在，轮到你了」 has played.
+        float late = !Experiment && !_game.TurningActive ? 1 : 0;
+        _view.StancePitchDegrees = Ui.BreakthroughPitchDegrees;
+        _view.StanceZoom = Ui.BreakthroughZoom;
+        _view.Stance = late;
+        _overlay.SetFeedLive(late * Ui.BreakthroughLive);
         // K1: the day's target pane lights up as the day opens (第 7～9 天).
         _overlay.TargetPane = _game.Level.Goal.All.FirstOrDefault(c => c.Type == Conditions.BreakPane)?.Pane ?? 0;
         if (_overlay.TargetPane > 0) _sound.Play(Sfx.K1);
+        GuideDayStarted();
         Refresh();
     }
 
@@ -419,31 +509,62 @@ public partial class ChamberGame : Node
 
     private void NextDay()
     {
+        int size = _game.GridSize;
         int day = _game.Level.Number;
         if (day >= Days.Length || !_game.TryStartNext(Days[day])) return;
+        _view.ResizeField(_game.GridSize);
+        _game.StartTurning();
         ResetInterface();
+        _view.Arrive(Ui.CameraArriveSeconds, Ui.CameraArriveZoom);   // each new day opens near and eases out to the whole field
         _sound.Resume();
-        _sound.SetStage(SoundDirector.StageOf(_game.Level.Number));
+        _sound.SetStage(SoundDirector.StageOf(_game.Level));
+        if (size < _game.GridSize)
+        {
+            Feedback("扩建", 3, -1);
+            _sound.Play(Sfx.K1);
+            Notify($"场地扩为 {_game.GridSize}×{_game.GridSize}");
+        }
+        ShowMarker();
+    }
+
+    /// <summary>第 8、10、11 天开局: the day's marker appears (虚线框), with one heavy feedback.</summary>
+    private void ShowMarker()
+    {
+        int marker = _game.MarkerCell;
+        if (marker < 0) return;
+        Feedback($"标记格/{_game.GoalPane}", 3, marker);
+        string gift = _game.Level.StartPoints > 0 ? $"　开局送 {_game.Level.StartPoints} 奖励点" : "";
+        // 卡死兜底 just took a plant away (checked while the day is set up): its line is the one to read.
+        if (_game.UnblockedToday.Count == 0) Notify($"标记格出现在 {Plot(marker)}：把{PlantInfo.Name(_game, SpeciesIds.Bamboo)}种在这里{gift}", 5);
     }
 
     /// <summary>
     /// Debug (跳到第 N 天): start a day on its expected opening field (data/days.json "opening").
     /// <paramref name="fresh"/> starts a whole new run from that day (the end card's restart).
     /// </summary>
-    public void JumpToDay(int number, bool fresh = false)
+    public void JumpToDay(int number, bool fresh = false) => LoadOpening(number, fresh, null);
+
+    internal void LoadOpening(int number, bool fresh, IReadOnlyList<AuxiliaryLamp>? lamps)
     {
         if (number < 1 || number > Days.Length) return;
+        if (fresh) _seenFeedback.Clear();
         if (fresh) _game = new LevelSimulation(_config.Rules, Days[number - 1], _config.GridSize, _config.Campaign);
         _game.TakeEvents();
-        _game.StartDay(Days[number - 1]);
+        _game.StartDay(Days[number - 1], lamps);
+        _game.StartTurning();
+        _view.ResizeField(_game.GridSize);
         ResetInterface();
         _sound.Resume();
-        _sound.SetStage(SoundDirector.StageOf(number));
+        _sound.SetStage(SoundDirector.StageOf(_game.Level));
         if (_messageTime <= 0) Notify($"跳到第 {number} 天");
+        ShowMarker();
     }
+
+    private void StuckOpening() { Notify("卡住了", Ui.StuckMessageSeconds); _sound.Play(Sfx.B3h); }
 
     private void ToggleClock()
     {
+        if (_game.TurningActive) { StuckOpening(); return; }
         if (_readyToStart)
         {
             _readyToStart = false;
@@ -474,7 +595,7 @@ public partial class ChamberGame : Node
     /// <summary>Draw the field as the next art set in art/plants/plants.json (debug key F3).</summary>
     public void CycleSpecies()
     {
-        var ids = PlantCatalog.Ids;
+        var ids = _game.Campaign.Species.Select(s => PlantInfo.ArtOf(_game, s.Id)).Distinct().ToList();
         int next = _overlay.Species == null ? 0 : (ids.ToList().IndexOf(_overlay.Species) + 1) % (ids.Count + 1);
         SetSpeciesForTest(next < ids.Count ? ids[next] : null);
         Notify(_overlay.Species == null ? "植物按各自种类显示" : $"植物显示为　{PlantCatalog.Get(_overlay.Species).Name}");
@@ -488,17 +609,43 @@ public partial class ChamberGame : Node
 
     private void ChangeSpeed()
     {
+        if (_game.TurningActive) { StuckOpening(); return; }
         _speedIndex = (_speedIndex + 1) % Speeds.Length;
         _sound.Play(Sfx.E3);
         // 监控画面案 ⑤ setting: changing speed closes the cards, except those of lit plants.
         if (Ui.CloseCardsOnSpeedChange)
         {
-            _hoverUntil.Clear();
             _pinned.RemoveAll(slot => !PlantLit(slot));
-            _closedByHand.Clear();
         }
         Refresh();
     }
+
+    /// <summary>Right click anywhere: drop what is selected (seed, shovel or move, bud); with nothing selected, close the cards.</summary>
+    public override void _Input(InputEvent input)
+    {
+        if (input is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true }) _idle = 0;
+        if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) return;
+        if (_story.Running || _game.Status != LevelRunStatus.Playing) return;
+        GetViewport().SetInputAsHandled();
+        if (TutorialBlocking) return;   // the tutorial takes only what its step asks for
+        if (CancelSelection()) _sound.Play(Sfx.F3);
+        Refresh();
+    }
+
+    private bool CancelSelection()
+    {
+        if (_sowing || _shoveling || _picking || _movingFrom >= 0 || _givingFrom >= 0)
+        {
+            _sowing = _shoveling = _picking = false;
+            _movingFrom = _givingFrom = -1;
+            return true;
+        }
+        if (_pinned.Count == 0) return false;
+        _pinned.Clear();
+        return true;
+    }
+
+    public bool SelectingForTest() => _sowing || _shoveling || _picking || _movingFrom >= 0 || _givingFrom >= 0;
 
     public override void _UnhandledKeyInput(InputEvent input)
     {
@@ -508,9 +655,17 @@ public partial class ChamberGame : Node
         {
             // F3 draws every plant as the next art set; Ctrl+1 … Ctrl+0 jump to a day.
             if (control == Key.F3) { CycleSpecies(); return; }
+            if (control.ToString() == _tutorial.RestartKey) { ReopenTutorial(); return; }
             if (key.CtrlPressed && control is >= Key.Key0 and <= Key.Key9)
             {
                 JumpToDay(control == Key.Key0 ? 10 : (int)(control - Key.Key0));
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            // Days past 10: Ctrl+- is day 11, Ctrl+= is day 12.
+            if (key.CtrlPressed && (control == Key.Minus || control == Key.Equal))
+            {
+                JumpToDay(control == Key.Minus ? 11 : 12);
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -519,12 +674,17 @@ public partial class ChamberGame : Node
         {
             // 转折: the lamp has stopped; Q/E only make the stuck sound.
             if (control is Key.Q or Key.E) _sound.Play(Sfx.B3h);
+            // 12-07: every scene can be skipped with a key as well as a click.
+            if (control is Key.Space or Key.Enter or Key.Escape) { _story.Skip(); GetViewport().SetInputAsHandled(); }
             return;
         }
         if (_game.Status != LevelRunStatus.Playing || _paused) return;
+        if (!GuideAllowsKey(control)) { GetViewport().SetInputAsHandled(); return; }
+        if (_game.TurningActive) { StuckOpening(); GetViewport().SetInputAsHandled(); return; }
         if (control is Key.Q or Key.E)
         {
-            if (_game.TryRotateLamp(control == Key.E ? 1 : -1)) _sound.Play(Sfx.B2);
+            if (_selectedLamp != 0 && _game.Level.LampControl) { Notify("副光只能移动"); return; }
+            if (_game.TryRotateLamp(control == Key.E ? 1 : -1)) { _sound.Play(Sfx.B2); Feedback("转灯", 1, LampFeedbackSlot()); GuideLampMoved(); }
             else if (_game.Level.LampControl)
             {
                 Notify("卡住了", Ui.StuckMessageSeconds);
@@ -546,17 +706,12 @@ public partial class ChamberGame : Node
             // the rules then slide the light straight to the diagonal cell (光照案, 斜向移动).
             if (x == 0) x = Held(Key.D) - Held(Key.A);
             else y = Held(Key.S) - Held(Key.W);
-            int n = _game.GridSize;
-            int column = Math.Clamp(_game.LampTarget % n + x, 0, n - 1);
-            int row = Math.Clamp(_game.LampTarget / n + y, 0, n - 1);
-            int target = _game.ClampLampTarget(row * n + column);
-            // Into the edge: the target comes back to where it is (a diagonal with one free axis still moves).
-            if (target == _game.LampTarget && _game.Level.LampControl)
+            if (_game.MoveLampBy(_selectedLamp, x, y)) { Feedback("移光", 1, LampFeedbackSlot()); GuideLampMoved(); }
+            else if (_game.Level.LampControl)
             {
                 Notify("卡住了", Ui.StuckMessageSeconds);
                 _sound.Play(Sfx.B3);
             }
-            else _game.TryMoveLamp(target);
         }
         GetViewport().SetInputAsHandled();
     }
@@ -578,6 +733,7 @@ public partial class ChamberGame : Node
     /// <summary>One kind of seed: the button arms it. Several: the button opens a row to pick one.</summary>
     private void PressSeeds()
     {
+        _movingFrom = -1;
         _shopRow.Visible = false;
         var kinds = SeedKinds();
         _shoveling = false;
@@ -607,7 +763,7 @@ public partial class ChamberGame : Node
         }
         foreach (var id in kinds)
         {
-            var b = ChamberStyle.Button($"Pick_{id}", $"{PlantInfo.Name(_game, id)} ×{_game.SeedCount(id)}", 18);
+            var b = ChamberStyle.Button($"Pick_{id}", $"{(id == SpeciesIds.Sun ? PlantInfo.SeedName(_game, id) : PlantInfo.Name(_game, id))} ×{_game.SeedCount(id)}", 18);
             b.Icon = PlantCatalog.Get(PlantInfo.ArtOf(_game, id)).Icon;
             b.AddThemeConstantOverride("icon_max_width", 24);
             b.Pressed += () =>
@@ -636,6 +792,8 @@ public partial class ChamberGame : Node
     private void PressSlot(int cell)
     {
         if (_game.Status != LevelRunStatus.Playing || _story.Running) return;
+        // While the lamp is stuck a click on a plant still opens its card (cards open only on a click).
+        if (_game.TurningActive && _givingFrom < 0 && _game.AnchorOf(cell) < 0) { StuckOpening(); return; }
         int anchor = _game.AnchorOf(cell);
         int slot = anchor >= 0 ? anchor : cell;
         if (_givingFrom >= 0)
@@ -650,10 +808,10 @@ public partial class ChamberGame : Node
             Refresh();
             return;
         }
-        bool onColumn = _game.Slots[slot] is { Column: true } && _game.Campaign.Get(_sowSpecies).OnColumn;
-        if (_sowing && _game.IsReserved(cell) && !onColumn)
+        bool onColumn = _game.Slots[slot] is { Species: SpeciesIds.Bamboo } && _game.Campaign.Get(_sowSpecies).OnColumn;
+        if (_sowing && !onColumn && _game.IsPitEmpty(cell) && !_game.AllowsSeed(cell, _sowSpecies))
         {
-            Refuse("保留格：这里不能播种");
+            Refuse(_game.IsReserved(cell) ? "标记格：这里只能种窜天竹" : "今天的窜天竹要种在标记格上");
             Refresh();
             return;
         }
@@ -675,14 +833,16 @@ public partial class ChamberGame : Node
                 Notify($"已在 {Plot(cell)} 种下{PlantInfo.Name(_game, _sowSpecies)}。");
             }
             else Refuse(_game.SeedCount(_sowSpecies) == 0 ? "没有可用种子。"
-                : _game.Campaign.Get(_sowSpecies).OnColumn ? "只能种在竹柱根部。" : "这里放不下。");
+                : _game.Campaign.Get(_sowSpecies).OnColumn ? "只能种在有窜天竹的格子上。"
+                : "这里放不下。");
             // Sowing does not open a card each time; clicking a pit otherwise does.
             if (!sown && !_game.IsPitEmpty(cell)) Pin(slot);
             else if (!sown) Pin(cell);
         }
         else
         {
-            if (_game.Remains[slot] != null && _sowing) Refuse("残骸还在，先用铲子铲掉。");
+            if (_sowing && _game.IsReserved(cell) && _sowSpecies == SpeciesIds.Bamboo) Refuse("标记格被占住了，先把它搬走。");
+            else if (_game.Remains[slot] != null && _sowing) Refuse(_game.Relocating ? "残骸还在，先把它搬走。" : "残骸还在，先用铲子铲掉。");
             else
             {
                 _sowing = false;
@@ -693,8 +853,52 @@ public partial class ChamberGame : Node
         Refresh();
     }
 
+    /// <summary>搬家 (第 7 天起): the first click picks a plant or remains up, the second puts it into an empty cell, or (relocation.swap) swaps it with another plant or remains.</summary>
+    private void Move(int cell)
+    {
+        int cost = _game.RelocateCost;
+        bool swap = _game.Campaign.Relocation is { Swap: true };
+        if (_paused) Refuse("已暂停。点「继续」后可以搬家。");
+        else if (_movingFrom < 0)
+        {
+            if (_game.IsPitEmpty(cell)) Refuse("先点要搬的植株或残骸。");
+            else if (!_game.CanRelocate(cell)) Refuse("窜天竹和竹柱搬不动。");
+            else
+            {
+                _movingFrom = _game.AnchorOf(cell);
+                _sound.Play(Sfx.D7);
+                Notify(swap ? $"再点一个空格搬过去，或点另一株和 {Plot(_movingFrom)} 交换位置" : $"再点一个空格，把 {Plot(_movingFrom)} 搬过去");
+            }
+        }
+        else if (_game.AnchorOf(cell) == _movingFrom) { _movingFrom = -1; _messageTime = 0; }
+        else if (!_game.IsPitEmpty(cell) && !swap) Refuse("只能搬到空格。");
+        else if (!_game.IsPitEmpty(cell))
+        {
+            int other = _game.AnchorOf(cell);
+            int swapCost = _game.SwapCost;
+            if (!_game.CanRelocate(cell)) Refuse("窜天竹和竹柱不能交换。");
+            else if (!_game.CanSwap(_movingFrom, cell)) Refuse(_game.IsReserved(_movingFrom) || _game.IsReserved(other) ? "标记格只能种窜天竹，不能换别的植株上去。" : "这两株换不了位置。");
+            else if (_game.TrySwap(_movingFrom, cell))
+            {
+                Notify($"{Plot(_movingFrom)} 和 {Plot(other)} 已交换位置，花了 {swapCost} 点。");
+                _movingFrom = -1;
+                _shoveling = false;
+            }
+            else Refuse($"奖励点不够，这次交换要 {swapCost} 点。");
+        }
+        else if (!_game.CanRelocateTo(_movingFrom, cell)) Refuse("标记格只能种窜天竹。");
+        else if (_game.TryRelocate(_movingFrom, cell))
+        {
+            Notify($"已从 {Plot(_movingFrom)} 搬到 {Plot(cell)}，花了 {cost} 点。");
+            _movingFrom = -1;
+            _shoveling = false;
+        }
+        else Refuse($"奖励点不够，这次搬家要 {cost} 点。");
+    }
+
     private void Shovel(int cell)
     {
+        if (_game.Relocating) { Move(cell); return; }
         if (_paused) Refuse("已暂停。点「继续」后可以用铲子。");
         else if (_game.IsPitEmpty(cell)) Refuse("这里没有可铲的东西。");
         else if (_game.Slots[_game.AnchorOf(cell)] is { Column: true }) Refuse("竹柱铲不动。");
@@ -717,6 +921,7 @@ public partial class ChamberGame : Node
     private void StartGiving(int sun)
     {
         if (_paused) { Refuse("已暂停。点「继续」后可以送出花苞。"); return; }
+        _movingFrom = -1;
         _givingFrom = sun;
         _sowing = _shoveling = _picking = false;
         _sound.Play(Sfx.J2);
@@ -733,6 +938,8 @@ public partial class ChamberGame : Node
     }
 
     /// <summary>Tests only: give a bud from one slot to another, as the card button and a click would.</summary>
+    public int VineNodesForTest(int slot) => _game.Vines[slot]?.Nodes ?? 0;
+    public int SelectedLampForCapture() => _selectedLamp;
     public bool GiveBudForTest(int from, int to) => _game.TryGiveBud(from, to);
 
     private void Refuse(string message)
@@ -757,7 +964,6 @@ public partial class ChamberGame : Node
         bool shown = _open.Contains(slot);
         _pinned.Remove(slot);
         _pinned.Add(slot);
-        _closedByHand.Remove(slot);
         _open.Remove(slot);
         _open.Add(slot);
         if (!shown) _sound.Play(Sfx.F1);
@@ -766,7 +972,6 @@ public partial class ChamberGame : Node
     private void CloseCard(int slot)
     {
         _pinned.Remove(slot);
-        _closedByHand.Add(slot);
         _sound.Play(Sfx.F3);
         Refresh();
     }
@@ -776,12 +981,10 @@ public partial class ChamberGame : Node
     private void CloseAllCards()
     {
         _hoveredCard = -1;
-        _hoverUntil.Clear();
         _pinned.Clear();
-        _closedByHand.Clear();
     }
 
-    /// <summary>Which pits show a card now, by the rules of 监控画面案 ⑤.</summary>
+    /// <summary>Which pits show a card now: only the clicked ones (监控画面案 ⑤).</summary>
     private HashSet<int> WantedCards()
     {
         var wanted = new HashSet<int>();
@@ -790,22 +993,6 @@ public partial class ChamberGame : Node
         Node? control = GetViewport().GuiGetHoveredControl();
         while (control != null && control is not PlantCard) control = control.GetParent();
         _hoveredCard = control is PlantCard card && card.GetParent() == _cardLayer ? card.Slot : -1;
-        int hover = _overlay.Hover >= 0 && _game.AnchorOf(_overlay.Hover) >= 0 ? _game.AnchorOf(_overlay.Hover) : -1;
-        foreach (int slot in new[] { hover, _hoveredCard })
-            if (slot >= 0 && !_closedByHand.Contains(slot))
-                _hoverUntil[slot] = _uiSeconds + Ui.CardHoverGraceSeconds;
-        foreach (var (slot, until) in _hoverUntil.ToArray())
-        {
-            if (until < _uiSeconds || _closedByHand.Contains(slot) || _game.AnchorOf(slot) != slot)
-                _hoverUntil.Remove(slot);
-            else wanted.Add(slot);
-        }
-        if (_hoveredCard >= 0 && !_closedByHand.Contains(_hoveredCard)) wanted.Add(_hoveredCard);
-        if (Ui.AutoCardsForLitPlants && TimeRuns)
-            for (int slot = 0; slot < _game.SlotCount; slot++)
-                if (_game.Slots[slot] is { Column: false } && PlantLit(slot) && !_closedByHand.Contains(slot)) wanted.Add(slot);
-        // A card closed by hand may come back once the plant has left the light and the mouse.
-        _closedByHand.RemoveWhere(slot => !PlantLit(slot) && slot != hover);
         return wanted;
     }
 
@@ -826,7 +1013,7 @@ public partial class ChamberGame : Node
         _frame.Leaders.Clear();
         _placed.Clear();
         Vector2 screen = GetViewport().GetVisibleRect().Size;
-        bool canAct = _game.Status == LevelRunStatus.Playing;
+        bool canAct = _game.Status == LevelRunStatus.Playing && !_game.TurningActive;
         for (int i = 0; i < _open.Count; i++)
         {
             int slot = _open[i];
@@ -836,6 +1023,7 @@ public partial class ChamberGame : Node
                 card.CloseRequested += CloseCard;
                 card.HarvestRequested += Harvest;
                 card.BudRequested += StartGiving;
+                card.DirectionRequested += (slot, dir) => { if (_game.DirectFern(slot, dir)) { Feedback("折光", 1, slot); _sound.Play(Sfx.B2); } Refresh(); };
                 _cards[slot] = card;
                 _cardLayer.AddChild(card);
             }
@@ -893,30 +1081,32 @@ public partial class ChamberGame : Node
 
     private void Refresh()
     {
+        // 卡死兜底 (12-07): also while the day is being set up, as soon as the marker shows — not only once the clock runs.
+        if (_readyToStart && _game.Campaign.Relocation?.Unblock is { AtSetup: true }) _game.ResolveDeadlock();
         TakeEvents();
         bool over = _game.Status != LevelRunStatus.Playing;
         var level = _game.Level;
         int number = level.Number;
         bool revealed = number >= 3;
         _cam.Visible = _day.Visible = revealed;
-        _rec.Position = new Vector2(revealed ? 112 : 40, 18);
+        // 破顶期: nobody sits at the monitor any more; the camera keeps recording by itself.
+        bool unattended = !Experiment && !_game.TurningActive;
+        _cam.Text = unattended ? "CAM 02 · AUTO" : "CAM 02";
+        _cam.Size = new Vector2(unattended ? 132 : 80, 22);
+        _rec.Position = new Vector2(!revealed ? 40 : unattended ? 176 : 112, 18);
         _rec.Modulate = new Color(1, 1, 1, Time.GetTicksMsec() / 600 % 2 == 0 || over ? 1 : .35f);
-        if (revealed)
-        {
-            int clock = (int)_game.ElapsedSeconds + 42 * 60;
-            _day.Text = $"DAY {number:000}   {clock / 3600:00}:{clock / 60 % 60:00}:{clock % 60:00}";
-        }
+        if (revealed) _day.Text = $"DAY {number:000}";
         _level.Text = $"第 {number} 天";
         RefreshClock();
         RefreshGoal();
 
         var kinds = SeedKinds();
-        string seedName = kinds.Count > 1 ? "种子" : kinds.Count == 1 && kinds[0] != SpeciesIds.Base ? PlantInfo.Name(_game, kinds[0]) : "种子";
+        string seedName = kinds.Count > 1 ? "种子" : kinds.Count == 1 && kinds[0] != SpeciesIds.Pansy ? PlantInfo.SeedName(_game, kinds[0]) : "种子";
         _seeds.Text = _sowing
             ? $"已选  {PlantInfo.Name(_game, _sowSpecies)} ×{_game.SeedCount(_sowSpecies)}"
             : $"{seedName} ×{SowableSeeds}{(kinds.Count > 1 ? " ▴" : "")}";
-        _seeds.Icon = PlantCatalog.Get(_overlay.Species ?? PlantInfo.ArtOf(_game, _sowing ? _sowSpecies : kinds.FirstOrDefault() ?? SpeciesIds.Base)).Icon;
-        _seeds.Disabled = over || _paused || SowableSeeds == 0;
+        _seeds.Icon = PlantCatalog.Get(_overlay.Species ?? PlantInfo.ArtOf(_game, _sowing ? _sowSpecies : kinds.FirstOrDefault() ?? SpeciesIds.Pansy)).Icon;
+        _seeds.Disabled = over || _game.TurningActive || _paused || SowableSeeds == 0;
         _seeds.Visible = Experiment || SowableSeeds > 0;
         _seeds.AddThemeStyleboxOverride("normal", ChamberStyle.Box(ChamberStyle.Panel, _sowing ? ChamberStyle.Cream : ChamberStyle.Gold, _sowing ? 2 : 1));
         if (_seeds.Disabled) _sowing = _picking = false;
@@ -927,35 +1117,62 @@ public partial class ChamberGame : Node
             if (stock != _pickerStock) BuildPicker(kinds);
             _pickerStock = stock;
         }
-        _shop.Visible = Experiment;
-        _shop.Disabled = over || _paused;
-        if (!Experiment || over || _paused || _sowing) _shopRow.Visible = false;
+        _overlay.SelectedLamp = _selectedLamp;
+        for (int i = 0; i < _lampButtons.Count; i++)
+        {
+            _lampButtons[i].Visible = i <= _game.Auxiliary.Count;
+            _lampButtons[i].Disabled = !level.LampControl || over;
+            _lampButtons[i].Modulate = !level.LampControl ? Colors.Gray : i == _selectedLamp ? ChamberStyle.Gold : Colors.White;
+        }
+        var offer = _game.NextLampOffer;
+        _buyLamp.Visible = offer != null && _game.Level.Number >= offer.Day;
+        if (offer != null) { _buyLamp.Text = $"副光 {_game.Auxiliary.Count + 1} · {offer.Price} 点"; _buyLamp.Modulate = _game.RewardPoints < offer.Price ? Colors.Gray : Colors.White; }
+        _shop.Visible = true;
+        _shop.Disabled = over || _paused || _game.TurningActive;
+        if (over || _paused || _sowing) _shopRow.Visible = false;
         if (_shopRow.Visible)
             foreach (var (id, price) in _game.Campaign.Shop)
-                _shopRow.GetNode<Button>($"Buy_{id}").Modulate = _game.RewardPoints >= price ? Colors.White : Colors.Gray;
-        _shovel.Text = _shoveling ? "已选  铲子" : _game.Rules.ShovelCost > 0 ? $"铲子 · {_game.Rules.ShovelCost} 点" : "铲子";
-        _shovel.Disabled = over || _paused || _game.RewardPoints < _game.Rules.ShovelCost;
-        _shovel.Visible = Experiment;
+            {
+                var buy = _shopRow.GetNode<Button>($"Buy_{id}");
+                buy.Visible = _game.IsSold(id);   // 折光蕨第 4 天起卖
+                buy.Modulate = _game.RewardPoints >= price ? Colors.White : Colors.Gray;
+            }
+        bool moving = _game.Relocating;
+        int toolCost = moving ? _game.RelocateCost : _game.Rules.ShovelCost;
+        string tool = moving ? "搬家" : "铲子";
+        _shovel.Text = _shoveling ? $"已选  {tool}" : toolCost > 0 ? $"{tool} · {toolCost} 点" : tool;
+        _shovel.Disabled = over || _game.TurningActive || _paused || _game.RewardPoints < toolCost;
+        _shovel.TooltipText = moving ? (_game.Campaign.Relocation is { Swap: true } ? "搬到空格，或和另一株交换位置" : "搬到空格") : "";
+        _shovel.Visible = true;
         _shovel.AddThemeStyleboxOverride("normal", ChamberStyle.Box(ChamberStyle.Panel, _shoveling ? ChamberStyle.Warn : ChamberStyle.Gold, _shoveling ? 2 : 1));
         if (_shovel.Disabled) _shoveling = false;
-        _pause.Text = _readyToStart ? "开始" : _paused ? "继续" : "暂停";
-        _pause.Disabled = over || (!_readyToStart && !level.CanPause);
-        _speed.Disabled = over;
-        _speed.Text = $"{Speeds[_speedIndex]:0.#}×";
+        if (!_shoveling) _movingFrom = -1;
+        _restart.Disabled = _game.TurningActive;
+        _pause.Text = _game.TurningActive ? "暂停" : _readyToStart ? "开始" : _paused ? "继续" : "暂停";
+        _pause.Disabled = over || _game.TurningActive || (!_readyToStart && !level.CanPause);
+        _speed.Disabled = over || _game.TurningActive;
+        _speed.Text = $"{(_game.TurningActive ? level.TurningSpeed : Speeds[_speedIndex]):0.#}×";
         _points.Text = Experiment || _game.RewardPoints > 0 ? $"奖励点 {_game.RewardPoints}" : "";
         _journalText.Text = JournalText();
 
         _overlay.Sowing = _sowing && !_paused && !over;
         _overlay.SowSpecies = _sowSpecies;
         _overlay.Shoveling = _shoveling && !_paused && !over;
+        _overlay.Moving = moving;
+        _overlay.MovingFrom = _movingFrom;
         _overlay.Giving = _givingFrom >= 0 && !over;
+        // Pinned cards can cover the next pit. Keep them pinned while the shovel targets the field.
+        _cardLayer.Visible = !_overlay.Shoveling;
         RefreshCards();
+        if (!_cardLayer.Visible) _frame.Leaders.Clear();
         _overlay.Marked.Clear();
         _overlay.Marked.UnionWith(_open);
         _overlay.Selected = Selected;
+        _overlay.SyncPansyEffects(_game);
         _overlay.Render(_game);
         RefreshHint(over);
-        RefreshResult(over && !_clock.Flashing && !_resultHeld && !_story.Running);   // 24:00 flashes twice first
+        RefreshGuide(over);
+        RefreshResult(over && !_clock.Flashing && !_resultHeld && !_story.Running && !_overlay.SeedShowRunning);   // 24:00 flashes twice first
         PlaySounds();
         _frame.QueueRedraw();
     }
@@ -1022,26 +1239,42 @@ public partial class ChamberGame : Node
     private string JournalText()
     {
         var level = _game.Level;
-        var lines = new List<string> { $"{(Experiment ? "实验日志" : "监控记录")} · 第 {level.Number} 天{(level.Name != null ? "　" + level.Name : "")}", "" };
+        var lines = new List<string> { $"{_texts.JournalNameOn(level.Number)} · 第 {level.Number} 天{(level.Name != null ? "　" + level.Name : "")}", "" };
+        // The day's own lines (data/texts.json), then what there is to do, then the particulars.
+        var own = _texts.Day(level.Number).Journal;
+        lines.AddRange(own);
+        if (own.Length > 0) lines.Add("");
         lines.Add("目标　" + string.Join("，", level.Goal.All.Select(c => Conditions.Describe(c, _game))));
         if (level.Fail.Count > 0) lines.Add("失败　" + string.Join("，", level.Fail.Select(c => Conditions.Describe(c, _game))));
-        lines.Add(level.Unlimited ? "时限　不限时" : $"时限　{Ui.HoursPerDay:0} 小时");
-        lines.Add($"光照　{level.LightRange} 格{(level.LampControl ? "" : "（灯固定）")}");
+        foreach (var task in level.Rewards?.Tasks ?? Enumerable.Empty<ConditionDefinition>())
+            lines.Add($"任务　{task.Text}　+{task.Points} 点");
+        lines.Add("");
+        lines.Add(level.Unlimited ? "时限　不限时" : $"时限　{(_game.Level.ClockHours ?? Ui.HoursPerDay):0} 小时");
+        lines.Add($"光照　主光 {level.LightRange} 格，副光 {_game.Auxiliary.Count} 束{(level.LampControl ? "" : "（灯固定）")}");
         var seeds = level.Seeds?.Select(s => $"{PlantInfo.Name(_game, s.Key)}种子 {s.Value}").ToList() ?? new List<string> { $"种子 {level.AddedSeeds}" };
         if (seeds.Count > 0) lines.Add($"新增种子　{string.Join("、", seeds)}");
-        if (level.PlantAt.Count > 0) lines.Add("标记格　" + string.Join("、", level.PlantAt.Select(p => $"{PlantInfo.Name(_game, p.Species)}（第 {p.Pane} 块玻璃下）")));
+        var carried = _game.Campaign.CarrySeeds.Where(id => _game.SeedCount(id) > 0).Select(id => $"{PlantInfo.SeedName(_game, id)} {_game.SeedCount(id)}").ToList();
+        if (carried.Count > 0) lines.Add($"带来的种子　{string.Join("、", carried)}");
+        if (level.MutantSeed is { Count: > 0 } mutant) lines.Add($"过关后　根龄最高的{PlantInfo.Name(_game, mutant.From)}母体结出 {mutant.Count} 颗变异种子，带到下一天");
+        if (level.BudSeeds is { } budSeeds)
+            lines.Add("过关后　" + (budSeeds.Chance > 0 ? $"没送出的花苞有一半机会变成{PlantInfo.SeedName(_game, budSeeds.Species)}" : $"得到 {budSeeds.Min} 颗{PlantInfo.SeedName(_game, budSeeds.Species)}") +
+                (budSeeds.Chance > 0 && budSeeds.Min > 0 ? $"，至少 {budSeeds.Min} 颗" : "") + "，带到下一天");
+        if (_game.GoalPane > 0) lines.Add($"标记格　把{PlantInfo.Name(_game, SpeciesIds.Bamboo)}种在第 {_game.GoalPane} 块玻璃下的标记格上；被占住就先搬走");
+        if (level.StartPoints > 0) lines.Add($"开局　送 {level.StartPoints} 奖励点");
         if (level.Fog.Count > 0)
             lines.Add("迷雾　" + string.Join("、", level.Fog.Select(f => f.Every is { } e ? $"每 {e:0} 秒" : $"{f.AtHour:00}:00")));
-        lines.AddRange(level.Journal);
+        if (own.Length == 0) lines.AddRange(level.Journal);
+        foreach (var (species, slot, remains) in _game.UnblockedToday)
+            lines.Add($"记录　场地种满、标记格被占，{Plot(slot)} 的{PlantInfo.Name(_game, species)}{(remains ? "残骸" : "")}被清走，腾出一个空格。把标记格上的搬过去，再种{PlantInfo.Name(_game, SpeciesIds.Bamboo)}。");
         return string.Join("\n", lines);
     }
 
     /// <summary>The day's game time mapped onto 24 hours (5 s per hour at 120 s), in minutes.</summary>
     private int ClockMinutes()
     {
-        double hours = _game.ElapsedSeconds / _game.Level.DurationSeconds * Ui.HoursPerDay;
-        if (_game.Level.Unlimited) hours %= Ui.HoursPerDay;   // 第 10 天：不限时，钟一圈圈走
-        else hours = Math.Clamp(hours, 0, Ui.HoursPerDay);
+        double hours = _game.ElapsedSeconds / _game.Level.DurationSeconds * (_game.Level.ClockHours ?? Ui.HoursPerDay);
+        if (_game.Level.Unlimited) hours %= (_game.Level.ClockHours ?? Ui.HoursPerDay);   // 第 12 天：不限时，钟一圈圈走
+        else hours = Math.Clamp(hours, 0, (_game.Level.ClockHours ?? Ui.HoursPerDay));
         return (int)Math.Floor(hours * 60 + 1e-6);
     }
 
@@ -1050,11 +1283,11 @@ public partial class ChamberGame : Node
     {
         int minutes = ClockMinutes();
         int hour = minutes / 60;
-        double lateFrom = _game.Level.Unlimited ? double.PositiveInfinity : Ui.HoursPerDay - Ui.ClockLateHours;
-        _clock.Show(minutes, hour >= lateFrom, !_readyToStart, TimeRuns, _paused);
+        double lateFrom = _game.Level.Unlimited ? double.PositiveInfinity : (_game.Level.ClockHours ?? Ui.HoursPerDay) - Ui.ClockLateHours;
+        _clock.Show(minutes, hour >= lateFrom, !_readyToStart || _game.TurningActive, TimeRuns || _game.TurningActive, _paused);
         if (hour > _seenHour)
         {
-            ClockFace.Beat beat = hour >= Ui.HoursPerDay ? ClockFace.Beat.End
+            ClockFace.Beat beat = hour >= (_game.Level.ClockHours ?? Ui.HoursPerDay) ? ClockFace.Beat.End
                 : hour >= lateFrom ? ClockFace.Beat.Late
                 : Array.IndexOf(Ui.Milestones, hour) >= 0 ? ClockFace.Beat.Milestone
                 : ClockFace.Beat.Hour;
@@ -1070,9 +1303,12 @@ public partial class ChamberGame : Node
         else if (_messageTime > 0) _hint.Text = _message;
         else if (_paused) _hint.Text = "已暂停　点选植株查看状态";
         else if (_givingFrom >= 0) _hint.Text = "点一株植物，把花苞送给它";
+        else if (_shoveling && _game.Relocating) _hint.Text = _movingFrom < 0 ? "点要搬的植株或残骸　右键取消"
+            : _game.Campaign.Relocation is { Swap: true } ? "点空格搬过去，或点另一株交换位置　右键取消" : "点一个空格搬过去　右键取消";
         else if (_shoveling) _hint.Text = "点植株或残骸铲除　再点铲子取消";
         else if (_picking) _hint.Text = "选一种种子";
         else if (_sowing) _hint.Text = _game.Campaign.Get(_sowSpecies).OnColumn ? "点竹柱，种在它的根部" : "点空坑播种";
+        else if (_game.TurningActive) _hint.Text = "卡住了";
         else if (_readyToStart) _hint.Text = _game.Level.LampControl ? "点种子再点空坑播种　第一颗种子落地开始计时" : "点「开始」　灯已经转不动了";
         else _hint.Text = _game.Level.LampControl ? "WASD 移光　Q / E 转向" : "灯转不动　点阳光花的花苞送给植物";
         _frame.HintHalfWidth = ChamberStyle.Serif.GetStringSize(_hint.Text, HorizontalAlignment.Left, -1, 17).X * .5f;
@@ -1086,13 +1322,24 @@ public partial class ChamberGame : Node
         bool won = _game.Status == LevelRunStatus.Won;
         bool last = day >= Days.Length;
         _resultTitle.Text = won ? $"第 {day} 天　通过" : $"第 {day} 天　未达标";
+        _resultLine.Text = ResultLine(won);
+        _resultLine.Visible = _resultLine.Text.Length > 0;
         var goals = _game.Level.Goal.All.Select(c => (Conditions.Holds(c, _game) ? "✓ " : "✗ ") + Conditions.Describe(c, _game));
         var failed = _game.Level.Fail.Where(c => Conditions.Holds(c, _game)).Select(c => "✗ " + Conditions.Describe(c, _game));
-        _resultSummary.Text = $"生机 {_game.Vitality:0.#}　　{string.Join("　", failed.Concat(goals))}";
+        var tasks = _game.Level.Rewards?.Tasks.Select(t => $"{(won && Conditions.Holds(t,_game) ? "✓" : "—")} {t.Text}　+{(won && Conditions.Holds(t,_game) ? t.Points : 0)}") ?? Enumerable.Empty<string>();
+        var seedCounts = _game.Campaign.SeedsPerPoint.Select(rate => $"{PlantInfo.Name(_game,rate.Key)} {_game.SeedCount(rate.Key)} 颗（{rate.Value} 颗/点）");
+        // 过关时结出的种子（带到下一天，不折点）。
+        var made = new List<string>();
+        if (won && _game.MutantSeedsMade > 0)
+            made.Add($"结出变异种子　{(_game.MutantSeedSlot >= 0 ? $"{Plot(_game.MutantSeedSlot)} 的{PlantInfo.Name(_game, _game.Level.MutantSeed!.From)}" : "试验田")}结出 {_game.MutantSeedsMade} 颗，带到下一天");
+        if (won && _game.BudSeedsMade.Seeds > 0)
+            made.Add($"花苞变成{PlantInfo.SeedName(_game, _game.Level.BudSeeds!.Species)}　{(_game.BudSeedsMade.Buds > 0 ? $"{_game.BudSeedsMade.Buds} 个花苞没送出，" : "")}得到 {_game.BudSeedsMade.Seeds} 颗，带到下一天");
+        tasks = tasks.Concat(made);
+        _resultSummary.Text = $"生机 {_game.Vitality:0.#}　　{string.Join("　", failed.Concat(goals))}" + "\n" + string.Join("\n", tasks.Append($"种子折点　{string.Join("、",seedCounts)}　+{_game.Earned.Where(e => e.Text == "剩余种子").Sum(e => e.Points)}（上限 {_game.Campaign.SeedPointLimit}）"));
         _next.Visible = won && !last;
         _next.Text = $"进入第 {day + 1} 天";
         string rewards = _game.Earned.Count > 0
-            ? "奖励点 " + string.Join("　", _game.Earned.Select(e => $"{e.Text} +{e.Points}")) + "\n"
+            ? $"本日共得 {_game.Earned.Sum(e => e.Points)} 点　现有 {_game.RewardPoints} 点\n"
             : "";
         _resultNote.Text = rewards + (!won
             ? $"第 {day} 天未达标，可以重开这一天"
@@ -1107,17 +1354,52 @@ public partial class ChamberGame : Node
     private (int, int) LampCell() =>
         ((int)MathF.Round(_game.LampPosition.X), (int)MathF.Round(_game.LampPosition.Y));
 
+    private int LampFeedbackSlot()
+    {
+        var target = _selectedLamp == 0 ? _game.MainTarget : _game.Auxiliary[_selectedLamp - 1].Target;
+        return target.X < 0 || target.Y < 0 || target.X >= _game.GridSize || target.Y >= _game.GridSize
+            ? -1 : (int)target.Y * _game.GridSize + (int)target.X;
+    }
+
+    private void Feedback(string kind, int tier, int slot)
+    {
+        if (_seenFeedback.Add(kind)) tier = Math.Min(3, tier + 1);
+        bool settlement = kind is nameof(LevelEventKind.DayWon) or nameof(LevelEventKind.DayLost);
+        if (tier == 3 && !settlement && _heavyToday >= Ui.HeavyFeedbackPerDay - 1) tier = 2;
+        float duration = tier switch { 1 => Ui.LightFeedbackSeconds, 2 => Ui.MediumFeedbackSeconds, _ => Ui.HeavyFeedbackSeconds };
+        if (!_overlay.Pulse(tier, slot, duration, kind == "扩建")) return;
+        if (tier >= 2)
+        {
+            _hudFeedback?.Kill();
+            _score.Modulate = ChamberStyle.Gold;
+            _hudFeedback = CreateTween();
+            _hudFeedback.TweenProperty(_score, "modulate", Colors.White, duration);
+        }
+        if (tier == 3) { _heavyToday++; _sound.Accent(duration); }
+    }
+
     private void TakeEvents()
     {
         foreach (var e in _game.TakeEvents())
         {
             _eventLog.Add(e.Kind.ToString());
+            GuideEvent(e);
             if (_eventLog.Count > 300) _eventLog.RemoveRange(0, 100);
+            int tier = e.Kind switch
+            {
+                LevelEventKind.DayWon or LevelEventKind.DayLost or LevelEventKind.PaneBroken
+                    or LevelEventKind.VineReachedLamp or LevelEventKind.FogStarted or LevelEventKind.FogCleared => 3,
+                LevelEventKind.BudMade when _game.Level.Number == 6 => 3,
+                LevelEventKind.NodeGrown when _game.Level.Number == 5 && e.Value == 4 => 3,
+                LevelEventKind.LampStuck => 1,
+                LevelEventKind.Planted or LevelEventKind.Shovelled or LevelEventKind.Moved or LevelEventKind.RemainsCleared or LevelEventKind.Harvested => 1,
+                _ => 2
+            };
+            string kind = e.Kind is LevelEventKind.Planted or LevelEventKind.StageUp ? $"{e.Kind}/{e.Species}/{e.Value}" : e.Kind.ToString();
+            Feedback(kind, tier, e.Slot);
             switch (e.Kind)
             {
-                case LevelEventKind.Displaced:
-                    Notify(e.Slot < 0 ? "标记格被占住，今天的窜天竹种不下" : $"标记格上的{PlantInfo.Name(_game, e.Species!)}被挤走了");
-                    break;
+                case LevelEventKind.Moved: _sound.Play(Sfx.D8); _sound.Play(Sfx.D3); break;
                 case LevelEventKind.Planted: _sound.Play(Sfx.D3); break;
                 case LevelEventKind.StageUp:
                     // C1 a little higher at each stage (音效案: 越高音高越高).
@@ -1136,9 +1418,10 @@ public partial class ChamberGame : Node
                     break;
                 case LevelEventKind.Shovelled: _sound.Play(Sfx.D8); break;
                 case LevelEventKind.BudMade: _sound.Play(Sfx.J1); break;
-                case LevelEventKind.BudGiven: _sound.Play(Sfx.J3); _sound.Play(Sfx.J4); Notify($"花苞送到了 {Plot(e.Slot)}。"); break;
+                case LevelEventKind.BudGiven: _overlay.FlyBud(e.Value, e.Slot); _sound.Play(Sfx.J3); _sound.Play(Sfx.J4); Notify($"花苞送到了 {Plot(e.Slot)}。"); break;
                 case LevelEventKind.NodeGrown: _sound.Play(Sfx.K2, Math.Min(1.3f, 1 + .03f * e.Value)); break;   // higher node, higher note
                 case LevelEventKind.PaneBroken:
+                    _view.RecenterCamera();   // the sunlight lands somewhere on the field: show all of it
                     // 碎了，光才下来: the glass first, the sunlight 0.6 s later.
                     _sound.Play(Sfx.K3);
                     GetTree().CreateTimer(.6).Timeout += () => _sound.Play(Sfx.K4);
@@ -1158,6 +1441,19 @@ public partial class ChamberGame : Node
                 case LevelEventKind.LampStuck:
                     _sound.Play(Sfx.B3h);
                     Notify("灯转不动了", Ui.StuckMessageSeconds);
+                    break;
+                case LevelEventKind.Unblocked:
+                    _sound.Play(Sfx.C6);
+                    if (!_guided) Notify($"场地种满、标记格被占：{Plot(e.Slot)} 的{PlantInfo.Name(_game, e.Species!)}{(e.Value == 1 ? "残骸" : "")}被清走了，把标记格上的搬过去。");
+                    break;
+                case LevelEventKind.FormTurned: PansyTurned?.Invoke(e.Slot, (PansyForm)e.Extra, (PansyForm)e.Value); break;
+                case LevelEventKind.MutantSeedMade:
+                    _overlay.ShowMutantSeed(e.Slot, _seeds.GlobalPosition + new Vector2(24, _seeds.Size.Y * .5f));
+                    MutantSeedMade?.Invoke(e.Slot, e.Value);
+                    break;
+                case LevelEventKind.BudsBecameSeeds:
+                    _overlay.ShowBudSeeds(e.Slot);
+                    BudsBecameSeeds?.Invoke(e.Slot, e.Extra, e.Value);
                     break;
                 case LevelEventKind.DayWon:
                 case LevelEventKind.DayLost:
@@ -1185,14 +1481,31 @@ public partial class ChamberGame : Node
         string nextPhase = last ? _game.Level.Phase : Days[day].Phase;
         if (!won) { _sound.Play(Sfx.E6); _sound.Settle(); return; }
         if (last) { Ending(); return; }
-        if (_game.Level.Phase == LevelPhases.Experiment && nextPhase != LevelPhases.Experiment) { Turning(); return; }
         if (nextPhase == LevelPhases.Pull && _game.Level.Phase != LevelPhases.Pull) { FirstSightOfLamp(); return; }
+        if (Days[day].TurningSpeed > 0) { ExperimentDone(); return; }
         _sound.Play(Sfx.E5);
         _sound.Settle();
     }
 
+    /// <summary>第 6 天 24:00：日志「实验成功」，然后正常结算。</summary>
+    private void ExperimentDone()
+    {
+        _resultHeld = true;
+        CloseAllCards();
+        _sound.Resume();
+        _story.Play(new[]
+        {
+            new StoryScene.Step(3.5, "实验日志：实验成功。", new Color(0, 0, 0, .25f), Enter: () => _sound.Play(Sfx.H1)),
+        }, () =>
+        {
+            _resultHeld = false;
+            _sound.Play(Sfx.E5);
+            _sound.Settle();
+        });
+    }
+
     /// <summary>
-    /// 转折（第 6 天结苞后，约 20 秒，不弹结算卡）：日志「实验成功」→ 灯慢慢停住（Q/E 只有卡死声）→
+    /// 第 7 天开场触发后：灯停住 →
     /// 信号中断、雪花 → 黑屏「现在，轮到你了」（配乐切到阶段二）→ 第 7 天。
     /// </summary>
     private void Turning()
@@ -1203,19 +1516,39 @@ public partial class ChamberGame : Node
         var clear = new Color(0, 0, 0, 0);
         _story.Play(new[]
         {
-            new StoryScene.Step(3.5, "实验日志：实验成功。", new Color(0, 0, 0, .25f), Enter: () => _sound.Play(Sfx.H1)),
             new StoryScene.Step(4, "灯慢慢停住了。", new Color(0, 0, 0, .35f), Enter: () => _sound.Play(Sfx.H2)),
             new StoryScene.Step(4, "信号中断", clear, Noise: true, Enter: () => _sound.Play(Sfx.H3)),
             // H4: no sound here, only the music falling silent; day 7 brings stage two in (1.5 s fade).
             new StoryScene.Step(5, "现在，轮到你了", Colors.Black, Big: true, Enter: () => _sound.SilenceMusic(1)),
         }, () =>
         {
-            _resultHeld = false;
-            NextDay();
+            _game.FinishTurning();
+            ResetInterface();
+            _sound.Resume();
+            _sound.SetStage(SoundDirector.StageOf(_game.Level));
+            PhaseShift();
         });
     }
 
-    /// <summary>第 9 天最后一块玻璃碎了：镜头第一次看见灯，然后结算。</summary>
+    /// <summary>
+    /// 实验期 → 破顶期 (12-07): out of the black the picture comes back from the plants' side — the camera sinks to
+    /// the breakthrough's view and the monitor finish eases off. One move, a few seconds (interface.phaseShiftSeconds),
+    /// a click or a key skips it; then the player has the day.
+    /// </summary>
+    private void PhaseShift()
+    {
+        static float Smooth(float t) => t * t * (3 - 2 * t);
+        void At(float t)
+        {
+            _view.Stance = Smooth(t);
+            _overlay.SetFeedLive(Smooth(t) * Ui.BreakthroughLive);
+        }
+        if (Ui.PhaseShiftSeconds <= 0) { At(1); Signal("turningDone"); return; }
+        _story.Play(new[] { new StoryScene.Step(Ui.PhaseShiftSeconds, "", new Color(0, 0, 0, 0), Animate: At, FromCover: Colors.Black) },
+            () => Signal("turningDone"));
+    }
+
+    /// <summary>第 11 天最后一块玻璃碎了：镜头第一次看见灯，然后结算。</summary>
     private void FirstSightOfLamp()
     {
         _resultHeld = true;
@@ -1232,7 +1565,7 @@ public partial class ChamberGame : Node
         });
     }
 
-    /// <summary>第 10 天：藤缠住灯 → 拉灯 → 光铺满 → 镜头拉高看见实验室→ 结束画面。</summary>
+    /// <summary>第 12 天：藤缠住灯 → 拉灯 → 光铺满 → 镜头拉高看见实验室→ 结束画面。</summary>
     private void Ending()
     {
         _resultHeld = true;
@@ -1240,8 +1573,10 @@ public partial class ChamberGame : Node
         _sound.Resume();
         _story.Play(new[]
         {
-            new StoryScene.Step(3, "藤缠住了灯。", new Color(0, 0, 0, .25f), Enter: () => _sound.Play(Sfx.L3)),
-            new StoryScene.Step(3.5, "灯被拉了下来。", new Color(1, .95f, .82f, .55f), Enter: () => _sound.Play(Sfx.L4), Animate: t => _view.PullBack(t * .5f), FromCover: new Color(0, 0, 0, .25f)),
+            // 12-07: the camera follows the vine up to the lamp it holds (BambooRig), then the lamp comes down with it.
+            new StoryScene.Step(5, "藤缠住了灯。", new Color(0, 0, 0, .12f), Enter: () => _sound.Play(Sfx.L3), Animate: t => _overlay.EndingRig?.EndingGaze(t)),
+            new StoryScene.Step(3.5, "灯被拉了下来。", new Color(1, .95f, .82f, .55f), Enter: () => _sound.Play(Sfx.L4),
+                Animate: t => { if (_overlay.EndingRig is { } rig) rig.EndingPull(t); else _view.PullBack(t * .5f); }, FromCover: new Color(0, 0, 0, .12f)),
             new StoryScene.Step(3.5, "光铺满了整个穹顶。", new Color(1, .97f, .9f, .9f), Animate: t => _view.PullBack(.5f + t * .5f), FromCover: new Color(1, .95f, .82f, .55f)),
             new StoryScene.Step(4, "镜头拉高：这里是一间实验室。", new Color(.9f, .92f, .95f, .95f), Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
             new StoryScene.Step(1e9, "一束光线\n\n完\n\n（点一下从第 1 天重新开始）", Colors.Black, Big: true, Enter: () => { _ended = true; _sound.Settle(); }),

@@ -1,4 +1,6 @@
+using System.Linq;
 using Godot;
+using OneBeam.Levels.Domain;
 using OneBeam.Levels.Presentation.Chamber;
 
 /// <summary>
@@ -8,6 +10,9 @@ using OneBeam.Levels.Presentation.Chamber;
 public partial class CampaignBot : Node
 {
     private double _time, _next;
+
+    private AuxiliaryLamp[]? _daySixLamps;
+    public void LoadLateOpening(ChamberGame game, int day) => game.LoadOpening(day, false, _daySixLamps);
 
     public void Begin() => _time = _next = 0;
 
@@ -21,5 +26,7 @@ public partial class CampaignBot : Node
             sim.Advance(.05);
             _time += .05;
         }
+        if (sim.Level.Number == 6 && sim.Status == LevelRunStatus.Won)
+            _daySixLamps = sim.Auxiliary.ToArray();
     }
 }

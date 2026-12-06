@@ -19,6 +19,27 @@ public partial class ChamberView : Node3D
     public const float DomeRadius = 6f;
     // The dome is narrower side to side, so its panels frame the left and right of the picture.
     public const float DomeWidth = .66f;
+    // Keep camera and enclosure in the same proportions as the field changes.
+    private float RoomScale => GridSize / 5f * 1.32f;
+    private float RoomRadius => DomeRadius * RoomScale;
+    // 12-06: every shaft is drawn by one volume (chamber_beam_volume). Slot 0 main, 1-2 auxiliary,
+    // 3.. sunlight through broken panes. Each has its own floating dust.
+    private const int MaxShafts = 8;
+    private readonly Shaft?[] _shafts = new Shaft?[MaxShafts];
+    private readonly CpuParticles3D?[] _dust = new CpuParticles3D?[MaxShafts];
+    private record struct Shaft(Vector2 Center, Vector2 Half, Vector2 Axis, float LampY, Vector2 Tilt, float Hard, Color Color);
+    private readonly List<Vector2> _skyLandings = new();
+    private readonly List<Vector3> _skyEntries = new();
+    private readonly List<Vector3> _panelCenters = new();
+    private readonly Vector3[] _auxEntries = new Vector3[2];
+    private ShaderMaterial _glassGlow = null!, _strutMaterial = null!;
+    private ImageTexture? _lightMap;
+    private int _selectedBeam = -1;
+    /// <summary>Sunlight comes down from here (upper left, behind the field), the same for every broken pane.</summary>
+    private static readonly Vector3 SunDirection = new Vector3(-.42f, 1f, -.5f).Normalized();
+    public static readonly Color LampColor = new(1f, .8f, .5f), SkyColor = new(1f, .98f, .93f);
+    private readonly Vector2[] _auxCenters = new Vector2[2];
+    private int _auxCount = -1;
     private const float LampHeight = 14f;
     private const int MaxShadowSegments = 48;
 
@@ -27,48 +48,256 @@ public partial class ChamberView : Node3D
 
     public int GridSize { get; private set; } = 5;
     public Vector2 BeamHalf { get; private set; }
-    private Transform3D _normalCamera;
-    public void RestoreCamera() => Camera.Transform = _normalCamera;
+    // ---- The player's camera (12-07, 落雪): wheel = nearer / farther, left drag = turn ------------
+    // The camera orbits a point on the field. Far end = the fixed view the game always had (the whole
+    // field in frame); near end = plants clearly bigger. It can never leave the glass: the distance is
+    // cut short where the dome is close (the dome is narrow side to side), so no angle shows the outside.
+
+    /// <summary>Limits of the player's camera (data/camera-levels.json, interface.camera*).</summary>
+    public record struct CameraLimits(float NearZoom, float YawDegrees, float PitchUpDegrees, float PitchDownDegrees, float WheelStep, float DragDegreesPerPixel);
+    public CameraLimits Limits { get; set; } = new(.5f, 32, 9, 7, .09f, .18f);
+
+    private float _yaw, _pitch, _zoom = 1, _yawGoal, _pitchGoal, _zoomGoal = 1;
+    private Vector2 _focus, _focusGoal;
+    private bool _show;
+
+    /// <summary>False while a scripted shot (looking up at the lamp, pulling back) holds the camera.</summary>
+    public bool CameraFree => !_show;
+    /// <summary>True when the player has moved the camera away from the default view.</summary>
+    public bool CameraMoved => Mathf.Abs(_yawGoal) > .002f || Mathf.Abs(_pitchGoal) > .002f || _zoomGoal < .998f;
+
+    private Vector3 DefaultEye => new Vector3(0, 3.75f, 4.45f) * RoomScale;
+    private Vector3 DefaultTarget => new Vector3(0, -.15f, -.05f) * RoomScale;
+
+    // ---- 阶段切换和开局的镜头 (12-07, 代码对话) ---------------------------------------------------
+    /// <summary>0 = the experiment's view; 1 = the breakthrough's: a little lower and nearer (第 7 天起). Eased by the phase-shift scene.</summary>
+    public float Stance { get; set; }
+    public float StancePitchDegrees { get; set; } = -3;
+    public float StanceZoom { get; set; } = .95f;
+    private float _arrive = 1, _arriveSeconds = 1, _arriveFrom = 1;
+
+    /// <summary>A new day: the camera starts nearer (<paramref name="zoom"/> of the distance) and eases out to the player's view. It never locks the controls.</summary>
+    public void Arrive(float seconds, float zoom)
+    {
+        if (seconds <= 0) return;
+        _arrive = 0;
+        _arriveSeconds = seconds;
+        _arriveFrom = zoom;
+    }
+
+    private Transform3D ViewOf(float yaw, float pitch, float zoom, Vector2 focus)
+    {
+        float eased = _arrive * _arrive * (3 - 2 * _arrive);
+        pitch += Mathf.DegToRad(StancePitchDegrees) * Stance;
+        zoom *= Mathf.Lerp(1, StanceZoom, Stance) * Mathf.Lerp(_arriveFrom, 1, eased);
+        var arm = DefaultEye - DefaultTarget;
+        var target = DefaultTarget + new Vector3(focus.X, 0, focus.Y);
+        float length = arm.Length();
+        float elevation = Mathf.Asin(arm.Y / length) + pitch;
+        var dir = new Vector3(Mathf.Sin(yaw) * Mathf.Cos(elevation), Mathf.Sin(elevation), Mathf.Cos(yaw) * Mathf.Cos(elevation));
+        float distance = length * zoom;
+        if (yaw != 0 || pitch != 0 || zoom != 1 || focus != Vector2.Zero)
+            distance = Mathf.Min(distance, GlassDistance(target, dir) * .965f);
+        return new Transform3D(Basis.Identity, target + dir * distance).LookingAt(target, Vector3.Up);
+    }
+
+    /// <summary>How far from <paramref name="from"/> along <paramref name="dir"/> the dome's glass is.</summary>
+    private float GlassDistance(Vector3 from, Vector3 dir)
+    {
+        var scale = new Vector3(1 / (RoomRadius * DomeWidth), 1 / RoomRadius, 1 / RoomRadius);
+        Vector3 o = from * scale, d = dir * scale;
+        float a = d.Dot(d), b = o.Dot(d), c = o.Dot(o) - 1;
+        float disc = b * b - a * c;
+        return disc <= 0 ? 0 : (-b + Mathf.Sqrt(disc)) / a;
+    }
+
+    private Transform3D _normalCamera => ViewOf(_yaw, _pitch, _zoom, _focus);
+
+    public void RestoreCamera()
+    {
+        Restores++;
+        _show = false;
+        Camera.Transform = _normalCamera;
+    }
+
+    /// <summary>Wheel: <paramref name="steps"/> &gt; 0 moves in. The ground under the pointer stays under the pointer.</summary>
+    public void ZoomCamera(float steps, Vector2 pointer)
+    {
+        if (_show) return;
+        float zoom = Mathf.Clamp(_zoomGoal * (1 - Limits.WheelStep * steps), Limits.NearZoom, 1);
+        if (Mathf.IsEqualApprox(zoom, _zoomGoal))
+        {
+            // Already as near as it goes: more wheel walks the view towards the pointer, so the back
+            // row can be brought out from under the top bar.
+            var goal = ViewOf(_yawGoal, _pitchGoal, _zoomGoal, _focusGoal);
+            if (steps > 0 && zoom < 1 && GroundUnder(pointer, goal) is { } there
+                && GroundUnder(Camera.GetViewport().GetVisibleRect().Size * .5f, goal) is { } middle)
+            {
+                _focusGoal += new Vector2(there.X - middle.X, there.Z - middle.Z) * .25f;
+                ClampFocus();
+            }
+            return;
+        }
+        var before = GroundUnder(pointer, ViewOf(_yawGoal, _pitchGoal, _zoomGoal, _focusGoal));
+        var after = GroundUnder(pointer, ViewOf(_yawGoal, _pitchGoal, zoom, _focusGoal));
+        _zoomGoal = zoom;
+        if (before is { } b && after is { } a) _focusGoal += new Vector2(b.X - a.X, b.Z - a.Z);
+        ClampFocus();
+    }
+
+    /// <summary>Left drag by <paramref name="pixels"/>: turn around the field, mostly sideways, a little up and down.</summary>
+    public void TurnCamera(Vector2 pixels)
+    {
+        if (_show) return;
+        float step = Mathf.DegToRad(Limits.DragDegreesPerPixel);
+        float yaw = Mathf.DegToRad(Limits.YawDegrees);
+        _yawGoal = Mathf.Clamp(_yawGoal - pixels.X * step, -yaw, yaw);
+        _pitchGoal = Mathf.Clamp(_pitchGoal + pixels.Y * step * .6f, -Mathf.DegToRad(Limits.PitchDownDegrees), Mathf.DegToRad(Limits.PitchUpDegrees));
+    }
+
+    /// <summary>Back to the view that shows the whole field (something happened the player has to see). Keeps the angle unless asked.</summary>
+    public void RecenterCamera(bool angleToo = false)
+    {
+        _zoomGoal = 1;
+        _focusGoal = Vector2.Zero;
+        if (angleToo) _yawGoal = _pitchGoal = 0;
+    }
+
+    /// <summary>Jump to the default view at once (tests, a new day in the fixed-camera part).</summary>
+    public void ResetCamera()
+    {
+        _yaw = _pitch = _yawGoal = _pitchGoal = 0;
+        _zoom = _zoomGoal = 1;
+        _focus = _focusGoal = Vector2.Zero;
+        if (!_show) Camera.Transform = _normalCamera;
+    }
+
+    // The nearer the camera, the farther from the middle it may look; at the far end it looks at the middle.
+    private void ClampFocus()
+    {
+        float near = Mathf.Clamp((1 - _zoomGoal) / (1 - Limits.NearZoom), 0, 1);
+        float reach = GridSize * .5f * near;
+        // A little further towards the back, so the back row clears the top bar when near.
+        _focusGoal = new Vector2(Mathf.Clamp(_focusGoal.X, -reach, reach), Mathf.Clamp(_focusGoal.Y, -reach - .7f * near, reach));
+    }
+
+    private Vector3? GroundUnder(Vector2 screen, Transform3D view)
+    {
+        var kept = Camera.Transform;
+        Camera.Transform = view;
+        Vector3 origin = Camera.ProjectRayOrigin(screen), dir = Camera.ProjectRayNormal(screen);
+        Camera.Transform = kept;
+        if (dir.Y > -1e-4f) return null;
+        return origin + dir * (-origin.Y / dir.Y);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (Camera == null) return;
+        float k = 1 - Mathf.Exp(-12 * (float)delta);
+        _arrive = Mathf.Min(1, _arrive + (float)delta / _arriveSeconds);
+        _yaw = Mathf.Lerp(_yaw, _yawGoal, k);
+        _pitch = Mathf.Lerp(_pitch, _pitchGoal, k);
+        _zoom = Mathf.Lerp(_zoom, _zoomGoal, k);
+        _focus = _focus.Lerp(_focusGoal, k);
+        if (Mathf.Abs(_yaw - _yawGoal) < 1e-4f) _yaw = _yawGoal;
+        if (Mathf.Abs(_pitch - _pitchGoal) < 1e-4f) _pitch = _pitchGoal;
+        if (Mathf.Abs(_zoom - _zoomGoal) < 1e-4f) _zoom = _zoomGoal;
+        if (_focus.DistanceSquaredTo(_focusGoal) < 1e-8f) _focus = _focusGoal;
+        if (!_show) Camera.Transform = _normalCamera;
+    }
+
+    /// <summary>
+    /// Front-to-back order of a cell as this camera sees it, 0 = farthest … GridSize − 1 = nearest
+    /// (with the camera straight on this is the cell's row). Plants in front draw over those behind.
+    /// </summary>
+    public int DepthRow(int slot)
+    {
+        var toward = Camera.GlobalTransform.Basis.Z;      // from the scene toward the camera
+        var flat = new Vector2(toward.X, toward.Z);
+        if (flat.LengthSquared() < 1e-6f) return slot / GridSize;
+        flat = flat.Normalized();
+        var c = CellCenter(slot);
+        float half = (GridSize - 1) * .5f * (Mathf.Abs(flat.X) + Mathf.Abs(flat.Y));
+        float depth = new Vector2(c.X, c.Z).Dot(flat);
+        return half < 1e-4f ? 0 : Mathf.Clamp(Mathf.RoundToInt((depth + half) / (2 * half) * (GridSize - 1)), 0, GridSize - 1);
+    }
 
     public void LookUp(float t)
     {
-        var top = _normalCamera.LookingAt(new Vector3(0, DomeRadius, 0), Vector3.Up);
+        _show = true;
+        LastStoryShot = Engine.GetProcessFrames();
+        var top = _normalCamera.LookingAt(new Vector3(0, RoomRadius, 0), Vector3.Up);
         float weight = Mathf.Clamp(Mathf.Min(t * 3, (1 - t) * 3), 0, 1);
         Camera.Transform = _normalCamera.InterpolateWith(top, weight);
     }
 
-    public void PullBack(float t) =>
+    public void PullBack(float t)
+    {
+        _show = true;
+        LastStoryShot = Engine.GetProcessFrames();
         Camera.Transform = _normalCamera.Translated(new Vector3(0, 3, 4) * t);
+    }
+
+    // ---- 窜天竹 / 菩提藤 (BambooRig, 12-07) ----------------------------------------------------
+
+    /// <summary>Frame of the last story shot (LookUp / PullBack); a BambooRig glance gives way to it.</summary>
+    public ulong LastStoryShot { get; private set; }
+    /// <summary>Counts <see cref="RestoreCamera"/> calls (a new day, a skipped story), so a glance knows it was cut.</summary>
+    public int Restores { get; private set; }
+
+    /// <summary>Where the main lamp hangs (above the glass, out of the normal picture).</summary>
+    public Vector3 LampPosition { get; private set; } = new(0, 20, -2);
+
+    /// <summary>Height of the dome glass above the floor point <paramref name="p"/> (the flat panels sit a little inside the ellipsoid).</summary>
+    public float GlassHeightAt(Vector3 p)
+    {
+        float r = RoomRadius, x = p.X / (DomeWidth * r), z = p.Z / r;
+        float s = 1 - x * x - z * z;
+        return s <= 0 ? 0 : r * Mathf.Sqrt(s) * .975f;
+    }
+
+    /// <summary>Outward normal of the dome glass at the glass point <paramref name="p"/>.</summary>
+    public static Vector3 GlassNormalAt(Vector3 p) => new Vector3(p.X / (DomeWidth * DomeWidth), p.Y, p.Z).Normalized();
+
+    /// <summary>
+    /// A scripted glance: from the player's view (pulled back by <paramref name="pullBack"/> as in <see cref="PullBack"/>),
+    /// turn toward <paramref name="target"/> by <paramref name="weight"/> (0 = the normal view). <see cref="RestoreCamera"/> ends it.
+    /// </summary>
+    public void Gaze(Vector3 target, float weight, float pullBack = 0)
+    {
+        _show = true;
+        var from = _normalCamera.Translated(new Vector3(0, 3, 4) * pullBack);
+        var look = from.LookingAt(target, Vector3.Up);
+        Camera.Transform = from.InterpolateWith(look, Mathf.Clamp(weight, 0, 1));
+    }
 
     public Camera3D Camera { get; private set; } = null!;
 
     private ShaderMaterial _stone = null!, _soil = null!, _glass = null!, _beamMaterial = null!;
-    private readonly ImmediateMesh _beamMesh = new();
     private readonly List<(Vector3 A, Vector3 B)> _struts = new();
 
     public Vector2 BeamCenter { get; private set; }
+    /// <summary>Centres of the auxiliary beams on the floor (for plant shadows).</summary>
+    public IEnumerable<Vector2> AuxCenters => _auxCenters.Take(Math.Max(0, _auxCount));
     public Vector3 EntryPoint { get; private set; }
 
     public void Build(int gridSize)
     {
         GridSize = gridSize;
+        // Stone and soil are computed in the shader (12-06), no textures.
         _stone = Material("res://shaders/chamber_floor.gdshader");
-        _stone.SetShaderParameter("albedo_tex", Load("res://art/textures/floor_stone.png"));
         _stone.SetShaderParameter("clip_radius", DomeRadius);
         _stone.SetShaderParameter("clip_xscale", DomeWidth);
-        _stone.SetShaderParameter("uv_scale", .28f);
         _soil = Material("res://shaders/chamber_floor.gdshader");
-        _soil.SetShaderParameter("albedo_tex", Load("res://art/textures/soil.png"));
-        _soil.SetShaderParameter("uv_scale", .55f);
-        _soil.SetShaderParameter("tint", new Color(1.35f, 1.22f, 1.1f));
+        _soil.SetShaderParameter("surface", 1f);
         _glass = Material("res://shaders/chamber_glass.gdshader");
-        _glass.SetShaderParameter("droplets", Load("res://art/textures/glass_droplets.png"));
-        _beamMaterial = Material("res://shaders/chamber_beam.gdshader");
-        _beamMaterial.SetShaderParameter("noise", new NoiseTexture2D
-        {
-            Width = 256, Height = 256, Seamless = true,
-            Noise = new FastNoiseLite { Frequency = .035f, FractalOctaves = 3 }
-        });
+        if (Load("res://art/textures/glass_droplets.png") is { } glassTexture)
+            _glass.SetShaderParameter("droplets", glassTexture);
+        _beamMaterial = Material("res://shaders/chamber_beam_volume.gdshader");
+        _beamMaterial.RenderPriority = 10;
+        _glassGlow = Material("res://shaders/chamber_glow.gdshader");
+        _strutMaterial = Material("res://shaders/chamber_strut.gdshader");
 
         AddChild(new WorldEnvironment
         {
@@ -78,24 +307,31 @@ public partial class ChamberView : Node3D
                 BackgroundColor = new Color(.012f, .016f, .024f),
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
                 AmbientLightColor = new Color(.42f, .48f, .6f),
+                // 12-06 (lookdev): filmic tone and a bloom around the brightest light. 落雪: performance
+                // on this development machine does not matter.
+                TonemapMode = Godot.Environment.ToneMapper.Filmic,
+                GlowEnabled = true,
+                GlowIntensity = .9f,
+                GlowStrength = 1.1f,
+                GlowBloom = .12f,
+                GlowHdrThreshold = 1.05f,
+                GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen,
             }
         });
         Camera = new Camera3D { Name = "Camera", Fov = 50, Near = .05f, Far = 60 };
         AddChild(Camera);
-        Camera.Position = new Vector3(0, 3.75f, 4.45f);
-        Camera.LookAt(new Vector3(0, -.15f, -.05f), Vector3.Up);
-        _normalCamera = Camera.Transform;
+        Camera.Transform = _normalCamera;
 
         AddChild(new MeshInstance3D { Name = "Floor", Mesh = BuildFloor() });
         AddChild(new MeshInstance3D { Name = "Glass", Mesh = BuildDome(), MaterialOverride = _glass });
         AddChild(new MeshInstance3D
         {
-            Name = "Struts", Mesh = BuildStruts(),
-            MaterialOverride = new StandardMaterial3D
-            {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                AlbedoColor = new Color(.085f, .1f, .13f)
-            }
+            Name = "Struts", Mesh = BuildStruts(), MaterialOverride = _strutMaterial
+        });
+        AddChild(new MeshInstance3D
+        {
+            Name = "GlassGlow", Mesh = GetNode<MeshInstance3D>("Glass").Mesh, MaterialOverride = _glassGlow,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
         AddChild(new MeshInstance3D
         {
@@ -110,9 +346,42 @@ public partial class ChamberView : Node3D
         });
         AddChild(new MeshInstance3D
         {
-            Name = "Beam", Mesh = _beamMesh, MaterialOverride = _beamMaterial,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            Name = "BeamVolume", Mesh = new BoxMesh { Size = new Vector3(60, 60, 60), FlipFaces = false },
+            MaterialOverride = _beamMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
+        FitEnclosure();
+    }
+
+    private void FitEnclosure()
+    {
+        foreach (string name in new[] { "Glass", "Struts", "GlassGlow" })
+            GetNode<MeshInstance3D>(name).Scale = Vector3.One * RoomScale;
+        foreach (var m in new[] { _glassGlow, _strutMaterial }) m.SetShaderParameter("room_scale", RoomScale);
+        _beamMaterial.SetShaderParameter("dome_radius", RoomRadius);
+        _beamMaterial.SetShaderParameter("dome_width", DomeWidth);
+        _glass.SetShaderParameter("dome_height", RoomRadius);
+        GetNode<MeshInstance3D>("BaseRing").Scale = new Vector3(DomeWidth, .45f, 1) * RoomScale;
+        _stone.SetShaderParameter("clip_radius", RoomRadius);
+        foreach (var material in new[] { _stone, _soil })
+        {
+            material.SetShaderParameter("grid_size", (float)GridSize);
+        }
+        _lightMap = null;
+        _skyLandings.Clear();
+    }
+
+    public void ResizeField(int size)
+    {
+        if (GridSize == size) return;
+        GridSize = size;
+        _auxCount = -1;
+        GetNode<MeshInstance3D>("Floor").Mesh = BuildFloor();
+        FitEnclosure();
+        // A bigger field: keep the player's angle, show all of the new field.
+        RecenterCamera();
+        _zoom = 1;
+        _focus = Vector2.Zero;
+        Camera.Transform = _normalCamera;
     }
 
     public Vector3 CellCenter(int slot, float y = 0) =>
@@ -137,7 +406,10 @@ public partial class ChamberView : Node3D
     public float CellPixels(int slot)
     {
         var c = CellCenter(slot, -PitDepth);
-        return Screen(c + new Vector3(.5f, 0, 0)).DistanceTo(Screen(c - new Vector3(.5f, 0, 0)));
+        // Measured across the picture (the camera's own sideways direction), so a turned camera does not
+        // make the upright plant pictures narrower than the cells they stand in.
+        var right = Camera.GlobalTransform.Basis.X * .5f;
+        return Screen(c + right).DistanceTo(Screen(c - right));
     }
 
     public int SlotAt(Vector2 screen)
@@ -163,9 +435,10 @@ public partial class ChamberView : Node3D
         BeamHalf = half;
         var axis = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
         // The lamp hangs slightly behind the field, so the shaft leans a little toward the camera.
-        var lamp = new Vector3(center.X * .45f, LampHeight, center.Y * .45f - 1.4f);
+        var lamp = new Vector3(center.X * .45f, LampHeight * RoomScale, center.Y * .45f - 1.4f * RoomScale);
         var floorCenter = new Vector3(center.X, 0, center.Y);
         EntryPoint = DomeEntry(floorCenter, lamp);
+        LampPosition = lamp;
 
         var segments = ShadowSegments(lamp, center);
         foreach (var m in new[] { _stone, _soil })
@@ -178,17 +451,252 @@ public partial class ChamberView : Node3D
             m.SetShaderParameter("shadow_count", segments.Length);
         }
         _glass.SetShaderParameter("entry_point", EntryPoint);
-        BuildBeam(lamp, floorCenter, axis, half + new Vector2(.06f, .06f));
+        SetShaft(0, new Shaft(center, half + new Vector2(.04f, .04f), axis, lamp.Y, LeanTo(lamp, center), 0, LampColor * 1.75f));
+        UpdateEntries();
     }
 
-    private static Vector3 DomeEntry(Vector3 floorPoint, Vector3 lamp)
+    public void SetAuxiliaryBeams(IReadOnlyList<OneBeam.Levels.Domain.AuxiliaryLamp> lamps)
+    {
+        bool changed = _auxCount != lamps.Count;
+        for (int i = 0; i < lamps.Count; i++)
+        {
+            var p = lamps[i].Position;
+            float origin = (GridSize - 1) * .5f;
+            var center = new Vector2(p.X - origin, p.Y - origin);
+            if (_auxCount == lamps.Count && _auxCenters[i] == center) continue;
+            changed = true;
+            _auxCenters[i] = center;
+            var floor = new Vector3(center.X, 0, center.Y);
+            var lamp = new Vector3(floor.X * .45f, LampHeight * RoomScale, floor.Z * .45f - 1.4f * RoomScale);
+            _auxEntries[i] = DomeEntry(floor, lamp);
+            SetShaft(1 + i, new Shaft(center, Vector2.One * .56f, Vector2.Right, lamp.Y, LeanTo(lamp, center), 0, AuxTint[i] * 1.5f));
+        }
+        if (!changed) return;
+        _auxCount = lamps.Count;
+        for (int i = lamps.Count; i < 2; i++) SetShaft(1 + i, null);
+        foreach (var material in new[] { _stone, _soil })
+        {
+            material.SetShaderParameter("aux_count", lamps.Count);
+            material.SetShaderParameter("aux_centers", _auxCenters);
+        }
+        UpdateEntries();
+    }
+
+    /// <summary>
+    /// Which beam the keys move (0 main, 1.. auxiliary), or -1 when none should be marked
+    /// (one beam only, or the lamps are fixed). It gets a gold outline on its shaft and pool.
+    /// </summary>
+    public void SetSelectedBeam(int beam)
+    {
+        if (_selectedBeam == beam) return;
+        _selectedBeam = beam;
+        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("selected_beam", beam);
+        PushShafts();
+    }
+
+    /// <summary>
+    /// The light on every cell as the rules give it, one texel per cell: R tier (0..1), G under a
+    /// broken pane, B lantern light, A fern light. The floor draws all its pools from this.
+    /// </summary>
+    public void SetLightMap(byte[] rgba)
+    {
+        var image = Image.CreateFromData(GridSize, GridSize, false, Image.Format.Rgba8, rgba);
+        if (_lightMap == null || _lightMap.GetWidth() != GridSize)
+        {
+            _lightMap = ImageTexture.CreateFromImage(image);
+            foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("light_map", _lightMap);
+        }
+        else _lightMap.Update(image);
+    }
+
+    /// <summary>Sunlight through broken panes: a crisp white shaft slanting down onto each landing cell.</summary>
+    public void SetSkyLight(IReadOnlyList<Vector2> landings)
+    {
+        if (landings.SequenceEqual(_skyLandings)) return;
+        _skyLandings.Clear();
+        _skyLandings.AddRange(landings);
+        _skyEntries.Clear();
+        for (int i = 0; i < landings.Count; i++)
+        {
+            var floor = new Vector3(landings[i].X, 0, landings[i].Y);
+            var far = floor + SunDirection * 40 * RoomScale;
+            var entry = DomeEntry(floor, far);
+            _skyEntries.Add(entry);
+            if (3 + i < MaxShafts)
+                SetShaft(3 + i, new Shaft(landings[i], Vector2.One * .41f, Vector2.Right, 0,
+                    new Vector2(SunDirection.X, SunDirection.Z) / SunDirection.Y, 1, SkyColor * 2.6f));
+        }
+        for (int i = 3 + landings.Count; i < MaxShafts; i++) SetShaft(i, null);
+        UpdateEntries();
+    }
+
+    /// <summary>迷雾 areas on the floor: x, z of the centre, radius, amount (announced ≈ 0.35, covering 1).</summary>
+    public void SetFog(IReadOnlyList<Vector4> areas)
+    {
+        var data = new Vector4[4];
+        for (int i = 0; i < Math.Min(4, areas.Count); i++) data[i] = areas[i];
+        foreach (var m in new[] { _stone, _soil })
+        {
+            m.SetShaderParameter("fog_areas", data);
+            m.SetShaderParameter("fog_count", Math.Min(4, areas.Count));
+        }
+    }
+
+    /// <summary>黄形挡雾: the cells (floor x, z) of yellow pansies whose cross of five cells keeps the fog out.</summary>
+    public void SetFogShields(IReadOnlyList<Vector2> centres)
+    {
+        var data = new Vector2[8];
+        for (int i = 0; i < Math.Min(8, centres.Count); i++) data[i] = centres[i];
+        foreach (var m in new[] { _stone, _soil })
+        {
+            m.SetShaderParameter("shields", data);
+            m.SetShaderParameter("shield_count", Math.Min(8, centres.Count));
+        }
+    }
+
+    private void UpdateEntries()
+    {
+        var points = new List<Vector3> { EntryPoint };
+        var colors = new List<Color> { LampColor with { A = 1.6f } };
+        for (int i = 0; i < Math.Max(0, _auxCount); i++)
+        {
+            points.Add(_auxEntries[i]);
+            colors.Add(LampColor with { A = 1.2f });
+        }
+        foreach (var e in _skyEntries)
+        {
+            points.Add(e);
+            colors.Add(SkyColor with { A = 2.2f });
+        }
+        int count = Math.Min(points.Count, 6);
+        var entries = new Vector3[6];
+        var panels = new Vector3[6];
+        var tints = new Color[6];
+        for (int i = 0; i < count; i++)
+        {
+            entries[i] = points[i];
+            tints[i] = colors[i];
+            var local = points[i] / RoomScale;
+            panels[i] = _panelCenters.OrderBy(c => c.DistanceSquaredTo(local)).FirstOrDefault();
+        }
+        foreach (var m in new[] { _glassGlow, _strutMaterial })
+        {
+            m.SetShaderParameter("entries", entries);
+            m.SetShaderParameter("entry_colors", tints);
+            m.SetShaderParameter("entry_count", count);
+        }
+        _glassGlow.SetShaderParameter("entry_panels", panels);
+    }
+
+    /// <summary>How far the shaft's centre moves per unit of height toward its lamp.</summary>
+    private static Vector2 LeanTo(Vector3 lamp, Vector2 floor) => (new Vector2(lamp.X, lamp.Z) - floor) / lamp.Y;
+
+    // 12-07 (落雪: 不同光束做一些很细小的区分). One kind of lamp light at a glance, told apart on a closer look:
+    // the first auxiliary is a touch paler with finer streaks, the second a touch deeper amber with broader
+    // ones; the main light is as it was. Lamps that no longer move (day 7 on) stand still: their streaks stop
+    // drifting and their dust hangs almost motionless.
+    private static readonly Color[] AuxTint = { new(1f, .845f, .6f), new(1f, .755f, .42f) };
+    private static readonly float[] StreakGrain = { 1f, 1.45f, .72f };
+    private bool _lampsFixed;
+
+    /// <summary>The lamps stay where they are (the player no longer moves them): their light stops drifting.</summary>
+    public bool LampsFixed
+    {
+        get => _lampsFixed;
+        set { if (_lampsFixed == value) return; _lampsFixed = value; PushShafts(); }
+    }
+
+    private void SetShaft(int slot, Shaft? shaft)
+    {
+        if (_shafts[slot] == shaft) return;
+        _shafts[slot] = shaft;
+        PushShafts();
+    }
+
+    private void PushShafts()
+    {
+        var beams = new Vector4[MaxShafts];
+        var shapes = new Vector4[MaxShafts];
+        var tilts = new Vector4[MaxShafts];
+        var colors = new Vector4[MaxShafts];
+        int count = 0;
+        for (int slot = 0; slot < MaxShafts; slot++)
+        {
+            if (_shafts[slot] is not { } s)
+            {
+                if (_dust[slot] is { } idle) idle.Emitting = idle.Visible = false;
+                continue;
+            }
+            // Volume brightness: wider shafts spread the same light thinner.
+            // Lamp shafts a little thinner than lookdev: this camera sees them all the way up to the glass.
+            // Sunlight bright but see-through: its long slant crosses much of the picture.
+            float f = .42f * (s.Hard > .5f ? .4f : .85f) / Mathf.Sqrt(s.Half.X * s.Half.Y / .3f);
+            beams[count] = new Vector4(s.Center.X, s.Center.Y, s.Half.X, s.Half.Y);
+            shapes[count] = new Vector4(s.Axis.X, s.Axis.Y, s.LampY, slot == _selectedBeam && slot < 3 ? 1 : 0);
+            bool lampLight = slot < 3;
+            tilts[count] = new Vector4(s.Tilt.X, s.Tilt.Y, s.Hard, lampLight ? StreakGrain[slot] : 1);
+            // In the air lamp light is deeper amber than on the floor, or the added layers wash out to beige.
+            var air = s.Hard > .5f ? s.Color : new Color(s.Color.R, s.Color.G * .88f, s.Color.B * .68f);
+            colors[count] = new Vector4(air.R * f, air.G * f, air.B * f, lampLight && _lampsFixed ? 0 : 1);
+            count++;
+            var dust = _dust[slot] ??= Dust();
+            dust.Visible = dust.Emitting = true;
+            dust.EmissionBoxExtents = new Vector3(s.Half.X * .8f, 1.6f, s.Half.Y * .8f);
+            dust.Position = new Vector3(s.Center.X + s.Tilt.X * 1.6f, 1.6f, s.Center.Y + s.Tilt.Y * 1.6f);
+            dust.Amount = Mathf.Max(16, (int)(160 * s.Half.X * s.Half.Y / .3f));
+            dust.SpeedScale = lampLight && _lampsFixed ? .25f : 1;
+            if (dust.MaterialOverride is StandardMaterial3D m) m.AlbedoColor = new Color(s.Color.R, s.Color.G, s.Color.B) * (s.Hard > .5f ? .7f : 1f);
+        }
+        _beamMaterial.SetShaderParameter("beam_count", count);
+        _beamMaterial.SetShaderParameter("beams", beams);
+        _beamMaterial.SetShaderParameter("beam_shape", shapes);
+        _beamMaterial.SetShaderParameter("beam_tilt", tilts);
+        _beamMaterial.SetShaderParameter("beam_color", colors);
+    }
+
+    /// <summary>Dust motes floating in a shaft (lookdev): tiny soft dots, drifting down slowly.</summary>
+    private CpuParticles3D Dust()
+    {
+        var dot = new GradientTexture2D
+        {
+            Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(.5f, .5f), FillTo = new Vector2(.5f, 0),
+            Width = 32, Height = 32,
+            Gradient = new Gradient { Colors = new[] { Colors.White, new Color(1, 1, 1, 0) } }
+        };
+        var material = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+            VertexColorUseAsAlbedo = true,
+            AlbedoTexture = dot,
+        };
+        var ramp = new Gradient
+        {
+            Offsets = new[] { 0f, .25f, .7f, 1f },
+            Colors = new[] { new Color(1, 1, 1, 0), Colors.White, new Color(1, 1, 1, .8f), new Color(1, 1, 1, 0) }
+        };
+        var dust = new CpuParticles3D
+        {
+            Lifetime = 9, Preprocess = 9, EmissionShape = CpuParticles3D.EmissionShapeEnum.Box,
+            Gravity = new Vector3(0, -.01f, 0), Direction = new Vector3(.3f, -1, .1f), Spread = 180,
+            InitialVelocityMin = .01f, InitialVelocityMax = .05f, ScaleAmountMin = .5f, ScaleAmountMax = 1.6f,
+            ColorRamp = ramp, Mesh = new QuadMesh { Size = Vector2.One * .034f * RoomScale },
+            MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(dust);
+        return dust;
+    }
+
+    private Vector3 DomeEntry(Vector3 floorPoint, Vector3 lamp)
     {
         // Solve in the space where the dome is a sphere; t is the same in both spaces.
         var squash = new Vector3(1 / DomeWidth, 1, 1);
         Vector3 p = floorPoint * squash, d = (lamp - floorPoint) * squash;
         float a = d.LengthSquared();
         float b = 2 * p.Dot(d);
-        float c = p.LengthSquared() - DomeRadius * DomeRadius;
+        float c = p.LengthSquared() - RoomRadius * RoomRadius;
         float t = (-b + Mathf.Sqrt(Mathf.Max(0, b * b - 4 * a * c))) / (2 * a);
         return floorPoint + (lamp - floorPoint) * t;
     }
@@ -203,55 +711,18 @@ public partial class ChamberView : Node3D
         }
         return _struts
             .Where(s => s.A.Y > .01f || s.B.Y > .01f)
-            .Select(s => (A: OnFloor(s.A), B: OnFloor(s.B)))
+            .Select(s => (A: OnFloor(s.A * RoomScale), B: OnFloor(s.B * RoomScale)))
             .OrderBy(s => Geometry2D.GetClosestPointToSegment(center, s.A, s.B).DistanceTo(center))
             .Take(MaxShadowSegments)
             .Select(s => new Vector4(s.A.X, s.A.Y, s.B.X, s.B.Y))
             .ToArray();
     }
 
-    private void BuildBeam(Vector3 lamp, Vector3 floorCenter, Vector2 axis, Vector2 half)
-    {
-        const int sides = 28;
-        var across = new Vector2(-axis.Y, axis.X);
-        float top = (lamp.Y - EntryPoint.Y) / lamp.Y;
-        var bottomRing = new Vector3[sides + 1];
-        var topRing = new Vector3[sides + 1];
-        var normals = new Vector3[sides + 1];
-        for (int i = 0; i <= sides; i++)
-        {
-            float a = Mathf.Tau * i / sides;
-            // Superellipse cross-section, a little squarer than an ellipse, like the footprint.
-            float cx = Mathf.Cos(a), sy = Mathf.Sin(a);
-            float rx = Mathf.Sign(cx) * Mathf.Pow(Mathf.Abs(cx), 2f / 3f);
-            float ry = Mathf.Sign(sy) * Mathf.Pow(Mathf.Abs(sy), 2f / 3f);
-            var offset = axis * rx * half.X + across * ry * half.Y;
-            bottomRing[i] = floorCenter + new Vector3(offset.X, .01f, offset.Y);
-            topRing[i] = lamp + (bottomRing[i] - lamp) * top;
-            normals[i] = new Vector3(offset.X, 0, offset.Y).Normalized();
-        }
-        _beamMesh.ClearSurfaces();
-        _beamMesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, _beamMaterial);
-        for (int i = 0; i < sides; i++)
-        {
-            float u0 = (float)i / sides, u1 = (float)(i + 1) / sides;
-            void V(Vector3 p, Vector3 n, float u, float v)
-            {
-                _beamMesh.SurfaceSetNormal(n);
-                _beamMesh.SurfaceSetUV(new Vector2(u, v));
-                _beamMesh.SurfaceAddVertex(p);
-            }
-            V(topRing[i], normals[i], u0, 0); V(topRing[i + 1], normals[i + 1], u1, 0); V(bottomRing[i + 1], normals[i + 1], u1, 1);
-            V(topRing[i], normals[i], u0, 0); V(bottomRing[i + 1], normals[i + 1], u1, 1); V(bottomRing[i], normals[i], u0, 1);
-        }
-        _beamMesh.SurfaceEnd();
-    }
-
     private ArrayMesh BuildFloor()
     {
         int n = GridSize;
         float half = n * .5f;
-        var xs = new List<float> { -DomeRadius, DomeRadius };
+        var xs = new List<float> { -RoomRadius, RoomRadius };
         for (int i = 0; i < n; i++)
         {
             xs.Add(i - half + PitInset);
@@ -329,8 +800,12 @@ public partial class ChamberView : Node3D
             Vector3 normal = new Vector3(mid.X / (DomeWidth * DomeWidth), mid.Y, mid.Z).Normalized();
             Vector3 e1 = (b - a).Normalized();
             Vector3 e2 = normal.Cross(e1).Normalized();
+            _panelCenters.Add(mid);
+            // The panel's centre, for chamber_glow to light the whole panel a beam crosses.
+            var code = mid / DomeRadius * .5f + Vector3.One * .5f;
             foreach (var v in new[] { a, b, c })
             {
+                st.SetColor(new Color(code.X, code.Y, code.Z));
                 st.SetNormal(normal);
                 st.SetUV(new Vector2((v - a).Dot(e1), (v - a).Dot(e2)) * .55f);
                 st.AddVertex(v);

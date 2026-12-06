@@ -131,7 +131,9 @@ public partial class SoundDirector : Node
     }
 
     /// <summary>The music stage of a level (3.2): days 1-6 stage 1, 7-9 stage 2, 10 on stage 3.</summary>
-    public static int StageOf(int level) => level <= 6 ? 1 : level <= 9 ? 2 : 3;
+    /// <summary>Music stage by the day's phase: 实验期 1, 破顶 2, 拉灯 3.</summary>
+    public static int StageOf(OneBeam.Levels.Domain.LevelDefinition level) =>
+        level.Phase == OneBeam.Levels.Domain.LevelPhases.Experiment ? 1 : level.Phase == OneBeam.Levels.Domain.LevelPhases.Pull ? 3 : 2;
 
     /// <summary>
     /// A one-shot sound effect. <paramref name="pitch"/> is for sounds that rise on purpose (L2); game
@@ -268,10 +270,17 @@ public partial class SoundDirector : Node
         _musicTween.Chain().TweenCallback(Callable.From(() => { _musicA.Stop(); _musicB.Stop(); _musicNow = null; }));
     }
 
+    private double _accentSeconds;
+    public void Accent(double duration)
+    {
+        _accentSeconds = Math.Max(_accentSeconds, duration);
+        FadeMusic(.12);
+    }
+
     private float MusicDb()
     {
         float linear = StageVolume[Math.Clamp(_stage, 0, 3)] * _seam
-                       * (_settled ? SettledMusic : _paused ? PausedMusic : 1);
+                       * (_accentSeconds > 0 ? .65f : 1) * (_settled ? SettledMusic : _paused ? PausedMusic : 1);
         return linear <= .001f ? -80 : Mathf.LinearToDb(linear);
     }
 
@@ -321,6 +330,7 @@ public partial class SoundDirector : Node
 
     public override void _Process(double delta)
     {
+        if (_accentSeconds > 0 && (_accentSeconds -= delta) <= 0) FadeMusic(.3);
         // 3.2 loop seam: dip slightly during the last second of the track.
         if (_musicNow is { Playing: true, Stream: { } track } now && _musicTween?.IsRunning() != true)
         {

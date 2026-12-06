@@ -24,28 +24,28 @@ func _run() -> void:
 	var timer := hud.get_node("Clock")
 	var score := hud.get_node("Score") as Label
 	var seeds := hud.get_node("Seeds") as Button
-	if not _check(game.call("ClockTextForTest") == "00:00" and score.text == "生机  0 / 45" and seeds.text == "种子 ×2", "day 1 (预实验) starts at 00:00 with two seeds and target 45"):
+	if not _check(game.call("ClockTextForTest") == "00:00" and score.text == "生机  0 / 30" and seeds.text == "种子 ×2", "day 1 (预实验) starts at 00:00 with two seeds and target 30"):
 		return
 	# Day 2 is the standard level; the debug jump puts it on its (empty) opening field.
 	game.call("JumpToDayForTest", 2)
 	await _frames(2)
-	if not _check(score.text == "生机  0 / 105" and seeds.text == "种子 ×3", "day 2 (标准关) has three seeds and target 105"):
+	if not _check(score.text == "生机  0 / 100" and seeds.text == "种子 ×3", "day 2 (标准关) has three seeds and target 100"):
 		return
 	if not _check((hud.get_node("Level") as Label).text == "第 2 天" and not (hud.get_node("Cam") as Label).visible, "day 2 shows few camera clues"):
 		return
 	await _capture("01-start.png")
 
 	_click_control(seeds)
-	for slot in [0, 1, 5]:
+	for slot in [0, 1, 3]:
 		_click(game.call("CellScreen", slot))
 	await _frames(2)
 	if not _check(seeds.text.ends_with("×0"), "sow A1, B1 and A2 by clicking pits"):
 		return
-	if not _check(game.call("IsSlotLit", 0) and game.call("IsSlotLit", 1) and not game.call("IsSlotLit", 5), "the light starts on A1-B1"):
+	if not _check(game.call("IsSlotLit", 0) and game.call("IsSlotLit", 1) and not game.call("IsSlotLit", 3), "the light starts on A1-B1"):
 		return
-	_click(game.call("CellScreen", 5))
+	_click(game.call("CellScreen", 3))
 	await _frames(1)
-	var card := hud.get_node_or_null("Cards/Card5") as Control
+	var card := hud.get_node_or_null("Cards/Card3") as Control
 	await _frames(2)
 	if not _check(card != null and card.visible and (card.find_child("CardTitle", true, false) as Label).text.begins_with("A2"), "clicking a plant opens its card"):
 		return
@@ -54,17 +54,16 @@ func _run() -> void:
 	await _capture("02-still.png")
 
 	_key(KEY_D)
-	_key(KEY_D)
-	if not _check(game.call("LampTargetSlot") == 2, "two presses of D aim the light at C1"):
+	if not _check(game.call("LampTargetSlot") == 1, "east beam moves to B1"):
 		return
 	await _wait(0.42)
 	await _capture("03-moving.png")
 	await _wait(0.6)
-	if not _check(game.call("IsSlotLit", 2) and game.call("IsSlotLit", 3) and not game.call("IsSlotLit", 0), "the light arrives on C1-D1"):
+	if not _check(game.call("IsSlotLit", 2) and game.call("IsSlotLit", 1) and not game.call("IsSlotLit", 0), "the light arrives on B1-C1"):
 		return
 	_key(KEY_E)
 	await _wait(0.3)
-	if not _check(game.call("IsSlotLit", 2) and game.call("IsSlotLit", 8) and not game.call("IsSlotLit", 3), "E turns the ellipse 45 degrees onto C1 and D2"):
+	if not _check(game.call("IsSlotLit", 1) and game.call("IsSlotLit", 5) and not game.call("IsSlotLit", 3), "E turns the ellipse 45 degrees onto B1 and C2"):
 		return
 	await _capture("04-turned.png")
 

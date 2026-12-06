@@ -1,0 +1,192 @@
+{
+  "// 来源": "落雪/文案定稿_一束光线.md 第二、三节（0.2，2026-12-07）。开局一行在天数下面，结算一行在结算卡标题下面，journal 是日志里当天固定的几行。",
+  "journalName": "实验日志",
+  "laterJournalName": "监控记录",
+  "laterFromDay": 7,
+  "codexName": "图鉴",
+  "unknownText": "未记录",
+  "// 图鉴弹出": "codexPopup 为真时，第一次拿到一种种子、第一次遇到一种环境，对应的条目自动弹出一次；popupSeconds 秒后自己收（鼠标停在上面不收）。条目自己写 popup:false 的不弹。",
+  "codexPopup": true,
+  "popupSeconds": 14,
+  "popupTitle": "图鉴 · 新记录",
+  "days": [
+    { "day": 1, "opening": "实验舱启用。先看看它们在光下长不长。", "pass": "长了。预实验结束，清空试验田。", "fail": "生机没到 30。重来一次。",
+      "journal": [ "样本：三色堇 2 颗。结束后清空试验田。" ] },
+    { "day": 2, "opening": "正式开始。今天起不再清田。", "pass": "记录在案。", "fail": "生机不够。光不够分的时候，保大的。",
+      "journal": [ "样本：三色堇 3 颗。今天起田里的东西留到明天。" ] },
+    { "day": 3, "opening": "通风系统今天会放一次雾。", "pass": "雾散了，它们还在。", "fail": "雾里死得太多。",
+      "journal": [ "田扩到 4×4。通风口会放雾，雾里的光弱一截。" ] },
+    { "day": 4, "opening": "新种子：折光蕨。试试它能把光带到多远。", "pass": "光被引到了灯照不到的地方。", "fail": "生机不够。蕨要先长好才传得动光。",
+      "journal": [ "样本：折光蕨 1 颗。长到常规后选一个方向，把照到它的光传出去。", "黄形三色堇能挡雾。" ] },
+    { "day": 5, "opening": "新种子：窜天竹。记录它一天能长多高。", "pass": "竹子够高了。另外，有一株三色堇结了颗没见过的种子。", "fail": "竹子没长够，或者生机不够。",
+      "journal": [ "田扩到 5×5。样本：窜天竹 1 颗。" ] },
+    { "day": 6, "opening": "把那颗变异种子种下去。今天结束时要看到它结出花苞。", "pass": "实验成功。", "fail": "阳光花没结出花苞，或者生机不够。",
+      "journal": [ "样本：变异种子 1 颗，来自昨天的三色堇。" ] },
+    { "day": 7, "opening": "", "pass": "灯没有再动过。它们活过了今天。", "fail": "生机不够。暗处的那些等不到明天。",
+      "journal": [ "灯光系统无响应。" ] },
+    { "day": 8, "opening": "目标变了：让窜天竹顶破头顶那块玻璃。", "pass": "第一块玻璃破了。", "fail": "竹子没顶到。花苞要留给它。",
+      "journal": [ "植株出现在未安排的位置。窜天竹持续拔节。" ] },
+    { "day": 9, "opening": "破口落下来的光只有一格。想办法分给别人。", "pass": "它们活过了今天。", "fail": "生机不够。",
+      "journal": [ "一号玻璃板破损。田扩到 6×6。" ] },
+    { "day": 10, "opening": "第二块玻璃。要 8 节。", "pass": "第二块玻璃破了。", "fail": "竹子没顶到。",
+      "journal": [ "花苞被送往窜天竹。原因不明。" ] },
+    { "day": 11, "opening": "第三块玻璃。要 10 节，时间很紧。", "pass": "穹顶开了三个口。", "fail": "差一点。",
+      "journal": [ "二号玻璃板破损。田扩到 7×7。" ] },
+    { "day": 12, "opening": "还剩那盏灯。", "pass": "", "fail": "藤没爬到。阳光花和藤，哪个都不能死。",
+      "journal": [ "三号玻璃板破损。藤本植物正在接近灯具。" ] }
+  ],
+  "// 图鉴条目": "category：plants 植物、environment 环境、mechanics 机制。when 是解锁条件，写法同 tutorial.json 的 hints，另有 seed（手里或田里第一次有这种植物）和 always。species 用来取图标。points 里的一条可以写成 { text, fromDay }：玩到第 fromDay 天才显示，免得提前说出后面的东西。",
+  "categories": [
+    { "id": "plants", "name": "植物" },
+    { "id": "environment", "name": "环境" },
+    { "id": "mechanics", "name": "机制" }
+  ],
+  "codex": [
+    { "id": "pansy", "category": "plants", "species": "pansy", "name": "三色堇", "popup": false, "when": { "type": "always" },
+      "line": "田里最多的就是它。",
+      "points": [
+        "长成母体后，花瓣一片片换颜色，换满就换一种形态：青 → 黄 → 绿 → 青。要照着普通以上的光才会换。",
+        "青形·借光：自己没被强光照到、旁边有强光时，也算照到了光。",
+        { "text": "黄形·挡雾：它和上下左右四格不受迷雾影响。", "fromDay": 3 },
+        "绿形·丰收：生机最高，收割能得 3 颗种子（青、黄只有 1 颗）。",
+        { "text": "蔫着的时候不换形态，借光和挡雾也不管用。", "fromDay": 3 },
+        { "text": "给它一个花苞，它立刻往下换一形。", "fromDay": 6 }
+      ],
+      "note": "三种颜色其实是同一株。换得很准时，像在排班。" },
+    { "id": "fern", "category": "plants", "species": "fern", "name": "折光蕨", "when": { "type": "seed", "species": "fern" },
+      "line": "自己不发光，但能把光送走。",
+      "points": [
+        "长到常规后选一个方向。照到它的光顺着这个方向一直传到田边。",
+        "光带每经过一株植物弱一截。",
+        "光带在雾里不变弱。",
+        "母体可以结籽，越往后结得越慢。"
+      ],
+      "note": "灯够不着的角落，靠它。" },
+    { "id": "bamboo", "category": "plants", "species": "bamboo", "name": "窜天竹", "when": { "type": "seed", "species": "bamboo" },
+      "line": "只往上长。",
+      "points": [
+        "长成后开始拔节，一节一节往上。",
+        "实验期：一天里最多长到 4 节。",
+        { "text": "第 8 天起，种在金线标记的格子上。照着光才拔节，照不到就给它花苞，一个花苞一节。长到 6 / 8 / 10 节，顶破头顶那块玻璃。", "fromDay": 8 },
+        { "text": "顶破玻璃后变成竹柱，一直留在那里，搬不走。", "fromDay": 8 }
+      ],
+      "note": "没有人教它往哪长。" },
+    { "id": "sun", "category": "plants", "species": "sun", "name": "阳光花", "when": { "type": "seed", "species": "sun" },
+      "line": "第 5 天从三色堇里结出来的变异种子长成的。",
+      "points": [
+        { "text": "第 7 天起，灯停在它头顶，不再动。", "fromDay": 7 },
+        "长成母体后结花苞。",
+        "它死了，这一天就失败。",
+        { "text": "可以搬家；搬走以后灯留在原地，要自己把它搬回有光的地方。", "fromDay": 7 }
+      ],
+      "note": "种子不是我们发的。" },
+    { "id": "bud", "category": "plants", "name": "花苞", "when": { "type": "event", "kind": "BudMade" },
+      "line": "阳光花结的，不是一种植物。",
+      "points": [
+        "点阳光花，再点「送出花苞」，然后点要给的植物，不限距离。",
+        "给一株蔫着的植物：救它一次。",
+        "给三色堇母体：立刻换一形。",
+        "给窜天竹：拔一节。",
+        { "text": "给灯笼草：没长大的长一截，长大的充一次光。", "fromDay": 9 },
+        { "text": "第 9 天起，过关时没送出去的花苞各有一半机会结成灯笼草种子。", "fromDay": 9 }
+      ],
+      "note": "" },
+    { "id": "lantern", "category": "plants", "species": "lantern", "name": "灯笼草", "when": { "type": "seed", "species": "lantern" },
+      "line": "能把光存起来，再放出来。",
+      "points": [
+        "种子由没送出去的花苞结成，第 8 天过关时得到第一颗。",
+        "可以种在暗处，用花苞养大。",
+        "长大后在强光下存光；离开强光就把存的光放出来，照亮自己和上下左右四格，放完为止。"
+      ],
+      "note": "第一盏不归灯光系统管的灯。" },
+    { "id": "bodhi", "category": "plants", "species": "bodhi", "name": "菩提藤", "when": { "type": "seed", "species": "bodhi" },
+      "line": "最后一颗种子。",
+      "points": [
+        "只能种在有窜天竹的格子上，不另占格，顺着竹子往上爬。",
+        "照着光才爬。",
+        "爬到灯上，缠住它。",
+        "它死了，或者阳光花死了，都算失败。"
+      ],
+      "note": "" },
+
+    { "id": "lamp", "category": "environment", "name": "灯", "popup": false, "when": { "type": "always" },
+      "line": "实验舱顶上的灯，照亮一小片椭圆。",
+      "points": [
+        "W A S D 移动，Q / E 转方向。",
+        { "text": "第 3 天起可以在商店买副光，点「主光」「副光 1」切换；副光只能移动，不能转方向。", "fromDay": 3 },
+        { "text": "第 7 天起，灯不再响应。", "fromDay": 7 }
+      ],
+      "note": "" },
+    { "id": "light", "category": "environment", "name": "光的强弱", "popup": false, "when": { "type": "always" },
+      "line": "强光、普通光、弱光、暗。",
+      "points": [
+        "光斑中间最强，往外弱下去。",
+        "强光下长得最快，普通光慢一半，弱光下不长也不变暗，暗处会蔫。"
+      ],
+      "note": "" },
+    { "id": "fog", "category": "environment", "name": "迷雾", "when": { "type": "event", "kind": "FogWarning" },
+      "line": "通风口放出来的雾，放之前有预告。",
+      "points": [
+        "雾里的光弱一截。",
+        "黄形三色堇和折光蕨的光带不受影响。"
+      ],
+      "note": "" },
+    { "id": "dome", "category": "environment", "name": "玻璃穹顶", "when": { "type": "dayStart", "fromDay": 8 },
+      "line": "罩着整块田。",
+      "points": [
+        "头顶有三块玻璃板可以被窜天竹顶破。",
+        "破了以后外面的光落进来一格，位置每天不一样，雾挡不住它。"
+      ],
+      "note": "" },
+    { "id": "marker", "category": "environment", "name": "标记格", "when": { "type": "dayStart", "fromDay": 8 },
+      "line": "金线框出来的格子，在对应的破顶日才显示。",
+      "points": [
+        "只有窜天竹能种在上面。",
+        "上面有别的东西，要先搬走。"
+      ],
+      "note": "" },
+    { "id": "remains", "category": "environment", "name": "残骸", "when": { "type": "event", "kind": "Died" },
+      "line": "植物死后留下的，占着格子。",
+      "points": [
+        "用铲子清掉，1 点。",
+        { "text": "第 7 天起只能搬。", "fromDay": 7 }
+      ],
+      "note": "" },
+
+    { "id": "vitality", "category": "mechanics", "name": "生机", "popup": false, "when": { "type": "always" },
+      "line": "田里所有活着的植物加起来的分数。",
+      "points": [ "长得越大越高，母体最高。", "大多数日子的目标就是让它够数。" ], "note": "" },
+    { "id": "growth", "category": "mechanics", "name": "生长", "popup": false, "when": { "type": "always" },
+      "line": "幼苗 → 常规 → 母体。",
+      "points": [ "照着光才长，头顶的条满了就长一截。" ], "note": "" },
+    { "id": "wilt", "category": "mechanics", "name": "蔫和死", "popup": false, "when": { "type": "event", "kind": "Wilted" },
+      "line": "在暗处待久了会蔫，再暗下去就死。",
+      "points": [ "蔫着不长、不算全部生机。", "回到光里会慢慢缓过来。" ], "note": "" },
+    { "id": "harvest", "category": "mechanics", "name": "收割和种子", "popup": false, "when": { "type": "event", "kind": "StageUp", "value": 3 },
+      "line": "母体可以收割成种子，那一格随之空出来。",
+      "points": [
+        "每天发的种子很少，后面都靠自己收。",
+        "结算时没种下去的种子折成奖励点。",
+        { "text": "变异种子和灯笼草种子不折，留到明天。", "fromDay": 9 }
+      ], "note": "" },
+    { "id": "points", "category": "mechanics", "name": "奖励点和商店", "popup": false, "when": { "type": "result", "day": 1 },
+      "line": "过关、完成当天的两件事都给奖励点。",
+      "points": [ "商店一直开着，可以换种子和副光。第 1～6 天用铲子也要 1 点。", { "text": "第 7 天起还用来搬家。", "fromDay": 7 } ], "note": "" },
+    { "id": "shovel", "category": "mechanics", "name": "铲子", "popup": false, "when": { "type": "dayStart", "fromDay": 2 },
+      "line": "第 1～6 天。",
+      "points": [ "清掉一株植物或一处残骸，1 点。" ], "note": "" },
+    { "id": "move", "category": "mechanics", "name": "搬家", "popup": false, "when": { "type": "dayStart", "fromDay": 7 },
+      "line": "第 7 天起。",
+      "points": [
+        "先点要搬的，再点空格；点另一株就是两株对调。",
+        "当天第一次 1 点，之后每次多 1 点，第二天重新算。",
+        "窜天竹和竹柱搬不了。"
+      ], "note": "" },
+    { "id": "time", "category": "mechanics", "name": "时间", "popup": false, "when": { "type": "always" },
+      "line": "一天从 00:00 走到 24:00（第 1 天只到 12:00）。",
+      "points": [ "可以调成 0.5×、1×、2×。", { "text": "第 1～6 天可以暂停，第 7 天起不能。", "fromDay": 7 } ], "note": "" },
+    { "id": "camera", "category": "mechanics", "name": "镜头", "popup": false, "when": { "type": "always" },
+      "line": "滚轮拉近拉远，按住左键拖动转镜头。",
+      "points": [ "换天时自己回到能看见整块田的位置。" ], "note": "" }
+  ]
+}

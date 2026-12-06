@@ -29,7 +29,12 @@ public partial class PlantSprite : Node2D
     // How strongly each picture breathes: seed still, mother a little less, wilted barely, remains not at all.
     private static readonly float[] Breathing = { 0, 1, 1, .88f, .3f, 0 };
 
-    private enum Motion { None, Emerge, Grow, Wilt, Recover, Die, Settle }
+    private enum Motion { None, Emerge, Grow, Wilt, Recover, Die, Settle, Frames }
+
+    /// <summary>A drawn frame sequence (sprouting, blooming into the mother, a pansy turning) plays this long.</summary>
+    private const float FramesMs = 700, TurnMs = 500, CalmMs = 600;
+    private PlantFrames? _frames;
+    private double _calmStart = -1e9;
 
     private PlantSpecies _species = PlantCatalog.Get(PlantCatalog.Default);
     private Vector3[][] Profiles => _species.Profiles;
@@ -38,7 +43,19 @@ public partial class PlantSprite : Node2D
     public string Species
     {
         get => _species.Id;
-        set => _species = PlantCatalog.Get(value);
+        set
+        {
+            var from = _species;
+            _species = PlantCatalog.Get(value);
+            // A pansy mother turning to its next form plays the drawn frames of that turn.
+            if (from.Folder != _species.Folder || from.Id == _species.Id || Index != Mother || _motion == Motion.Die) return;
+            if (!from.Id.Contains('_') || !_species.Id.Contains('_')) return;
+            string segment = $"turn_{from.Id[(from.Id.IndexOf('_') + 1)..][0]}{_species.Id[(_species.Id.IndexOf('_') + 1)..][0]}";
+            if (PlantCatalog.Frames(_species.Folder, segment) is not { } frames) return;
+            _frames = frames;
+            _motion = Motion.Frames;
+            _motionStart = Now;
+        }
     }
 
     public PlantSpecies Kind => _species;
@@ -66,6 +83,23 @@ public partial class PlantSprite : Node2D
     private double _motionStart;
 
     /// <summary>Scale to a cell <paramref name="cellWidth"/> screen pixels wide: plant by the species' cell_px, seed by a fixed share of the cell.</summary>
+    public int Nodes { get; set; }
+    public int Buds { get; set; }
+    public bool AerialRoots { get; set; }
+
+    /// <summary>
+    /// 窜天竹 / 菩提藤 (12-07): from the normal stage on, a <see cref="BambooRig"/> child draws the plant from code;
+    /// this sprite then only keeps the seed and seedling pictures, the remains, the light and the motions' clock.
+    /// </summary>
+    public bool Rigged { get; set; }
+    /// <summary>Height for the status bar while <see cref="Rigged"/> (set by the rig).</summary>
+    public float RiggedHeight { get; set; }
+    private bool RigDraws => Rigged && Index >= Normal && Index != Remains;
+    public float StarveNow => Mathf.Max(_starve, 0);
+    public float FogNow => Mathf.Max(_fog, 0);
+    /// <summary>0 while alive; 0–1 while sinking into the soil.</summary>
+    public float DyingProgress => _motion == Motion.Die ? Progress : 0;
+
     public void Fit(float cellWidth)
     {
         // cell_px already covers the plant's span (阳光花 is measured over two cells), so no × span here.
@@ -80,8 +114,17 @@ public partial class PlantSprite : Node2D
         : PixelScale * .5f * 265f / Art(Seed).GetHeight();
 
     /// <summary>Height above the soil of the picture at <paramref name="index"/>, in screen pixels.</summary>
-    public float VisibleHeight(int index) =>
+    private float BodyHeight(int index) =>
         index == Seed ? _species.SeedOrigin.Y * SeedScale : Profiles[index][0].Y * PixelScale * Stretch;
+
+    public float VisibleHeight(int index)
+    {
+        if (Rigged && index >= Normal && index != Remains && RiggedHeight > 0) return RiggedHeight;
+        float body = BodyHeight(index);
+        if (Nodes <= 0 || index < Normal || index == Remains || Species is not ("bamboo" or "bodhi")) return body;
+        float stacked = (Species == "bamboo" ? .18f : 0) + Nodes * .13f * .9f + .20f;
+        return Mathf.Max(body, body * .65f + SeedHeight / SeedCellFraction * stacked);
+    }
 
     /// <summary>Show a picture; animate the change unless this is the first state or <paramref name="animate"/> is false.</summary>
     public void Show(int index, bool animate)
@@ -95,7 +138,12 @@ public partial class PlantSprite : Node2D
             _motion = Motion.None;
             return;
         }
-        _motion = index == Remains || from == Remains ? Motion.Settle
+        _frames = from == Seed && index == Seedling ? PlantCatalog.Frames(_species.Folder, "sprout")
+            : from == Normal && index == Mother && (_species.Folder == _species.Id || _species.Id.EndsWith("_cyan"))
+                ? PlantCatalog.Frames(_species.Folder, "bloom")
+            : null;
+        _motion = _frames != null ? Motion.Frames
+            : index == Remains || from == Remains ? Motion.Settle
             : from == Wilted && index != Seed ? Motion.Recover
             : index == Wilted ? Motion.Wilt
             : from == Seed || index == Seed ? Motion.Emerge
@@ -118,11 +166,75 @@ public partial class PlantSprite : Node2D
         Motion.Grow => GrowMs,
         Motion.Die => DeathMs,
         Motion.Settle => SettleMs,
+        Motion.Frames => _frames is { First: > 0 } ? TurnMs : FramesMs,
         _ => WiltMs
     })));
 
+    // ---- Light (12-06 画面提升) -------------------------------------------------------
+
+    private static Shader? _litShader;
+    private ShaderMaterial? _lit;
+    private float _light = -1, _sky, _starve, _fog, _starveTarget, _fogTarget;
+
+    /// <summary>Light on the plant: 0 dark, 0.32 weak, 0.62 normal, 1 strong; <paramref name="sky"/> under a broken pane.
+    /// The picture eases to it over about a quarter second (plant_lit.gdshader).</summary>
+    public void SetLight(float light, bool sky, float starve = 0, float fog = 0)
+    {
+        _starveTarget = starve;
+        _fogTarget = fog;
+        LightTarget = light;
+        SkyTarget = sky ? 1 : 0;
+        if (_lit != null) return;
+        _litShader ??= GD.Load<Shader>("res://shaders/plant_lit.gdshader");
+        _lit = new ShaderMaterial { Shader = _litShader };
+        Material = _lit;
+    }
+
+    private float _turn;
+    private string? _turnNext;
+
+    /// <summary>
+    /// 三色堇 mother: how far it is toward its next form (0–1) and that form's species id (pansy_yellow …).
+    /// The petals take the next form's colour one by one (plant_lit.gdshader, PlantCatalog.PetalOrder).
+    /// </summary>
+    public void SetTurn(float progress, string? next)
+    {
+        _turn = next == null ? 0 : Mathf.Clamp(progress, 0, 1);
+        _turnNext = next;
+    }
+
+    public float LightTarget { get; private set; }
+    public float SkyTarget { get; private set; }
+    /// <summary>The light the picture shows now (eased toward <see cref="LightTarget"/>).</summary>
+    public float LightNow => Mathf.Max(_light, 0);
+
+    private void EaseLight(double delta)
+    {
+        if (_lit == null) return;
+        float k = _light < 0 ? 1 : 1 - Mathf.Exp(-9 * (float)delta);
+        _light = _light < 0 ? LightTarget : Lerp(_light, LightTarget, k);
+        _sky = Lerp(_sky, SkyTarget, k);
+        _lit.SetShaderParameter("lit", _light);
+        _lit.SetShaderParameter("sky", _sky);
+        _starve = Lerp(_starve, _starveTarget, k);
+        _fog = Lerp(_fog, _fogTarget, 1 - Mathf.Exp(-3 * (float)delta));
+        _lit.SetShaderParameter("starve", _starve);
+        _lit.SetShaderParameter("fog", _fog);
+        // 窜天竹's picture is a brighter, more saturated green than the rest of the set.
+        _lit.SetShaderParameter("saturation", Species == "bamboo" ? .55f : 1f);
+        // Only the mother picture at rest: frames, seeds and the other stages have other shapes.
+        bool turning = _turn > .001f && _turnNext != null && Index == Mother && _motion == Motion.None && PlantCatalog.Has(_turnNext);
+        _lit.SetShaderParameter("turn_progress", turning ? _turn : 0f);
+        if (turning)
+        {
+            _lit.SetShaderParameter("turn_next", PlantCatalog.Get(_turnNext).Art[Mother]);
+            _lit.SetShaderParameter("turn_order", PlantCatalog.PetalOrder);
+        }
+    }
+
     public override void _Process(double delta)
     {
+        EaseLight(delta);
         if (_motion != Motion.None && Progress >= 1)
         {
             if (_motion == Motion.Die)
@@ -130,12 +242,41 @@ public partial class PlantSprite : Node2D
                 Finished = true;
                 Visible = false;
             }
+            if (_motion == Motion.Frames) _calmStart = Now;
             _motion = Motion.None;
         }
         QueueRedraw();
     }
 
     public override void _Draw()
+    {
+        if (RigDraws) return;   // BambooRig draws it
+        DrawBody();
+        if (Finished || Index < Normal || Index == Remains || _motion == Motion.Die) return;
+        float stem = BodyHeight(Index);
+        float unit = SeedHeight / SeedCellFraction;
+        float sway = Still ? 0 : Mathf.Sin((float)(Now / 1000.0) + Phase)*unit*.016f;
+        Vector2 tip = new(sway,-stem*.65f);
+        if (Nodes > 0 && Species is "bamboo" or "bodhi")
+        {
+            bool bamboo = Species == "bamboo";
+            if (bamboo) tip.Y -= DrawPart("part_bamboo_base", tip, unit*.18f);
+            if (!bamboo && AerialRoots) DrawPart("part_bodhi_aerial_root",tip + new Vector2(unit*.09f,unit*.22f),unit*.22f);
+            for (int i = 0; i < Nodes; i++) tip.Y -= DrawPart(bamboo ? "part_bamboo_segment" : "part_bodhi_segment",tip,unit*.13f)*.9f;
+            DrawPart(bamboo ? "part_bamboo_top" : "part_bodhi_tip",tip,unit*.20f);
+        }
+        for (int i=0; i<Buds; i++) DrawPart("part_sunbloom_bud", new Vector2(sway+(i-1)*unit*.16f,-stem*.62f),unit*.18f);
+    }
+
+    private float DrawPart(string name, Vector2 foot, float height)
+    {
+        var texture = PlantCatalog.Piece(name);
+        var size = texture.GetSize() * (height / texture.GetHeight());
+        DrawTextureRect(texture,new Rect2(foot-new Vector2(size.X*.5f,size.Y),size),false);
+        return size.Y;
+    }
+
+    private void DrawBody()
     {
         if (Index < 0 || Finished) return;
         float seconds = (float)(Now / 1000.0) + Phase;
@@ -153,6 +294,7 @@ public partial class PlantSprite : Node2D
             case Motion.Recover: PaintWilt(seconds, Index, 1 - p); break;
             case Motion.Die: PaintDeath(seconds, p); break;
             case Motion.Settle: PaintSettle(seconds, p); break;
+            case Motion.Frames: PaintFrames(p); break;
         }
     }
 
@@ -200,6 +342,29 @@ public partial class PlantSprite : Node2D
             return;
         }
         Paint(index, seconds, EmergePose(index, 1 - .85f * PhaseOf(progress, 0, 1)), 0, 0, tint);
+    }
+
+    /// <summary>
+    /// Drawn frames: the first is the picture the plant had, the last the picture it gets. Each frame holds,
+    /// then the next comes in over it and the old one leaves, so the body never turns see-through.
+    /// </summary>
+    private void PaintFrames(float progress)
+    {
+        var images = _frames!.Images;
+        int first = _frames.First;
+        float at = first + progress * (images.Length - 1 - first);
+        int i = Mathf.Min((int)at, images.Length - 2);
+        float t = at - i;
+        Frame(images[i], 1 - PhaseOf(t, .55f, 1));
+        Frame(images[i + 1], PhaseOf(t, .15f, .7f));
+    }
+
+    private void Frame(Texture2D image, float alpha)
+    {
+        if (alpha <= .004f) return;
+        float s = PixelScale;
+        DrawTextureRect(image, new Rect2(-_frames!.Origin.X * s, -_frames.Origin.Y * s * Stretch,
+            image.GetWidth() * s, image.GetHeight() * s * Stretch), false, Colors.White with { A = alpha });
     }
 
     /// <summary>The wilted picture (or the earlier state) fades out while the remains fade in.</summary>
@@ -296,7 +461,8 @@ public partial class PlantSprite : Node2D
         var source = SourceRows(index);
         float rootY = joints[0].Y;
         float width = image.GetWidth(), height = image.GetHeight();
-        float response = Still ? 0 : Breathing[index] * motion;
+        // After drawn frames the breathing eases back in, so the still picture does not jump.
+        float response = Still ? 0 : Breathing[index] * motion * Smooth((float)((Now - _calmStart) / CalmMs));
         float breath = Mathf.Sin(seconds * Mathf.Tau / BreathPeriod);
         float sway = Mathf.Sin(seconds * Mathf.Tau / SwayPeriod - .72f);
         float s = PixelScale;

@@ -23,7 +23,9 @@ public static class CampaignData
     private sealed record SpeciesFile(List<SpeciesDefinition> Species);
 
     private sealed record DaysFile(List<PaneDefinition>? Panes, Dictionary<string, double[]>? Vents,
-        Dictionary<string, int>? Shop, List<LevelDefinition> Days);
+        Dictionary<string, int>? Shop, List<LevelDefinition> Days, Dictionary<string,int>? SeedsPerPoint, int SeedPointLimit, int LampMargin, LampOffer[]? AuxiliaryOffers,
+        RelocationRules? Relocation, bool BambooOnlyOnMarker,
+        Dictionary<string,int>? ShopFromDay, string[]? CarrySeeds);
 
     public static (CampaignRules Campaign, LevelDefinition[] Days) Parse(string speciesJson, string daysJson)
     {
@@ -36,14 +38,22 @@ public static class CampaignData
             Species = species,
             Panes = days.Panes ?? new List<PaneDefinition>(),
             Vents = days.Vents ?? new Dictionary<string, double[]>(),
+            SeedsPerPoint = days.SeedsPerPoint ?? new(),
+            LampMargin = days.LampMargin,
+            AuxiliaryOffers = days.AuxiliaryOffers ?? Array.Empty<LampOffer>(),
+            SeedPointLimit = days.SeedPointLimit,
+            Relocation = days.Relocation,
+            BambooOnlyOnMarker = days.BambooOnlyOnMarker,
             Shop = days.Shop ?? new Dictionary<string, int>(),
+            ShopFromDay = days.ShopFromDay ?? new Dictionary<string, int>(),
+            CarrySeeds = days.CarrySeeds ?? Array.Empty<string>(),
         };
         var list = days.Days.ToArray();
         for (int i = 0; i < list.Length; i++)
             if (list[i].Number != i + 1) throw new InvalidOperationException("Days must be numbered from 1.");
         foreach (var day in list)
         {
-            foreach (var id in (day.Seeds?.Keys ?? Enumerable.Empty<string>()).Concat(day.PlantAt.Select(p => p.Species)))
+            foreach (var id in (day.Seeds?.Keys ?? Enumerable.Empty<string>()))
                 if (!campaign.Knows(id)) throw new InvalidOperationException($"Day {day.Number}: unknown species {id}.");
         }
         return (campaign, list);

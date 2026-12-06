@@ -32,6 +32,7 @@ public partial class PlantGallery : Node2D
         var back = new ColorRect { Color = new Color("10141d"), Size = new Vector2(1280, 720), ZIndex = -10 };
         AddChild(back);
         var ids = PlantCatalog.Ids;
+        PlantCatalog.PreloadFrames(ids);
         for (int i = 0; i < ids.Count; i++)
         {
             var at = Spot(i);
@@ -69,6 +70,20 @@ public partial class PlantGallery : Node2D
         Relabel();
     }
 
+    /// <summary>Every pansy mother turns to its next form (青 → 黄 → 绿 → 青), playing the drawn frames.</summary>
+    public void TurnPansies()
+    {
+        string[] order = { "pansy_cyan", "pansy_yellow", "pansy_green" };
+        foreach (var p in _plants)
+        {
+            int at = System.Array.IndexOf(order, p.Species);
+            if (at >= 0 && p.Index == PlantSprite.Mother) p.Species = order[(at + 1) % 3];
+        }
+        Relabel();
+    }
+
+    public void SetGuides(bool on) { _guides = on; Relabel(); }
+
     private void Revive(PlantSprite p)
     {
         int index = _plants.IndexOf(p);
@@ -84,7 +99,7 @@ public partial class PlantGallery : Node2D
     {
         for (int i = 0; i < _plants.Count; i++)
             _labels[i].Text = $"{_plants[i].Kind.Name}　{_plants[i].Species}";
-        _help.Text = $"状态　{StateNames[_state]}{(_cycling ? "（循环中）" : "")}　　1-6 切换状态　空格 循环生长　D 死亡　R 复原　G 参考线{(_guides ? "（开）" : "（关）")}";
+        _help.Text = $"状态　{StateNames[_state]}{(_cycling ? "（循环中）" : "")}　　1-6 切换状态　T 三色堇换型　空格 循环生长　D 死亡　R 复原　G 参考线{(_guides ? "（开）" : "（关）")}";
         QueueRedraw();
     }
 
@@ -115,6 +130,7 @@ public partial class PlantGallery : Node2D
             for (int i = 0; i < _plants.Count; i++) Revive(_plants[i]);
             SetAll(_state, false);
         }
+        else if (k == Key.T) TurnPansies();
         else if (k == Key.G)
         {
             _guides = !_guides;

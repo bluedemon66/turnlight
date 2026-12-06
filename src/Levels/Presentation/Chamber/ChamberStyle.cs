@@ -129,7 +129,7 @@ public partial class CameraFrame : Control
         // Rule under the level name and divider before the timer.
         DrawLine(new Vector2(40, 96), new Vector2(176, 96), ChamberStyle.GoldDim, 1);
         DrawLine(new Vector2(194, 50), new Vector2(194, 100), ChamberStyle.GoldDim, 1);
-        float mid = s.X * .5f, y = s.Y - 41;
+        float mid = s.X * .5f, y = s.Y - 19;
         DrawLine(new Vector2(mid - HintHalfWidth - 110, y), new Vector2(mid - HintHalfWidth - 14, y), ChamberStyle.GoldDim, 1);
         DrawLine(new Vector2(mid + HintHalfWidth + 14, y), new Vector2(mid + HintHalfWidth + 110, y), ChamberStyle.GoldDim, 1);
         foreach (var (from, to) in Leaders)

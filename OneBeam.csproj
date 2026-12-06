@@ -1,4 +1,4 @@
-<Project Sdk="Godot.NET.Sdk/4.7.0">
+<Project Sdk="Godot.NET.Sdk/4.7.2">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -10,6 +10,6 @@
   </ItemGroup>
   <!-- Rule checks runnable inside Godot (tests/rule_checks.gd); never in exported builds. -->
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-    <Compile Include="tests/domain/*LevelChecks.cs;tests/domain/SubsystemV11Checks.cs;tests/domain/CampaignChecks.cs;tests/domain/TestData.cs;tests/godot/*.cs" />
+    <Compile Include="tests/domain/*LevelChecks.cs;tests/domain/SubsystemV11Checks.cs;tests/domain/CampaignChecks.cs;tests/domain/PlayBot.cs;tests/domain/TestData.cs;tests/godot/*.cs" />
   </ItemGroup>
 </Project>

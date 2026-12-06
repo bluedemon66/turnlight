@@ -16,11 +16,12 @@ func _run() -> void:
 	await scene_changed
 	await _frames(3)
 	game = current_scene
+	game.call("JumpToDayForTest", 5)
 	# seed, seedling, normal, mother, wilted normal; remains on C3
 	for p in [[0, 0, 0.0, 0.0, false, 0], [1, 1, 3.0, 0.0, false, 0], [2, 2, 10.0, 0.0, false, 0], [6, 3, 5.0, 0.0, false, 0], [7, 2, 10.0, 70.0, true, 0]]:
 		game.call("SetPlantForTest", p[0], p[1], p[2], p[3], p[4], p[5])
 	game.call("SetRemainsForTest", 12, 2)
-	for id in ["lantern", "sunbloom", "bamboo", "pansy_a"]:
+	for id in ["lantern", "sunbloom", "bamboo", "fern"]:
 		game.call("SetSpeciesForTest", id)
 		await create_timer(0.8).timeout
 		if not dir.is_empty():

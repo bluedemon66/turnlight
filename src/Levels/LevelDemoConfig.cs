@@ -20,7 +20,27 @@ public sealed record InterfaceSettings(
     int[]? ClockMilestoneHours = null,
     string? PlantSpecies = null,
     double RoomLoopDb = -22,
-    double CardHoverGraceSeconds = 0.6)
+    double CardHoverGraceSeconds = 0.6,
+    float LightFeedbackSeconds = .25f,
+    float MediumFeedbackSeconds = .75f,
+    float HeavyFeedbackSeconds = 1.5f,
+    int HeavyFeedbackPerDay = 3,
+    // 12-07 the player's camera: nearest distance as a share of the default (the default is the far end and
+    // shows the whole field), how far it turns sideways / up / down, one wheel notch, and degrees per dragged pixel.
+    float CameraNearZoom = .5f,
+    float CameraYawDegrees = 32,
+    float CameraPitchUpDegrees = 9,
+    float CameraPitchDownDegrees = 7,
+    float CameraWheelStep = .09f,
+    float CameraDragDegreesPerPixel = .18f,
+    // 12-07 阶段切换和开局: the breakthrough's view (lower by this pitch, nearer by this zoom), how much of the monitor
+    // finish goes (0–1), how long the shift after 「现在，轮到你了」 takes; a new day's camera starts at arriveZoom and eases out.
+    float BreakthroughPitchDegrees = -3,
+    float BreakthroughZoom = .95f,
+    float BreakthroughLive = .6f,
+    float PhaseShiftSeconds = 3,
+    float CameraArriveSeconds = 1.4f,
+    float CameraArriveZoom = .9f)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).

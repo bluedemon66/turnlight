@@ -16,6 +16,9 @@ public partial class PlantCard : PanelContainer
     public event Action<int>? HarvestRequested;
     public event Action<int>? BudRequested;
 
+    public event Action<int, BeamDirection>? DirectionRequested;
+    private readonly HBoxContainer _directions = new();
+
     public int Slot { get; }
 
     private readonly Label _title, _state, _note, _growth, _darkness;
@@ -73,6 +76,13 @@ public partial class PlantCard : PanelContainer
         _bud = SmallButton("Bud", "", 16);
         _bud.Pressed += () => BudRequested?.Invoke(Slot);
         box.AddChild(_bud);
+        foreach (var (direction, label) in new[] { (BeamDirection.North,"上"), (BeamDirection.South,"下"), (BeamDirection.West,"左"), (BeamDirection.East,"右") })
+        {
+            var button = SmallButton(direction.ToString(), label, 16);
+            button.Pressed += () => DirectionRequested?.Invoke(Slot, direction);
+            _directions.AddChild(button);
+        }
+        box.AddChild(_directions);
     }
 
     private static Button SmallButton(string name, string text, int size)
@@ -97,6 +107,9 @@ public partial class PlantCard : PanelContainer
         int anchor = game.AnchorOf(Slot) >= 0 ? game.AnchorOf(Slot) : Slot;
         var plant = game.Slots[anchor];
         var remains = game.Remains[anchor];
+        _directions.Visible = canAct && game.CanDirectFern(anchor);
+        if (_directions.Visible) foreach (Button button in _directions.GetChildren())
+            button.Modulate = button.Name.ToString() == plant?.FernDirection?.ToString() ? ChamberStyle.Gold : Colors.White;
         _state.AddThemeColorOverride("font_color", ChamberStyle.Cream);
         if (plant == null)
         {
@@ -104,9 +117,9 @@ public partial class PlantCard : PanelContainer
             _state.Text = "";
             _note.Text = remains != null
                 ? RemainsNote(game, remains)
-                : game.IsReserved(Slot) ? "保留格：这里不能播种"
-                : game.Level.Phase != LevelPhases.Experiment && game.NextSeed() == null ? "这几天没有种子"
-                : game.CanSow(SpeciesIds.Bodhi) && !System.Linq.Enumerable.Any(game.Campaign.Species, s => !s.OnColumn && game.CanSow(s.Id)) ? "菩提藤只能种在竹柱根部"
+                : game.IsReserved(Slot) ? "标记格：这里只能种窜天竹"
+                : game.Level.Phase != LevelPhases.Experiment && game.NextSeed() == null ? "当前没有种子"
+                : game.CanSow(SpeciesIds.Bodhi) && !System.Linq.Enumerable.Any(game.Campaign.Species, s => !s.OnColumn && game.CanSow(s.Id)) ? "菩提藤只能种在有窜天竹的格子上"
                 : game.NextSeed() != null ? "选种子后点这里播种" : "没有可用种子";
             _note.Visible = true;
             _harvest.Visible = _bud.Visible = false;
@@ -114,10 +127,10 @@ public partial class PlantCard : PanelContainer
             return;
         }
         // A column shows its vine when one climbs it.
-        var shown = plant.Column && game.Vines[anchor] is { } vine ? vine : plant;
+        var shown = game.Vines[anchor] is { } vine ? vine : plant;
         string name = PlantInfo.Name(game, shown.Species);
-        var tier = shown != plant ? LightTier.None : game.TierOf(anchor, game.Light);
-        bool lit = tier >= LightTier.Standard;
+        var tier = game.LightAt(anchor);
+        bool lit = tier >= LightTier.Normal;
         if (plant.Column && shown == plant)
         {
             _title.Text = $"{plot} · {name}竹柱 · ";
@@ -130,10 +143,15 @@ public partial class PlantCard : PanelContainer
         }
         var rule = game.Rules.Stages[(int)shown.Stage];
         _title.Text = $"{plot} · {name} · {LevelDish.StageName(shown.Stage)} · ";
-        _state.Text = shown.Wilted ? "打蔫" : tier switch { LightTier.Direct => "直射光", LightTier.Standard => "受光", LightTier.Weak => "弱光", _ => "背光" };
+        _state.Text = shown.Wilted ? "打蔫" : tier switch { LightTier.Strong => "受光", LightTier.Normal => "普通光", LightTier.Weak => "弱光", _ => "背光" };
         if (shown.Wilted) _state.AddThemeColorOverride("font_color", ChamberStyle.Warn);
         _note.Text = shown.Wilted ? "生机减半　停止生长" : "";
-        _note.Visible = shown.Wilted;
+        // 三色堇母体: its form and what the form does (蔫时借光、挡雾失效，也不轮换).
+        if (shown == plant && game.FormOf(anchor) is { } form)
+            _note.Text = shown.Wilted
+                ? $"生机减半　停止生长\n{PlantInfo.FormName(form)}　蔫的时候不轮换{(form == PansyForm.Green ? "" : "，效果失效")}"
+                : $"{PlantInfo.FormName(form)}　{PlantInfo.FormEffect(form)}";
+        _note.Visible = _note.Text.Length > 0;
         _rows.Visible = true;
         double goal = PlantInfo.Goal(game, shown);
         _growth.Text = $"{PlantInfo.GoalWord(game, shown)}　{shown.Growth:0} / {goal:0}";
@@ -149,7 +167,7 @@ public partial class PlantCard : PanelContainer
 
         _harvest.Visible = shown == plant && game.CanHarvest(anchor);
         _harvest.Disabled = !canAct;
-        _harvest.Text = $"收割　得 {game.Campaign.Get(plant.Species).HarvestSeeds ?? game.Rules.HarvestSeeds} 颗种子";
+        _harvest.Text = $"收割　得 {game.HarvestCount(anchor)} 颗种子";
         _bud.Visible = plant.Buds > 0;
         _bud.Disabled = !canAct;
         _bud.Text = $"送出花苞（{plant.Buds}）";
@@ -161,6 +179,12 @@ public partial class PlantCard : PanelContainer
         var def = game.Campaign.Get(p.Species);
         var parts = new System.Collections.Generic.List<string>();
         if (game.Rules.MaxRootAge > 0) parts.Add($"根龄 {p.RootAge}");
+        if (game.FormOf(anchor) is { } form && game.Slots[anchor] == p)
+        {
+            // The turning progress is shown on the flower itself, never as a readout here (监控画面 1.14).
+            if (game.BorrowSource(anchor) >= 0) parts.Add("借光中");
+            if (game.ShieldActive(anchor)) parts.Add("挡雾中");
+        }
         if (def.Trait(TraitTypes.StoreLight) is { } store) parts.Add($"储光 {p.Charge:0} / {store["capacity", 60]:0}{(game.IsGlowing(anchor) ? "　放光中" : "")}");
         if (def.Has(TraitTypes.Jointing)) parts.Add($"{p.Nodes} 节");
         if (def.Has(TraitTypes.Climb)) parts.Add($"爬 {p.Nodes} / {game.VineCap(anchor)} 节");

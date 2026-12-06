@@ -9,7 +9,7 @@ public static class Conditions
 {
     public const string Vitality = "vitality", BambooNodes = "bambooNodes", FirstBud = "firstBud",
         BreakPane = "breakPane", VineReachesLamp = "vineReachesLamp", SpeciesDies = "speciesDies",
-        NoWiltedAtEnd = "noWiltedAtEnd", NoDeaths = "noDeaths";
+        NoWiltedAtEnd = "noWiltedAtEnd", NoDeaths = "noDeaths", FernBand = "fernBand";
 
     public static bool Holds(ConditionDefinition c, LevelSimulation sim) => c.Type switch
     {
@@ -21,6 +21,12 @@ public static class Conditions
         SpeciesDies => sim.DeathsToday.Any(d => (c.Species == null || d.Species == c.Species) &&
             (!c.PlantedToday || d.PlantedDay == sim.Level.Number)),
         NoWiltedAtEnd => sim.Slots.All(p => p == null || !p.Wilted),
+        "mothers" => sim.Slots.Count(p => p?.Stage == GrowthStage.Mother) >= c.Min,
+        "sowProduced" => sim.SowedProducedSeed,
+        "fogSurvival" => !sim.FogDeath,
+        "fogLantern" => sim.LanternInFog,
+        "earlyNodes" => sim.NodesBefore((int)c.Min, c.BeforeHour),
+        FernBand => sim.FernBandMost >= System.Math.Max(1, c.Min),
         NoDeaths => sim.DeathsToday.Count == 0,
         _ => false,
     };
@@ -34,7 +40,7 @@ public static class Conditions
         BreakPane => $"顶破第 {c.Pane} 块玻璃",
         VineReachesLamp => $"{sim.Campaign.Get(SpeciesIds.Bodhi).NameIn(sim.Level.Phase)}缠住灯",
         SpeciesDies => $"{sim.Campaign.Get(c.Species).NameIn(sim.Level.Phase)}{(c.PlantedToday ? "（当天种的）" : "")}死亡",
-        NoWiltedAtEnd => "结算时没有蔫的植株",
+        NoWiltedAtEnd => "结算时没有蔫着的植株",
         NoDeaths => "当天没有植株死亡",
         _ => c.Type,
     };

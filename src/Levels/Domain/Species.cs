@@ -23,6 +23,8 @@ public sealed record SpeciesDefinition(string Id, string Name)
     public double[]? GrowthToNext { get; init; }
     /// <summary>Darkness per second without light, per stage (seed, seedling, normal, mother).</summary>
     public double[]? DarkPerSecond { get; init; }
+    /// <summary>Multiplier on the darkness per second by stage (灯笼草 0.5; 窜天竹 0.5 from normal).</summary>
+    public double[]? DarkMultiplier { get; init; }
     /// <summary>Vitality per stage (seed, seedling, normal, mother).</summary>
     public double[]? Vitality { get; init; }
     /// <summary>Highest stage: Mother for most; Normal for plants that grow in nodes (窜天竹, 菩提藤).</summary>
@@ -32,6 +34,9 @@ public sealed record SpeciesDefinition(string Id, string Name)
     public bool CanHarvest { get; init; } = true;
     /// <summary>Seeds a harvest gives; GrowthRules.HarvestSeeds when null.</summary>
     public int? HarvestSeeds { get; init; }
+    /// <summary>Growth a mother needs for its first seed, and how much more for each later one (折光蕨 30n); GrowthRules' when null.</summary>
+    public double? FirstSeedGrowth { get; init; }
+    public double? SeedGrowthIncrement { get; init; }
     /// <summary>Trait components (储光放光, 拔节, 花苞, 攀爬, …). Types the rules do not know yet are kept as data.</summary>
     public IReadOnlyList<TraitDefinition> Traits { get; init; } = Array.Empty<TraitDefinition>();
 
@@ -49,6 +54,9 @@ public sealed record SpeciesDefinition(string Id, string Name)
 
     public double Dark(GrowthRules rules, GrowthStage stage) =>
         DarkPerSecond is { } d && (int)stage < d.Length ? d[(int)stage] : rules.Stages[(int)stage].DarkPerSecond;
+
+    public double DarkFactor(GrowthStage stage) =>
+        DarkMultiplier is { } m && (int)stage < m.Length ? m[(int)stage] : 1;
 
     public double StageVitality(GrowthRules rules, GrowthStage stage) =>
         Vitality is { } v && (int)stage < v.Length ? v[(int)stage] : rules.Stages[(int)stage].Vitality;
@@ -70,7 +78,8 @@ public sealed record TraitDefinition(string Type)
 
 public static class TraitTypes
 {
-    public const string StoreLight = "storeLight", Jointing = "jointing", Buds = "buds", Climb = "climb";
+    public const string StoreLight = "storeLight", Jointing = "jointing", Buds = "buds", Climb = "climb",
+        Forms = "forms", Refract = "refract";
 }
 
 public static class LevelPhases
@@ -81,7 +90,7 @@ public static class LevelPhases
 /// <summary>A glass pane in the dome: a bamboo inside its cells that reaches Nodes breaks it; the cells then get direct light.</summary>
 public sealed record PaneDefinition(int Id, int X, int Y, int Nodes)
 {
-    public int Size { get; init; } = 2;
+    public int Size { get; init; } = 1;
     /// <summary>Where the day's bamboo seed is put (top-left of its footprint), inside the pane's cells.</summary>
     public int[] Marker { get; init; } = Array.Empty<int>();
 
@@ -89,6 +98,46 @@ public sealed record PaneDefinition(int Id, int X, int Y, int Nodes)
 }
 
 /// <summary>Everything that is the same for every day: species, panes, fog vents, the seed shop.</summary>
+public sealed record LampOffer(int Day, int Price);
+
+/// <summary>
+/// Moving a plant or remains to an empty cell: the first move of a day costs BaseCost reward points,
+/// each later one CostStep more. KeepState: growth, darkness, root age and buds go along unchanged.
+/// </summary>
+public sealed record RelocationRules
+{
+    public int FromDay { get; init; } = 7;
+    public int BaseCost { get; init; } = 1;
+    public int CostStep { get; init; } = 1;
+    public bool KeepState { get; init; } = true;
+    /// <summary>Whether two plants or remains may change places (12-07).</summary>
+    public bool Swap { get; init; }
+    /// <summary>How many moves one swap counts as, for the price of the next move.</summary>
+    public int SwapMoves { get; init; } = 1;
+    /// <summary>The price of a swap, apart from the price of a move to an empty cell; null takes BaseCost / CostStep.</summary>
+    public int? SwapBaseCost { get; init; }
+    public int? SwapCostStep { get; init; }
+    /// <summary>Whether a swap may put another plant onto the day's marker (sowing there stays the bamboo's alone).</summary>
+    public bool SwapOntoMarker { get; init; }
+    /// <summary>卡死兜底 (12-07): a blocked marker on a full field with nothing to harvest frees one cell at random.</summary>
+    public UnblockRules? Unblock { get; init; }
+    public string[] FixedSpecies { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>
+/// 标记格卡死的兜底: when the shown marker is occupied, no cell is empty and no mother can be harvested,
+/// one plant is taken away at random (no remains, no seeds) so the player can move the blocker there.
+/// KeepSpecies are never taken; the bamboo and columns never are either. With only remains left to
+/// take, one of those is cleared instead.
+/// </summary>
+public sealed record UnblockRules
+{
+    public bool Enabled { get; init; }
+    /// <summary>12-07: also checked while the day is being set up (before 「开始」), as soon as the marker shows.</summary>
+    public bool AtSetup { get; init; } = true;
+    public string[] KeepSpecies { get; init; } = Array.Empty<string>();
+}
+
 public sealed record CampaignRules
 {
     public IReadOnlyList<SpeciesDefinition> Species { get; init; } = Array.Empty<SpeciesDefinition>();
@@ -97,6 +146,20 @@ public sealed record CampaignRules
     public Dictionary<string, double[]> Vents { get; init; } = new();
     /// <summary>Reward points per seed (商店：苜蓿 2、灯笼草 3).</summary>
     public Dictionary<string, int> Shop { get; init; } = new();
+
+    /// <summary>The first day a species is sold (折光蕨第 4 天起); from day 1 when not listed.</summary>
+    public Dictionary<string, int> ShopFromDay { get; init; } = new();
+    /// <summary>Seeds that stay in the bag overnight (变异种子、灯笼草种子); the others are counted into points and dropped.</summary>
+    public string[] CarrySeeds { get; init; } = Array.Empty<string>();
+
+    public Dictionary<string,int> SeedsPerPoint { get; init; } = new();
+    public int LampMargin { get; init; }
+    public LampOffer[] AuxiliaryOffers { get; init; } = Array.Empty<LampOffer>();
+    public int SeedPointLimit { get; init; }
+    /// <summary>搬家 (第 7 天起铲子换成搬家); null: the shovel every day.</summary>
+    public RelocationRules? Relocation { get; init; }
+    /// <summary>On a day whose goal is a pane, the bamboo seed only goes on that pane's marker.</summary>
+    public bool BambooOnlyOnMarker { get; init; }
 
     public string DefaultSpecies => Species.Count > 0 ? Species[0].Id : SpeciesIds.Base;
 
@@ -113,5 +176,6 @@ public sealed record CampaignRules
 
 public static class SpeciesIds
 {
-    public const string Base = "alfalfa", Lantern = "lantern", Bamboo = "bamboo", Sun = "sun", Bodhi = "bodhi";
+    public const string Base = "alfalfa", Lantern = "lantern", Bamboo = "bamboo", Sun = "sun", Bodhi = "bodhi",
+        Pansy = "pansy", Fern = "fern";
 }
