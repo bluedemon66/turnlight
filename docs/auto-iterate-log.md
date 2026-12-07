@@ -671,3 +671,8 @@
 - 没验证的：真鼠标的悬停和按下；落叶和水珠长时间看会不会烦；1280×720 以外的窗口；结尾几句旁白压在暗画面上偏暗（default 的「灯被拉了下来。」），原来就有，没动。
 - 测试：构建 0 错误，smoke、ui_v2 过（跑的程序里含同时在做的玩法收尾未提交的改动）。
 - 怎么撤：三样各自把开关改成 false；整笔 `git revert`。嫌慢先关 `dawnDrops`、`dawnGlint`，再把 `ChamberLook.Sunrise` 改成恒 0。
+
+## 最终版：结尾旁白可读（12-07，美术方案对话）
+- 画面下方的旁白（`StoryScene.cs` 的 StoryCaption）字号 24 改 28，加 5 像素深色描边。结尾三句「藤缠住了灯。」「灯被拉了下来。」「光铺满了整个穹顶。」从暗画面到泛白都读得清，两套方案都一样；别的过场也用这个标签，它们压在黑底上，描边看不见，只是字大了一号（没逐个拍）。
+- 图 `docs/ui-mockup/iterate/final/结尾旁白_上default下dawn.png`，`final/ending/` 重拍。构建 0 错误，smoke、ui_v2 过。
+- 怎么撤：`StoryScene.cs` 里那三行改回 `ChamberStyle.Text("StoryCaption", "", 24, ChamberStyle.Cream)` 一行。

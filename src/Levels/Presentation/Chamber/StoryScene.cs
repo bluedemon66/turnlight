@@ -47,7 +47,11 @@ public partial class StoryScene : Control
         _title.VerticalAlignment = VerticalAlignment.Center;
         _title.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_title);
-        _caption = ChamberStyle.Text("StoryCaption", "", 24, ChamberStyle.Cream);
+        // 最终版: one size larger and with a dark line round it, so the ending's three sentences read all the way from
+        // the dark field to the white-out (cream alone sank into both). On the black of the other stories the line is unseen.
+        _caption = ChamberStyle.Text("StoryCaption", "", 28, ChamberStyle.Cream);
+        _caption.AddThemeColorOverride("font_outline_color", new Color(.03f, .04f, .07f, .85f));
+        _caption.AddThemeConstantOverride("outline_size", 5);
         _caption.HorizontalAlignment = HorizontalAlignment.Center;
         _caption.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
         _caption.OffsetTop = -150;
