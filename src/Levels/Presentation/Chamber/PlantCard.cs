@@ -32,34 +32,35 @@ public partial class PlantCard : PanelContainer
         Slot = slot;
         Name = $"Card{slot}";
         MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", ChamberStyle.Box(ChamberStyle.Panel with { A = .86f }, ChamberStyle.Gold));
+        AddThemeStyleboxOverride("panel", ChamberStyle.PanelBox(ChamberStyle.Panel with { A = .86f }, ChamberStyle.Gold));
         var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         box.AddThemeConstantOverride("separation", 4);
         AddChild(box);
 
         var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        head.AddThemeConstantOverride("separation", 0);
+        head.AddThemeConstantOverride("separation", 0);   // the title and state run on as one line
         box.AddChild(head);
-        _title = ChamberStyle.Text("CardTitle", "", 21, ChamberStyle.Cream);
-        _state = ChamberStyle.Text("CardState", "", 21, ChamberStyle.Cream);
+        _title = ChamberStyle.Text("CardTitle", "", ChamberStyle.TitleSize, ChamberStyle.Cream);
+        _state = ChamberStyle.Text("CardState", "", ChamberStyle.TitleSize, ChamberStyle.Cream);
         head.AddChild(_title);
         head.AddChild(_state);
-        head.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
-        _close = SmallButton("Close", "×", 18);
+        // 迭代 6: at least RowGap before the close button (「受光」 used to touch the ×).
+        head.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(ChamberStyle.RowGap, 0), MouseFilter = MouseFilterEnum.Ignore });
+        _close = SmallButton("Close", "×", ChamberStyle.BodySize);
         _close.TooltipText = "关闭信息卡";
         _close.Pressed += () => CloseRequested?.Invoke(Slot);
         head.AddChild(_close);
 
-        _note = ChamberStyle.Text("CardNote", "", 15, ChamberStyle.Muted);
+        _note = ChamberStyle.Text("CardNote", "", ChamberStyle.SmallSize, ChamberStyle.Muted);
         box.AddChild(_note);
         box.AddChild(new HSeparator { Modulate = ChamberStyle.GoldDim, MouseFilter = MouseFilterEnum.Ignore });
         var rows = new VBoxContainer { Name = "Rows", MouseFilter = MouseFilterEnum.Ignore };
         rows.AddThemeConstantOverride("separation", 3);
         box.AddChild(rows);
         _rows = rows;
-        _growth = ChamberStyle.Text("Growth", "", 17, ChamberStyle.Cream);
+        _growth = ChamberStyle.Text("Growth", "", ChamberStyle.BodySize, ChamberStyle.Cream);
         _growthBar = new MeterBar { CustomMinimumSize = new Vector2(0, 6) };
-        _darkness = ChamberStyle.Text("Darkness", "", 17, ChamberStyle.Cream);
+        _darkness = ChamberStyle.Text("Darkness", "", ChamberStyle.BodySize, ChamberStyle.Cream);
         _darkBar = new MeterBar { CustomMinimumSize = new Vector2(0, 6), Fill = ChamberStyle.Cream with { A = .75f } };
         rows.AddChild(_growth);
         rows.AddChild(_growthBar);
@@ -67,18 +68,18 @@ public partial class PlantCard : PanelContainer
         rows.AddChild(_darkness);
         rows.AddChild(_darkBar);
         rows.AddChild(new Control { CustomMinimumSize = new Vector2(0, 2), MouseFilter = MouseFilterEnum.Ignore });
-        _extra = ChamberStyle.Text("CardExtra", "", 15, ChamberStyle.Muted);
+        _extra = ChamberStyle.Text("CardExtra", "", ChamberStyle.SmallSize, ChamberStyle.Muted);
         rows.AddChild(_extra);
 
-        _harvest = SmallButton("Harvest", "", 16);
+        _harvest = SmallButton("Harvest", "", ChamberStyle.SmallSize);
         _harvest.Pressed += () => HarvestRequested?.Invoke(Slot);
         box.AddChild(_harvest);
-        _bud = SmallButton("Bud", "", 16);
+        _bud = SmallButton("Bud", "", ChamberStyle.SmallSize);
         _bud.Pressed += () => BudRequested?.Invoke(Slot);
         box.AddChild(_bud);
         foreach (var (direction, label) in new[] { (BeamDirection.North,"上"), (BeamDirection.South,"下"), (BeamDirection.West,"左"), (BeamDirection.East,"右") })
         {
-            var button = SmallButton(direction.ToString(), label, 16);
+            var button = SmallButton(direction.ToString(), label, ChamberStyle.SmallSize);
             button.Pressed += () => DirectionRequested?.Invoke(Slot, direction);
             _directions.AddChild(button);
         }

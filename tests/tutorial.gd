@@ -3,7 +3,8 @@ extends SceneTree
 ## 第 1 天新手引导、首次提示、图鉴的最小自动检查（12-07）。
 ##   godot --headless --fixed-fps 60 --path . -s tests/tutorial.gd
 ## 带窗口运行（去掉 --headless）时，每一步另存一张图到 docs/ui-mockup/tutorial-1207/。
-const DIRECTORY := "res://docs/ui-mockup/tutorial-1207"
+## 环境变量 TUTORIAL_DIR 可以改输出目录（迭代 6 重拍用）。
+var DIRECTORY := OS.get_environment("TUTORIAL_DIR") if OS.get_environment("TUTORIAL_DIR") != "" else "res://docs/ui-mockup/tutorial-1207"
 var game: Node
 var hud: Control
 var capture := false

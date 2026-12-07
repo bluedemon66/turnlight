@@ -14,6 +14,22 @@ public static class ChamberStyle
     public static readonly Color Panel = new(.025f, .035f, .055f, .74f);
     public static readonly Color Track = new(.13f, .15f, .2f, .9f);
 
+    // 迭代 6: one type scale and one set of spacings for every panel (info card, result card, codex, guide box,
+    // bottom bar, field plates). Display is only for the day's name and the result's title; Title for a panel's
+    // first line; Body for what it says; Small for notes, keys and counters. Before this the panels used
+    // 12 / 14 / 15 / 16 / 17 / 18 / 20 / 21 / 24 / 34 each on their own.
+    public const int DisplaySize = 32, TitleSize = 21, BodySize = 18, SmallSize = 15;
+    /// <summary>Button padding (sides, top and bottom); PadSmall for plates on the field.</summary>
+    public const int PadX = 14, PadY = 6, PadSmall = 10;
+    /// <summary>Panel padding (info card, guide box, journal, codex card, hint box); the result card is wider.</summary>
+    public const int PanelPadX = 18, PanelPadY = 12, ResultPadX = 48, ResultPadY = 24;
+    /// <summary>Space between the rows of a panel, and between the lines of one wrapped text.</summary>
+    public const int RowGap = 8, LineSpacing = 5;
+    /// <summary>Frame and rule width.</summary>
+    public const float Line = 1;
+    /// <summary>The bottom bar: button height, least width, and the gap between buttons.</summary>
+    public const int BarHeight = 42, BarMinWidth = 84, BarGap = 12;
+
     public static readonly Font Serif = new SystemFont
     {
         FontNames = new[] { "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", "serif" },
@@ -38,7 +54,7 @@ public static class ChamberStyle
         return label;
     }
 
-    public static Button Button(string name, string text, int size = 20, bool primary = false)
+    public static Button Button(string name, string text, int size = BodySize, bool primary = false)
     {
         var button = new Button { Name = name, Text = text, FocusMode = Control.FocusModeEnum.None };
         button.AddThemeFontOverride("font", Serif);
@@ -61,8 +77,17 @@ public static class ChamberStyle
         BorderColor = border,
         BorderWidthLeft = width, BorderWidthTop = width, BorderWidthRight = width, BorderWidthBottom = width,
         CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2, CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2,
-        ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 6, ContentMarginBottom = 6,
+        ContentMarginLeft = PadX, ContentMarginRight = PadX, ContentMarginTop = PadY, ContentMarginBottom = PadY,
     };
+
+    /// <summary>迭代 6: the frame of a panel (info card, guide box, journal, codex card): Box with the panel padding.</summary>
+    public static StyleBoxFlat PanelBox(Color fill, Color border, int width = 1)
+    {
+        var box = Box(fill, border, width);
+        box.ContentMarginLeft = box.ContentMarginRight = PanelPadX;
+        box.ContentMarginTop = box.ContentMarginBottom = PanelPadY;
+        return box;
+    }
 
     public static void Place(Control control, float x, float y, float width, float height)
     {

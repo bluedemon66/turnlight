@@ -163,6 +163,11 @@ public partial class FieldOverlay : Control
     public bool Shoveling { get; set; }
     /// <summary>A bud is being given: plants that can take it are outlined.</summary>
     public bool Giving { get; set; }
+    /// <summary>迭代 6: the sun flower the bud comes from (for the preview of what it would do), or -1.</summary>
+    public int GivingFrom { get; set; } = -1;
+    /// <summary>迭代 6: the plates saying what a choice would do (DecisionPreview).</summary>
+    private readonly DecisionPreview _preview = new();
+    public string PreviewTextForTest() => _preview.TextForTest();
     /// <summary>Debug (F3): draw every plant as this art set instead of its own species.</summary>
     public string? Species { get; set; }
     /// <summary>Show the glass panes and their nodes (from the breakthrough phase).</summary>
@@ -245,6 +250,8 @@ public partial class FieldOverlay : Control
         AddChild(_barLayer);
         AddChild(_lettering);
         _lettering.Draw += DrawFieldLabels;
+        _preview.Setup(serif);
+        AddChild(_preview);
         _glowLayer.Draw += DrawGlows;
         _feedback.Setup(serif);
         AddChild(_feedback);
@@ -275,6 +282,7 @@ public partial class FieldOverlay : Control
         _lettering.QueueRedraw();
         SyncLight(sim);
         SyncPlants(sim);
+        BuildPreview(sim);
         QueueRedraw();
         _glowLayer.QueueRedraw();
         _shadowLayer.QueueRedraw();
@@ -395,7 +403,7 @@ public partial class FieldOverlay : Control
 
         if (Giving)
             for (int i = 0; i < sim.SlotCount; i++)
-                if (sim.Slots[i] is { Column: false } || sim.Vines[i] != null)
+                if (sim.AnchorOf(i) == i && GiftTakes(sim, i))
                     foreach (int c in sim.CellsOf(i))
                         Dashed(_view.PitOutline(c, .02f), new Color(1, .86f, .4f, c == Hover ? .95f : .35f), 1.6f);
 
@@ -458,6 +466,20 @@ public partial class FieldOverlay : Control
                 fits &= sim.IsPitEmpty(c) && sim.AllowsSeed(c, SowSpecies);
             }
         foreach (int c in cells) Dashed(_view.PitOutline(c, .02f), fits ? gold with { A = .7f } : ChamberStyle.Warn with { A = .6f }, 1.6f);
+        if (!fits && sim.IsPitEmpty(Hover) && !sim.AllowsSeed(Hover, SowSpecies))
+        {
+            // 迭代 6: a pit this seed may not go into (the marker, or a bamboo off the marker) is crossed out, not just outlined.
+            var pit = _view.PitOutline(Hover, .02f);
+            Dashed(pit, ChamberStyle.Warn, 2.4f);
+            var mid = (pit[0] + pit[2]) * .5f;
+            for (int k = 0; k < 2; k++)
+            {
+                var a = mid + (pit[k] - mid) * .45f;
+                var b = mid + (pit[k + 2] - mid) * .45f;
+                DrawLine(a, b, new Color(0, 0, 0, .5f), 5, true);
+                DrawLine(a, b, ChamberStyle.Warn, 2.2f, true);
+            }
+        }
         if (!fits) return;
         float h = _view.CellPixels(Hover) * PlantSprite.SeedCellFraction;
         var seed = PlantCatalog.Get(PlantInfo.ArtOf(sim, SowSpecies)).Art[PlantSprite.Seed];
@@ -1035,14 +1057,15 @@ public partial class FieldOverlay : Control
         if (view!.Species != art) view.Species = art;
         view.Stretch = 1;
         view.Fit(_view.CellPixels(slot));
-        Light(sim, view, slot, false);
+        Light(sim, view, slot, false, Giving);
         view.Position = _view.Screen(FootCenter(sim, slot, -ChamberView.PitDepth * .55f));
         view.ZIndex = _view.DepthRow(slot);
     }
 
-    private static void Light(LevelSimulation sim, PlantSprite view, int slot, bool column)
+    private static void Light(LevelSimulation sim, PlantSprite view, int slot, bool column, bool dim = false)
     {
-        view.Modulate = Colors.White;
+        // 迭代 6: while a bud is being given, what cannot take it is dimmed (like the untargetable cards of 《Slay the Spire》).
+        view.Modulate = dim ? new Color(.42f, .44f, .5f) : Colors.White;
         // Plants: weaker tiers fall off faster than on the floor, so a plant in a beam stands clearly apart
         // from one in a lantern's or fern's light (strong 1, normal 0.45, weak 0.15).
         // Darkness toward the wilt line drains the plant's colour (蔫、缺光的表现); fog veils it.
@@ -1108,7 +1131,7 @@ public partial class FieldOverlay : Control
             view.DarkSeed = plant.Wilted && plant.Stage == GrowthStage.Seed;
             view.Show(PictureOf(plant), animate: !fresh);
             bool lit = sim.TierOf(slot, sim.Light) >= LightTier.Normal;
-            Light(sim, view, slot, plant.Column);
+            Light(sim, view, slot, plant.Column, Giving && !GiftTakes(sim, slot));
             view.Position = _view.Screen(FootCenter(sim, slot, -ChamberView.PitDepth * .55f));
             view.ZIndex = _view.DepthRow(slot);
             if (_pendingBounce.Remove(slot, out float bounce) && plant.Species != SpeciesIds.Bamboo) ActionFeedback.Bounce(view, bounce);

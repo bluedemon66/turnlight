@@ -123,6 +123,8 @@ public partial class ChamberGame : Node
     public string FernDirectionForTest(int slot) => _game.Slots[slot]?.FernDirection?.ToString() ?? "";
     public int MarkerCellForTest() => _game.MarkerCell;
     public int MovingFromForTest() => _movingFrom;
+    /// <summary>迭代 6: the words of the decision preview plates now shown (DecisionPreview), plates separated by " / ".</summary>
+    public string PreviewTextForTest() => _overlay.PreviewTextForTest();
     public string ShovelTextForTest() => _shovel.Text;
     public int LampTargetSlot() => _game.LampTarget;
     public Vector2 LampPositionForTest() => new(_game.LampPosition.X, _game.LampPosition.Y);
@@ -288,19 +290,19 @@ public partial class ChamberGame : Node
         _points = Add(root, ChamberStyle.Text("Points", "", 15, ChamberStyle.Muted), right - 420, 120, 420, 22);
         _points.HorizontalAlignment = HorizontalAlignment.Right;
 
-        _journalTab = Add(root, ChamberStyle.Button("JournalTab", "实\n验\n日\n志\n›", 18), 0, 290, 38, 150);
+        _journalTab = Add(root, ChamberStyle.Button("JournalTab", "实\n验\n日\n志\n›", ChamberStyle.BodySize), 0, 290, 38, 150);
         _journalTab.Pressed += () => { _journal.Visible = !_journal.Visible; _sound.Play(Sfx.F2); Refresh(); };
         // 12-07: the journal has two pages, the day's log and the codex (JournalPanel.cs).
         _journal = Add(root, BuildJournal(), 46, 150, 404, 450);
         _journalText = _journalPanel.LogText;
 
-        _seeds = Add(root, ChamberStyle.Button("Seeds", "", 20), 40, size.Y - 74, 190, 42);
+        _seeds = Add(root, ChamberStyle.Button("Seeds", ""), 40, size.Y - 74, SeedsWidth, ChamberStyle.BarHeight);
         _seeds.AddThemeConstantOverride("icon_max_width", 26);
         _seeds.Pressed += PressSeeds;
         _seedPicker = Add(root, new HBoxContainer { Name = "SeedPicker", Visible = false }, 40, size.Y - 124, 700, 42);
         _seedPicker.AddThemeConstantOverride("separation", 8);
         // The shovel: same use as the seeds (click it, then click a pit). Placement not designed yet.
-        _shovel = Add(root, ChamberStyle.Button("Shovel", "", 20), 242, size.Y - 74, 150, 42);
+        _shovel = Add(root, ChamberStyle.Button("Shovel", ""), 242, size.Y - 74, ShovelWidth, ChamberStyle.BarHeight);
         _shovel.Pressed += () =>
         {
             _movingFrom = -1;
@@ -312,7 +314,7 @@ public partial class ChamberGame : Node
             if (_shoveling && _game.Relocating) Signal("moveTool");
             Refresh();
         };
-        _shop = Add(root, ChamberStyle.Button("Shop", "商店", 20), 404, size.Y - 74, 82, 42);
+        _shop = Add(root, ChamberStyle.Button("Shop", "商店"), 404, size.Y - 74, ChamberStyle.BarMinWidth, ChamberStyle.BarHeight);
         _shopRow = Add(root, new HBoxContainer { Name = "ShopRow", Visible = false }, 40, size.Y - 124, 0, 42);
         _shop.Pressed += () =>
         {
@@ -328,7 +330,7 @@ public partial class ChamberGame : Node
             string name = PlantInfo.Name(_game, id);
             name = PlantInfo.SeedName(_game, id);
             name = name.EndsWith("种子") ? name[..^2] : name;
-            var buy = ChamberStyle.Button($"Buy_{id}", $"{name} · {price} 点", 18);
+            var buy = ChamberStyle.Button($"Buy_{id}", $"{name} · {price} 点");
             buy.Icon = PlantCatalog.Get(PlantInfo.ArtOf(_game, id)).Icon;
             buy.AddThemeConstantOverride("icon_max_width", 24);
             buy.Pressed += () =>
@@ -343,7 +345,7 @@ public partial class ChamberGame : Node
             };
             _shopRow.AddChild(buy);
         }
-        _buyLamp = ChamberStyle.Button("BuyLamp", "", 18);
+        _buyLamp = ChamberStyle.Button("BuyLamp", "");
         _shopRow.AddChild(_buyLamp);
         _buyLamp.Pressed += () =>
         {
@@ -357,23 +359,27 @@ public partial class ChamberGame : Node
             else if (_game.NextLampOffer is { } offer) Refuse($"奖励点不够，还差 {offer.Price - _game.RewardPoints} 点");
             Refresh();
         };
-        var lamps = Add(root, new HBoxContainer { Name = "LampControls" }, 500, size.Y - 74, 0, 42);
+        var lamps = _lampRow = Add(root, new HBoxContainer { Name = "LampControls" }, 500, size.Y - 74, 0, ChamberStyle.BarHeight);
+        lamps.AddThemeConstantOverride("separation", ChamberStyle.BarGap);
         for (int i = 0; i <= _game.Campaign.AuxiliaryOffers.Length; i++)
         {
             int id = i;
-            var button = ChamberStyle.Button($"Lamp{i}", i == 0 ? "主光" : $"副光 {i}", 16);
+            var button = ChamberStyle.Button($"Lamp{i}", i == 0 ? "主光" : $"副光 {i}");
+            button.CustomMinimumSize = new Vector2(ChamberStyle.BarMinWidth, ChamberStyle.BarHeight);
             button.Pressed += () => { if (_game.TurningActive) { StuckOpening(); return; } _selectedLamp = id; Refresh(); };
             lamps.AddChild(button);
             _lampButtons.Add(button);
         }
         _overlay.LampPressed += id => { if (_game.TurningActive) { StuckOpening(); return; } _selectedLamp = id; Refresh(); };
-        _restart = Add(root, ChamberStyle.Button("Restart", "重来"), right - 82, size.Y - 74, 82, 42);
-        _speed = Add(root, ChamberStyle.Button("Speed", ""), right - 176, size.Y - 74, 82, 42);
-        _pause = Add(root, ChamberStyle.Button("Pause", ""), right - 270, size.Y - 74, 82, 42);
+        // 迭代 6: every button of the bottom bar is BarHeight high, at least BarMinWidth wide, BarGap apart.
+        const int w = ChamberStyle.BarMinWidth, gap = ChamberStyle.BarGap;
+        _restart = Add(root, ChamberStyle.Button("Restart", "重来"), right - w, size.Y - 74, w, ChamberStyle.BarHeight);
+        _speed = Add(root, ChamberStyle.Button("Speed", ""), right - w * 2 - gap, size.Y - 74, w, ChamberStyle.BarHeight);
+        _pause = Add(root, ChamberStyle.Button("Pause", ""), right - w * 3 - gap * 2, size.Y - 74, w, ChamberStyle.BarHeight);
         _pause.Pressed += ToggleClock;
         _speed.Pressed += ChangeSpeed;
         _restart.Pressed += Restart;
-        _hint = Add(root, ChamberStyle.Text("Hint", "", 17, ChamberStyle.Cream with { A = .82f }), size.X * .5f - 320, size.Y - 32, 640, 26);
+        _hint = Add(root, ChamberStyle.Text("Hint", "", ChamberStyle.BodySize, ChamberStyle.Cream with { A = .82f }), size.X * .5f - 320, size.Y - 32, 640, 26);
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
 
         _cardLayer = Add(root, new Control { Name = "Cards", MouseFilter = Control.MouseFilterEnum.Ignore }, 0, 0, size.X, size.Y);
@@ -393,18 +399,17 @@ public partial class ChamberGame : Node
         _resultCard = Add(_result, new PanelContainer { Name = "ResultCard" }, size.X * .5f - 340, size.Y * .5f - 195, 680, 0);
         _resultCard.CustomMinimumSize = new Vector2(680, 0);
         var style = ChamberStyle.Box(new Color(.03f, .04f, .06f, .92f), ChamberStyle.Gold);
-        style.ContentMarginTop = 26;
-        style.ContentMarginBottom = 24;
-        style.ContentMarginLeft = style.ContentMarginRight = 48;
+        style.ContentMarginTop = style.ContentMarginBottom = ChamberStyle.ResultPadY;
+        style.ContentMarginLeft = style.ContentMarginRight = ChamberStyle.ResultPadX;
         _resultCard.AddThemeStyleboxOverride("panel", style);
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 10);
         _resultCard.AddChild(box);
-        _resultTitle = ChamberStyle.Text("ResultTitle", "", 34, ChamberStyle.Cream);
-        _resultLine = ChamberStyle.Text("ResultLine", "", 18, ChamberStyle.Gold);   // the day's own line (data/texts.json)
-        _resultSummary = ChamberStyle.Text("Summary", "", 21, ChamberStyle.Cream);
-        _resultNote = ChamberStyle.Text("ResultNote", "", 16, ChamberStyle.Muted);
-        _resultRecord = ChamberStyle.Text("ResultRecord", "", 18, ChamberStyle.Cream);   // 迭代 1; 迭代 2 moved its rows into the ledger
+        _resultTitle = ChamberStyle.Text("ResultTitle", "", ChamberStyle.DisplaySize, ChamberStyle.Cream);
+        _resultLine = ChamberStyle.Text("ResultLine", "", ChamberStyle.BodySize, ChamberStyle.Gold);   // the day's own line (data/texts.json)
+        _resultSummary = ChamberStyle.Text("Summary", "", ChamberStyle.TitleSize, ChamberStyle.Cream);
+        _resultNote = ChamberStyle.Text("ResultNote", "", ChamberStyle.SmallSize, ChamberStyle.Muted);
+        _resultRecord = ChamberStyle.Text("ResultRecord", "", ChamberStyle.BodySize, ChamberStyle.Cream);   // 迭代 1; 迭代 2 moved its rows into the ledger
         _resultRecord.Visible = false;
         _resultSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _resultNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -430,8 +435,8 @@ public partial class ChamberGame : Node
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         buttons.AddThemeConstantOverride("separation", 28);
         box.AddChild(buttons);
-        _next = ChamberStyle.Button("Next", "", 21, primary: true);
-        _retry = ChamberStyle.Button("Retry", "重开这一天", 21);
+        _next = ChamberStyle.Button("Next", "", ChamberStyle.TitleSize, primary: true);
+        _retry = ChamberStyle.Button("Retry", "重开这一天", ChamberStyle.TitleSize);
         _next.CustomMinimumSize = _retry.CustomMinimumSize = new Vector2(180, 46);
         buttons.AddChild(_next);
         buttons.AddChild(_retry);
@@ -811,7 +816,7 @@ public partial class ChamberGame : Node
         }
         foreach (var id in kinds)
         {
-            var b = ChamberStyle.Button($"Pick_{id}", $"{(id == SpeciesIds.Sun ? PlantInfo.SeedName(_game, id) : PlantInfo.Name(_game, id))} ×{_game.SeedCount(id)}", 18);
+            var b = ChamberStyle.Button($"Pick_{id}", $"{(id == SpeciesIds.Sun ? PlantInfo.SeedName(_game, id) : PlantInfo.Name(_game, id))} ×{_game.SeedCount(id)}");
             b.Icon = PlantCatalog.Get(PlantInfo.ArtOf(_game, id)).Icon;
             b.AddThemeConstantOverride("icon_max_width", 24);
             b.Pressed += () =>
@@ -1202,6 +1207,7 @@ public partial class ChamberGame : Node
         _speed.Text = $"{(_game.TurningActive ? level.TurningSpeed : Speeds[_speedIndex]):0.#}×";
         _points.Text = Experiment || _game.RewardPoints > 0 ? $"奖励点 {_game.RewardPoints}" : "";
         _journalText.Text = JournalText();
+        LayoutBar();
 
         _overlay.Sowing = _sowing && !_paused && !over;
         _overlay.SowSpecies = _sowSpecies;
@@ -1209,6 +1215,7 @@ public partial class ChamberGame : Node
         _overlay.Moving = moving;
         _overlay.MovingFrom = _movingFrom;
         _overlay.Giving = _givingFrom >= 0 && !over;
+        _overlay.GivingFrom = _givingFrom;
         // Pinned cards can cover the next pit. Keep them pinned while the shovel targets the field.
         _cardLayer.Visible = !_overlay.Shoveling;
         long tc = PerfProbe.Start();
@@ -1229,6 +1236,29 @@ public partial class ChamberGame : Node
         PlaySounds();
         PerfProbe.Stop("提示/引导/结算/声音", tc);
         _frame.QueueRedraw();
+    }
+
+    // 迭代 6: the left of the bottom bar. The seeds button used to keep 190 pixels whatever its text, so
+    // 「已选  三色堇 ×3」 ran under the shovel; now each button takes its base width or what its text needs,
+    // and the next one starts BarGap after it. Laid out again only when a text or a visibility changes.
+    private const int SeedsWidth = 190, ShovelWidth = 150;
+    private Control _lampRow = null!;
+    private string _barKey = "";
+
+    private void LayoutBar()
+    {
+        string key = $"{_seeds.Text}|{_seeds.Visible}|{_shovel.Text}|{_shovel.Visible}|{_shop.Visible}|{_lampRow.Visible}|{_lampRow.GetChildCount()}";
+        if (key == _barKey) return;
+        _barKey = key;
+        float x = 40;
+        foreach (var (control, least) in new (Control, float)[] { (_seeds, SeedsWidth), (_shovel, ShovelWidth), (_shop, ChamberStyle.BarMinWidth), (_lampRow, 0) })
+        {
+            if (!control.Visible) continue;
+            float width = Mathf.Max(least, control.GetCombinedMinimumSize().X);
+            control.Position = control.Position with { X = x };
+            control.Size = new Vector2(width, ChamberStyle.BarHeight);
+            x += width + ChamberStyle.BarGap;
+        }
     }
 
     /// <summary>The top right: vitality against its target, or the day's other goal and how far it is.</summary>
@@ -1365,7 +1395,7 @@ public partial class ChamberGame : Node
         else if (_game.TurningActive) _hint.Text = "卡住了";
         else if (_readyToStart) _hint.Text = _game.Level.LampControl ? "点种子再点空坑播种　第一颗种子落地开始计时" : "点「开始」　灯已经转不动了";
         else _hint.Text = _game.Level.LampControl ? "WASD 移光　Q / E 转向" : "灯转不动　点阳光花的花苞送给植物";
-        _frame.HintHalfWidth = ChamberStyle.Serif.GetStringSize(_hint.Text, HorizontalAlignment.Left, -1, 17).X * .5f;
+        _frame.HintHalfWidth = ChamberStyle.Serif.GetStringSize(_hint.Text, HorizontalAlignment.Left, -1, ChamberStyle.BodySize).X * .5f;
     }
 
     private void RefreshResult(bool over)

@@ -36,9 +36,8 @@ public partial class JournalPanel : PanelContainer
         Name = "Journal";
         Visible = false;
         var box = ChamberStyle.Box(new Color(.025f, .035f, .055f, .9f), ChamberStyle.Gold);
-        box.ContentMarginLeft = box.ContentMarginRight = 16;
-        box.ContentMarginTop = 8;
-        box.ContentMarginBottom = 12;
+        box.ContentMarginLeft = box.ContentMarginRight = ChamberStyle.PanelPadX;
+        box.ContentMarginTop = box.ContentMarginBottom = ChamberStyle.PanelPadY;
         AddThemeStyleboxOverride("panel", box);
         var column = new VBoxContainer { Name = "Column" };
         column.AddThemeConstantOverride("separation", 8);
@@ -65,10 +64,10 @@ public partial class JournalPanel : PanelContainer
         var page = new VBoxContainer { Name = "Page", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _scroll.AddChild(page);
 
-        LogText = ChamberStyle.Text("JournalText", "", 16, ChamberStyle.Cream);
+        LogText = ChamberStyle.Text("JournalText", "", ChamberStyle.SmallSize, ChamberStyle.Cream);
         LogText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         LogText.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        LogText.AddThemeConstantOverride("line_spacing", 5);
+        LogText.AddThemeConstantOverride("line_spacing", ChamberStyle.LineSpacing);
         page.AddChild(LogText);
 
         _codex.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -177,7 +176,7 @@ public partial class JournalPanel : PanelContainer
             head.AddThemeConstantOverride("separation", 10);
             if (icon != null)
                 head.AddChild(new TextureRect { Texture = icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(30, 30), MouseFilter = MouseFilterEnum.Ignore });
-            head.AddChild(ChamberStyle.Text("Name", entry.Name, 24, ChamberStyle.Cream));
+            head.AddChild(ChamberStyle.Text("Name", entry.Name, ChamberStyle.TitleSize, ChamberStyle.Cream));
             column.AddChild(head);
         }
         column.AddChild(Wrapped("Line", entry.Line, 16, heading ? ChamberStyle.Gold : ChamberStyle.Cream with { A = .9f }));
@@ -201,7 +200,7 @@ public partial class JournalPanel : PanelContainer
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         label.CustomMinimumSize = new Vector2(120, 0);
-        label.AddThemeConstantOverride("line_spacing", 4);
+        label.AddThemeConstantOverride("line_spacing", ChamberStyle.LineSpacing);
         return label;
     }
 }
@@ -230,9 +229,8 @@ public partial class CodexCard : PanelContainer
         Name = "CodexCard";
         Visible = false;
         var box = ChamberStyle.Box(new Color(.03f, .04f, .06f, .93f), ChamberStyle.Gold);
-        box.ContentMarginLeft = box.ContentMarginRight = 18;
-        box.ContentMarginTop = 10;
-        box.ContentMarginBottom = 14;
+        box.ContentMarginLeft = box.ContentMarginRight = ChamberStyle.PanelPadX;
+        box.ContentMarginTop = box.ContentMarginBottom = ChamberStyle.PanelPadY;
         AddThemeStyleboxOverride("panel", box);
         _column.AddThemeConstantOverride("separation", 8);
         AddChild(_column);

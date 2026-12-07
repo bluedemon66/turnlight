@@ -73,27 +73,26 @@ void fragment() {
         AddChild(_lines);
 
         var box = ChamberStyle.Box(new Color(.03f, .04f, .06f, .95f), ChamberStyle.Gold);
-        box.ContentMarginLeft = box.ContentMarginRight = 18;
-        box.ContentMarginTop = 12;
-        box.ContentMarginBottom = 12;
+        box.ContentMarginLeft = box.ContentMarginRight = ChamberStyle.PanelPadX;
+        box.ContentMarginTop = box.ContentMarginBottom = ChamberStyle.PanelPadY;
         _bubble.AddThemeStyleboxOverride("panel", box);
         _bubble.MouseFilter = MouseFilterEnum.Pass;   // a click on the box counts as 「点任意处」
         AddChild(_bubble);
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 8);
         _bubble.AddChild(column);
-        _counter = ChamberStyle.Text("Counter", "", 12, ChamberStyle.Muted, ChamberStyle.Mono);
+        _counter = ChamberStyle.Text("Counter", "", ChamberStyle.SmallSize, ChamberStyle.Muted, ChamberStyle.Mono);
         column.AddChild(_counter);
-        _text = ChamberStyle.Text("Text", "", 18, ChamberStyle.Cream);
+        _text = ChamberStyle.Text("Text", "", ChamberStyle.BodySize, ChamberStyle.Cream);
         _text.CustomMinimumSize = new Vector2(300, 0);
-        _text.AddThemeConstantOverride("line_spacing", 5);
+        _text.AddThemeConstantOverride("line_spacing", ChamberStyle.LineSpacing);
         column.AddChild(_text);
         var foot = new HBoxContainer();
         foot.AddThemeConstantOverride("separation", 12);
         column.AddChild(foot);
         _choices.AddThemeConstantOverride("separation", 12);
         foot.AddChild(_choices);
-        _click = ChamberStyle.Text("Click", "", 14, ChamberStyle.Muted);
+        _click = ChamberStyle.Text("Click", "", ChamberStyle.SmallSize, ChamberStyle.Muted);
         _click.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         foot.AddChild(_click);
         foot.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
@@ -173,7 +172,7 @@ void fragment() {
             for (int i = 0; choices != null && i < choices.Count; i++)
             {
                 int index = i;
-                var b = ChamberStyle.Button($"Choice{i}", choices[i], 17, primary: i == 0);
+                var b = ChamberStyle.Button($"Choice{i}", choices[i], ChamberStyle.BodySize, primary: i == 0);
                 b.CustomMinimumSize = new Vector2(112, 36);
                 b.Pressed += () => Chosen?.Invoke(index);
                 _choices.AddChild(b);
@@ -247,10 +246,17 @@ void fragment() {
         Vector2 mid = anchor.GetCenter();
         float cy = Mathf.Clamp(mid.Y - size.Y * .5f, top, screen.Y - bottom - size.Y);
         float cx = Mathf.Clamp(mid.X - size.X * .5f, left, screen.X - 40 - size.X);
+        // 迭代 6 (重拍引导时看到 B2 的框压在高亮的光格上): besides the four sides of the first highlight, try
+        // the four sides of all highlights together, so a box never has to sit on one of them.
+        var whole = _quads.Select(Bounds).Aggregate((x, y) => x.Merge(y));
+        float wy = Mathf.Clamp(whole.GetCenter().Y - size.Y * .5f, top, screen.Y - bottom - size.Y);
+        float wx = Mathf.Clamp(whole.GetCenter().X - size.X * .5f, left, screen.X - 40 - size.X);
         var spots = new[]
         {
             new Vector2(anchor.End.X + gap, cy), new Vector2(anchor.Position.X - gap - size.X, cy),
             new Vector2(cx, anchor.End.Y + gap), new Vector2(cx, anchor.Position.Y - gap - size.Y),
+            new Vector2(whole.End.X + gap, wy), new Vector2(whole.Position.X - gap - size.X, wy),
+            new Vector2(wx, whole.End.Y + gap), new Vector2(wx, whole.Position.Y - gap - size.Y),
         };
         Vector2 best = spots[0];
         float bestCost = float.MaxValue;
@@ -312,10 +318,10 @@ public partial class HintLine : PanelContainer
         var box = new StyleBoxFlat
         {
             BgColor = new Color(.03f, .04f, .06f, .88f), BorderColor = ChamberStyle.Gold, BorderWidthLeft = 3,
-            ContentMarginLeft = 18, ContentMarginRight = 20, ContentMarginTop = 9, ContentMarginBottom = 9,
+            ContentMarginLeft = ChamberStyle.PanelPadX, ContentMarginRight = ChamberStyle.PanelPadX, ContentMarginTop = 9, ContentMarginBottom = 9,
         };
         AddThemeStyleboxOverride("panel", box);
-        _label = ChamberStyle.Text("Text", "", 18, ChamberStyle.Cream);
+        _label = ChamberStyle.Text("Text", "", ChamberStyle.BodySize, ChamberStyle.Cream);
         AddChild(_label);
     }
 
