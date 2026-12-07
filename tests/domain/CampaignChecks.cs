@@ -81,7 +81,7 @@ internal static class CampaignChecks
         Check(D.Select(d => d.TargetVitality).Take(7).SequenceEqual(new double[] { 30, 100, 140, 220, 310, 400, 300 }), "vitality targets of days 1 to 7");
         Check(D.All(d => d.Seeds == null || !d.Seeds.ContainsKey(SpeciesIds.Base) && !d.Seeds.ContainsKey(SpeciesIds.Lantern) && !d.Seeds.ContainsKey(SpeciesIds.Sun)),
             "no day hands out alfalfa, lantern or sun seeds");
-        Check(new[] { 2, 3, 2, 2, 2, 2 }.SequenceEqual(D.Take(6).Select(d => d.Seeds![SpeciesIds.Pansy])) && D[3].Seeds![SpeciesIds.Fern] == 1 && D[3].Name == "引光" &&
+        Check(new[] { 2, 3, 2, 2, 2, 2 }.SequenceEqual(D.Take(6).Select(d => d.Seeds![SpeciesIds.Pansy])) && D[3].Seeds![SpeciesIds.Fern] == 1 && D[3].Name == "导光实验" &&
             D[6].Seeds!.Count == 0 && D[8].Seeds!.Count == 0, "pansy seeds on days 1 to 6, the fern on day 4, nothing on days 7 and 9");
         Check(C.Shop.Count == 2 && C.Shop[SpeciesIds.Pansy] == 2 && C.Shop[SpeciesIds.Fern] == 3 && C.ShopFromDay[SpeciesIds.Fern] == 4 &&
             C.SeedsPerPoint[SpeciesIds.Pansy] == 2 && C.SeedsPerPoint[SpeciesIds.Fern] == 1 && C.SeedsPerPoint.Count == 2 &&

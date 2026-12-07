@@ -38,7 +38,7 @@
       ]
     },
     {
-      "id": "sun", "name": "阳光花", "laterName": "阳光花", "art": "sunbloom", "core": true,
+      "id": "sun", "name": "光源母体", "laterName": "阳光花", "art": "sunbloom", "core": true,
       "footprint": [1, 1],
       "vitality": [0, 8, 25, 50],
       "seedsPerSet": 0, "canHarvest": false,

@@ -16,6 +16,11 @@ public partial class JournalPanel : PanelContainer
     public Func<string, bool> Unlocked { get; set; } = _ => true;
     /// <summary>Whether the player has reached a day (points marked fromDay stay hidden until then).</summary>
     public static Func<int, bool> DayReached { get; set; } = _ => true;
+    /// <summary>
+    /// 文案 0.6：codex words that depend on the day — 「{sun}」 is 光源母体 on days 1–6 and 阳光花 from day 7
+    /// (species.json name / laterName).
+    /// </summary>
+    public static Func<string, string> Words { get; set; } = s => s;
     public Func<string?, Texture2D?> IconOf { get; set; } = _ => null;
     public event Action? PageChanged;
 
@@ -130,7 +135,7 @@ public partial class JournalPanel : PanelContainer
     public void Rebuild(bool force = false)
     {
         if (!_onCodex) return;
-        string key = _category + "/" + _open + "/" + Enumerable.Range(1, 12).Count(DayReached) + "/" + string.Join(",", _texts.Codex.Where(e => Unlocked(e.Id)).Select(e => e.Id));
+        string key = _category + "/" + _open + "/" + Enumerable.Range(1, 12).Count(DayReached) + "/" + Words("{sun}") + "/" + string.Join(",", _texts.Codex.Where(e => Unlocked(e.Id)).Select(e => e.Id));
         if (!force && key == _listKey) return;
         _listKey = key;
         foreach (var child in _chips.GetChildren()) { _chips.RemoveChild(child); child.QueueFree(); }
@@ -148,7 +153,7 @@ public partial class JournalPanel : PanelContainer
         foreach (var entry in _texts.Codex.Where(e => e.Category == _category))
         {
             bool known = Unlocked(entry.Id), open = known && entry.Id == _open;
-            var row = TutorialLayer.Quiet($"Entry_{entry.Id}", known ? $"{(open ? "▾" : "▸")}  {entry.Name}" : $"·  {_texts.UnknownText}", 17);
+            var row = TutorialLayer.Quiet($"Entry_{entry.Id}", known ? $"{(open ? "▾" : "▸")}  {Words(entry.Name)}" : $"·  {_texts.UnknownText}", 17);
             row.Alignment = HorizontalAlignment.Left;
             row.Disabled = !known;
             row.AddThemeColorOverride("font_color", open ? ChamberStyle.Gold : ChamberStyle.Cream);
@@ -165,8 +170,11 @@ public partial class JournalPanel : PanelContainer
         }
     }
 
-    /// <summary>One codex entry laid out: (name,) the one-liner, the points, the note.</summary>
-    public static VBoxContainer CodexBody(CodexEntry entry, Texture2D? icon, bool heading)
+    /// <summary>
+    /// One codex entry laid out: (name,) the one-liner, the points, the note, the remark. With <paramref name="intro"/>
+    /// (the card for a new plant, 文案 0.6) an entry that has 「能力」 shows only that and the remark.
+    /// </summary>
+    public static VBoxContainer CodexBody(CodexEntry entry, Texture2D? icon, bool heading, bool intro = false)
     {
         var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         column.AddThemeConstantOverride("separation", 6);
@@ -176,11 +184,13 @@ public partial class JournalPanel : PanelContainer
             head.AddThemeConstantOverride("separation", 10);
             if (icon != null)
                 head.AddChild(new TextureRect { Texture = icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(30, 30), MouseFilter = MouseFilterEnum.Ignore });
-            head.AddChild(ChamberStyle.Text("Name", entry.Name, ChamberStyle.TitleSize, ChamberStyle.Cream));
+            head.AddChild(ChamberStyle.Text("Name", Words(entry.Name), ChamberStyle.TitleSize, ChamberStyle.Cream));
             column.AddChild(head);
         }
-        column.AddChild(Wrapped("Line", entry.Line, 16, heading ? ChamberStyle.Gold : ChamberStyle.Cream with { A = .9f }));
-        foreach (string point in entry.Points.Where(p => DayReached(p.FromDay)).Select(p => p.Text))
+        bool abilities = intro && entry.Intro.Length > 0;
+        if (!abilities && entry.Line.Length > 0)
+            column.AddChild(Wrapped("Line", Words(entry.Line), 16, heading ? ChamberStyle.Gold : ChamberStyle.Cream with { A = .9f }));
+        foreach (string point in (abilities ? entry.Intro : entry.Points).Where(p => DayReached(p.FromDay)).Select(p => Words(p.Text)))
         {
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 8);
@@ -190,7 +200,8 @@ public partial class JournalPanel : PanelContainer
             row.AddChild(Wrapped("Point", point, 15, ChamberStyle.Cream with { A = .86f }));
             column.AddChild(row);
         }
-        if (entry.Note.Length > 0) column.AddChild(Wrapped("Note", "备注　" + entry.Note, 14, ChamberStyle.Muted));
+        if (!abilities && entry.Note.Length > 0) column.AddChild(Wrapped("Note", "备注　" + Words(entry.Note), 14, ChamberStyle.Muted));
+        if (entry.Remark.Length > 0) column.AddChild(Wrapped("Remark", "短评　" + Words(entry.Remark), 14, ChamberStyle.Muted));
         return column;
     }
 
@@ -269,7 +280,7 @@ public partial class CodexCard : PanelContainer
             var (entry, icon) = _waiting.Dequeue();
             _id = entry.Id;
             if (_body != null) { _column.RemoveChild(_body); _body.QueueFree(); }
-            _body = JournalPanel.CodexBody(entry, icon, heading: true);
+            _body = JournalPanel.CodexBody(entry, icon, heading: true, intro: true);
             _body.CustomMinimumSize = new Vector2(300, 0);
             _column.AddChild(_body);
             _left = Seconds;

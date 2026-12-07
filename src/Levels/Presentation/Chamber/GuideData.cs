@@ -131,6 +131,10 @@ public sealed record CodexEntry
     public string Line { get; init; } = "";
     public CodexPoint[] Points { get; init; } = Array.Empty<CodexPoint>();
     public string Note { get; init; } = "";
+    /// <summary>文案 0.6（星彤）：植物的「能力」，新植物第一次出现时的卡片上只显示它和短评（图鉴页显示档案和机制）。</summary>
+    public CodexPoint[] Intro { get; init; } = Array.Empty<CodexPoint>();
+    /// <summary>文案 0.6（星彤）：植物的「短评」。</summary>
+    public string Remark { get; init; } = "";
     public bool Popup { get; init; } = true;
     public GuideTrigger When { get; init; } = new();
 }

@@ -91,6 +91,8 @@ public partial class ChamberGame
             IconOf = species => species == null ? null : PlantCatalog.Get(PlantInfo.ArtOf(_game, species)).Icon,
         };
         JournalPanel.DayReached = day => !_guided || day <= 1 || Enumerable.Range(day, 20).Any(d => _progress.Has("day:" + d));
+        // 文案 0.6（星彤）：第 1～6 天叫「光源母体」，第 7 天起叫「阳光花」（species.json 的 name / laterName）。
+        JournalPanel.Words = s => s.Contains("{sun}") && _game?.Level != null ? s.Replace("{sun}", PlantInfo.Name(_game, SpeciesIds.Sun)) : s;
         _journalPanel.Setup(_texts);
         _journalPanel.PageChanged += () => _sound.Play(Sfx.F2);
         return _journalPanel;
