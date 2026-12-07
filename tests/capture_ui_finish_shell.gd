@@ -105,7 +105,7 @@ func _run() -> void:
 	game.call("AdvanceForTest", 15.0)
 	game.call("PressEscapeForTest")
 	await _frames(3)
-	if not _check(game.call("MenuShownForTest") and game.call("ClockRunsForTest") and game.call("MenuStateForTest") == "监控没有中断，时间照常在走。", "day 8: the menu opens, the clock keeps running"):
+	if not _check(game.call("MenuShownForTest") and game.call("ClockRunsForTest") and game.call("MenuStateForTest") == "没有人会来按下暂停，时间照常在走。", "day 8: the menu opens, the clock keeps running"):
 		return
 	await _capture("pause-d08.png")
 	game.call("PressEscapeForTest")
@@ -123,7 +123,7 @@ func _run() -> void:
 		return
 	game.call("SkipStoryForTest")
 	await _wait(capture, 1.0)
-	if not _check(game.call("StoryCaptionForTest").begins_with("监控记录 · 第 12 天"), "the first line after the ending"):
+	if not _check(game.call("StoryCaptionForTest").begins_with("植物日记 · 第 12 天"), "the first line after the ending"):
 		return
 	await _capture("ending-1.png")
 	game.call("SkipStoryForTest")

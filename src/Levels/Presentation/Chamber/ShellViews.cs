@@ -307,7 +307,9 @@ public partial class SettingsPanel : Control
         Volume("音效", () => _settings.Effects, v => _settings.Effects = v);
         Choice("画质", new[] { ("auto", "自动"), ("high", "高"), ("medium", "中"), ("low", "低") }, () => _settings.Quality, v => _settings.Quality = v);
         // 迭代 10: 画面方案 (ChamberLook). Empty in the file means camera-levels.json's interface.look, shown as the one in use.
-        Choice("画面方案", new[] { ("default", "默认"), ("paper", "纸上记录"), ("dawn", "温室清晨"), ("feed", "夜视监控") },
+        // 12-07: only 默认 and 温室清晨 are offered. paper / feed stay in ChamberLook and still work when written by
+        // hand in camera-levels.json (interface.look); to offer them again, add ("paper", "纸上记录"), ("feed", "夜视监控") here.
+        Choice("画面方案", new[] { ("default", "默认"), ("dawn", "温室清晨") },
             () => _settings.Look is { Length: > 0 } look ? look : ChamberLook.Key(ChamberLook.Current), v => _settings.Look = v);
         Choice("画面", new[] { ("full", "全屏"), ("window", "窗口") }, () => _settings.Fullscreen ? "full" : "window", v => _settings.Fullscreen = v == "full");
         Switch("新手引导", () => _settings.Tutorial, v => _settings.Tutorial = v);
