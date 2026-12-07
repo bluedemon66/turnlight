@@ -48,7 +48,7 @@ internal sealed class PlayBot
 
     public void Think(LevelSimulation sim, double t)
     {
-        if (sim.Level.Number != _day || t <= 0) { _day = sim.Level.Number; _next = _nextBud = 0; _parked = false; }
+        if (sim.Level.Number != _day || t <= 0) { _day = sim.Level.Number; _next = _nextBud = _nextMove = 0; _parked = false; }
         string? focus = sim.Level.Number == 6 ? SpeciesIds.Sun : sim.Level.Seeds?.Keys.FirstOrDefault(k => k is SpeciesIds.Bamboo or SpeciesIds.Bodhi);
         while (sim.TryBuyLamp()) { }
         FreeMarker(sim);
@@ -63,6 +63,38 @@ internal sealed class PlayBot
         }
         else if (t >= _next) _next = t + Style.Think;
         GiveBuds(sim, t);
+        if (Relocations) Relocate(sim, t);
+    }
+
+    /// <summary>迭代 11: from day 7 the bot also moves (搬家), the day's main verb; off by default for the old tests.</summary>
+    public bool Relocations { get; init; }
+
+    /// <summary>迭代 11 (stats only): every bud to the day's bamboo or vine, to see how fast a pane can go at all.</summary>
+    public bool Rush { get; init; }
+    private double _nextMove;
+
+    /// <summary>
+    /// 搬家 (迭代 11): every 3 s at most, the plant going darkest in an unlit cell (darkness 45 up, not the sun flower,
+    /// not the day's bamboo, not a lantern) moves to the best lit free cell, if that costs no more than the points
+    /// minus 2 kept; lit means normal light or better and no fog there.
+    /// </summary>
+    private void Relocate(LevelSimulation sim, double t)
+    {
+        if (!sim.Relocating || t < _nextMove) return;
+        int from = Enumerable.Range(0, sim.SlotCount).Where(i => sim.Slots[i] is { Column: false } p && p.Species is not (SpeciesIds.Sun or SpeciesIds.Lantern or SpeciesIds.Bamboo) &&
+                p.Darkness >= 45 && sim.LightAt(i) == LightTier.None && sim.CanRelocate(i))
+            .OrderByDescending(i => sim.Slots[i]!.Darkness).FirstOrDefault(-1);
+        if (from < 0) return;
+        int to = sim.RelocateCost > sim.RewardPoints - 2 ? -1 : Enumerable.Range(0, sim.SlotCount)
+            .Where(c => sim.CanRelocateTo(from, c) && !sim.IsReserved(c) && sim.LightAt(c) >= LightTier.Normal && !sim.IsFogged(c))
+            .OrderByDescending(c => (int)sim.LightAt(c)).FirstOrDefault(-1);
+        if (to >= 0 && sim.TryRelocate(from, to)) { _nextMove = t + 3; return; }
+        // No free lit cell: swap with the lit plant that has had the least dark (it takes its turn in the dark).
+        if (sim.SwapCost > sim.RewardPoints - 2) return;
+        int with = Enumerable.Range(0, sim.SlotCount).Where(c => c != from && sim.Slots[c] is { Column: false, Darkness: < 15 } p &&
+                p.Species is not (SpeciesIds.Sun or SpeciesIds.Lantern or SpeciesIds.Bamboo) && sim.LightAt(c) >= LightTier.Normal && !sim.IsFogged(c) && sim.CanSwap(from, c))
+            .OrderBy(c => sim.Slots[c]!.Darkness).FirstOrDefault(-1);
+        if (with >= 0 && sim.TrySwap(from, with)) _nextMove = t + 3;
     }
 
     private static int Count(LevelSimulation sim) => sim.Slots.Count(p => p != null);
@@ -145,6 +177,11 @@ internal sealed class PlayBot
     private static void Sow(LevelSimulation sim, int cap)
     {
         bool fixedLamp = !sim.Level.LampControl;
+        // 迭代 11: when the shop sells lantern seeds, buy one (keeping 2 points) for a dark cell with three plants around it.
+        if (sim.IsSold(SpeciesIds.Lantern) && sim.SeedCount(SpeciesIds.Lantern) == 0 && sim.Campaign.Shop.TryGetValue(SpeciesIds.Lantern, out int lanternPrice) &&
+            sim.RewardPoints >= lanternPrice + 2 &&
+            Enumerable.Range(0, sim.SlotCount).Any(s => sim.IsPitEmpty(s) && !sim.IsReserved(s) && sim.LightAt(s) < LightTier.Normal && Neighbours(sim, s) >= 3))
+            sim.TryBuySeed(SpeciesIds.Lantern);
         if (fixedLamp && sim.SeedCount(Basic) == 0 && Enumerable.Range(0, sim.SlotCount).Any(i => sim.IsPitEmpty(i) && !sim.IsReserved(i) && sim.LightAt(i) >= LightTier.Normal) && !sim.TryBuySeed(Basic))
         {
             int donor = Enumerable.Range(0, sim.SlotCount).Where(i => sim.CanHarvest(i) && sim.LightAt(i) == LightTier.None && sim.Slots[i]!.Species != SpeciesIds.Fern)
@@ -380,16 +417,19 @@ internal sealed class PlayBot
             .OrderByDescending(i => sim.Slots[i]!.Darkness).FirstOrDefault(-1);
 
         bool late = false, spare = true;
-        if (todayPlant != null && vine < 0)
+        if (todayPlant != null)
         {
+            // 迭代 11: the vine too (it used to be left out, so on day 12 the lanterns could take every bud for
+            // ever and the vine stood one node short of the lamp until the 400 s cut-off).
             var def = sim.Campaign.Get(todayPlant.Species);
-            var pane = sim.Campaign.Panes.First(p => p.Id == todayPlant.Pane);
-            double todo = (pane.Nodes - todayPlant.Nodes) * (def.Trait(TraitTypes.Jointing)?["growthPerNode", 20] ?? 20) - todayPlant.Growth;
+            int goal = vine >= 0 ? sim.VineCap(today) : sim.Campaign.Panes.First(p => p.Id == todayPlant.Pane).Nodes;
+            double todo = (goal - todayPlant.Nodes) * ((def.Trait(TraitTypes.Jointing) ?? def.Trait(TraitTypes.Climb))?["growthPerNode", 20] ?? 20) - todayPlant.Growth;
             for (var stage = todayPlant.Stage; stage < def.TopStage; stage++) todo += def.Growth(rules, stage);
-            double left = sim.RemainingSeconds;
+            // Day 12 has no clock: plan to reach the lamp by about 90 s, after that every bud goes to the vine.
+            double left = sim.Level.Unlimited ? Math.Max(5, 90 - sim.ElapsedSeconds) : sim.RemainingSeconds;
             todo -= sim.LightAt(today) switch { LightTier.Strong => rules.LightGrowthPerSecond, LightTier.Normal => rules.NormalGrowthPerSecond, _ => 0 } * left;
             double budsNeeded = todo / rules.BudGrowth, budsComing = giver.Buds + left * budsPerSecond;
-            late = budsNeeded >= budsComing - 2;
+            late = Rush || budsNeeded >= budsComing - 2;
             spare = budsNeeded < budsComing - 2 - 4;   // the bamboo's buds first, four to spare, then the lantern
         }
 

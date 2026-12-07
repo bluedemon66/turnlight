@@ -884,7 +884,7 @@ internal static class CampaignChecks
     }
 
     /// <summary>What a lost day looked like at its end.</summary>
-    private static string Why(LevelSimulation sim)
+    internal static string Why(LevelSimulation sim)
     {
         int marker = sim.MarkerCell;
         string bamboo = string.Join(" ", sim.Slots.Where(p => p is { Species: SpeciesIds.Bamboo, Column: false } && p.Day == sim.Level.Number).Select(p => $"竹 {p!.Stage} {p.Nodes} 节 黑暗 {p.Darkness:0}"));

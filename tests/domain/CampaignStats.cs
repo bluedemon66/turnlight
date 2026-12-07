@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using OneBeam.Levels.Domain;
+
+/// <summary>
+/// 迭代 11：12 天的节奏和难度统计（只跑规则层）。每种打法 STATS_GAMES 局（默认 12）连打 12 天，
+/// 每天记：输赢、生机、完成时刻、死亡、奖励点（开局 / 得 / 花 / 剩）、花苞（结 / 送给谁 / 变种子）、
+/// 搬家和交换、有效操作（播种、收割、送花苞、搬家、买、移灯转灯、副光、折光蕨转向）。
+/// 运行：STATS=1 dotnet run（可加 STATS_GAMES、STATS_OUT=输出文件）。
+/// </summary>
+internal static class CampaignStats
+{
+    internal sealed class DayStat
+    {
+        public int Day; public bool Won; public double Vitality, Seconds;
+        public int Deaths, PointsStart, PointsEarned, PointsEnd, SeedsBought, LampsBought;
+        public int BudsMade, BudsToSeeds, BudsLeft, Moves, Swaps;
+        public int Sow, Harvest, BudGiven, LampActs, AuxActs, FernActs;
+        public Dictionary<string, int> BudTo = new();
+        public string Why = "";
+        public int Effective => Sow + Harvest + BudGiven + Moves + SeedsBought + LampsBought + LampActs + AuxActs + FernActs;
+        public int Hands => Sow + Harvest + BudGiven + Moves + SeedsBought + LampsBought + FernActs;   // without lamp aiming
+    }
+
+    public static void Run(GrowthRules rules, CampaignRules campaign, LevelDefinition[] days, int grid)
+    {
+        int games = int.TryParse(Environment.GetEnvironmentVariable("STATS_GAMES"), out int g) && g > 0 ? g : 12;
+        if (Environment.GetEnvironmentVariable("STATS_DAY12") == "1") { DayTwelve(rules, campaign, days, grid, games); return; }
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var all = new Dictionary<BotStyle, List<List<DayStat>>>();
+        string only = Environment.GetEnvironmentVariable("STATS_STYLES") ?? "";
+        foreach (var style in BotStyle.All)
+            all[style] = only.Length > 0 && !only.Contains(style.Name) ? new List<List<DayStat>>() : Enumerable.Range(1, games).Select(seed => Campaign(rules, campaign, days, grid, style, seed)).ToList();
+        var report = Report(all, days, campaign, games, watch.Elapsed.TotalSeconds);
+        string? path = Environment.GetEnvironmentVariable("STATS_OUT");
+        if (!string.IsNullOrEmpty(path)) System.IO.File.WriteAllText(path, report, new UTF8Encoding(false));
+        Console.WriteLine(report);
+    }
+
+    private static List<DayStat> Campaign(GrowthRules rules, CampaignRules campaign, LevelDefinition[] days, int grid, BotStyle style, int seed)
+    {
+        var sim = new LevelSimulation(rules, days[0], grid, campaign, campaignSeed: seed);
+        var bot = new PlayBot(style) { Relocations = Environment.GetEnvironmentVariable("STATS_MOVES") != "0", Rush = Environment.GetEnvironmentVariable("STATS_RUSH") == "1" };
+        var list = new List<DayStat>();
+        int maxDay = int.TryParse(Environment.GetEnvironmentVariable("STATS_MAXDAY"), out int m) && m > 0 ? m : 12;
+        foreach (var day in days.Where(d => d.Number <= maxDay))
+        {
+            if (day.Number > 1 && !sim.TryStartNext(day)) break;
+            sim.TakeEvents();
+            var s = new DayStat { Day = day.Number, PointsStart = sim.RewardPoints };
+            sim.StartTurning();
+            if (sim.TurningActive) { sim.AdvanceTurning(sim.Level.TurningTimeout); sim.FinishTurning(); }
+            int lampTarget = sim.LampTarget; var dir = sim.Direction;
+            var aux = sim.Auxiliary.Select(a => a.Target).ToList();
+            int auxStart = aux.Count;
+            var ferns = Enumerable.Range(0, sim.SlotCount).Select(i => sim.Slots[i]?.FernDirection).ToArray();
+            for (double t = 0; sim.Status == LevelRunStatus.Playing && t < 400; t += .05)
+            {
+                bot.Think(sim, t);
+                if (sim.LampTarget != lampTarget || sim.Direction != dir) { s.LampActs++; lampTarget = sim.LampTarget; dir = sim.Direction; }
+                for (int j = 0; j < sim.Auxiliary.Count; j++)
+                {
+                    if (j >= aux.Count) { aux.Add(sim.Auxiliary[j].Target); continue; }
+                    if (sim.Auxiliary[j].Target != aux[j]) { s.AuxActs++; aux[j] = sim.Auxiliary[j].Target; }
+                }
+                for (int i = 0; i < sim.SlotCount; i++)
+                {
+                    var f = sim.Slots[i]?.FernDirection;
+                    if (f != ferns[i]) { if (f != null && sim.Slots[i]!.Species == SpeciesIds.Fern && ferns[i] != null) s.FernActs++; ferns[i] = f; }
+                }
+                sim.Advance(.05);
+                Count(sim, s);
+            }
+            Count(sim, s);
+            s.Won = sim.Status == LevelRunStatus.Won;
+            s.Vitality = sim.Vitality; s.Seconds = sim.ElapsedSeconds;
+            s.Deaths = sim.DeathsToday.Count + sim.OpeningDeaths;
+            s.PointsEnd = sim.RewardPoints;
+            s.LampsBought = sim.Auxiliary.Count - auxStart;
+            s.Moves = sim.MovesToday - s.Swaps;
+            if (!s.Won)
+            {
+                int col = Enumerable.Range(0, sim.SlotCount).FirstOrDefault(i => sim.Vines[i] != null, -1);
+                s.Why = CampaignChecks.Why(sim) + (col < 0 ? "" : $"；藤在 {col}（上限 {sim.VineCap(col)} 节，光 {sim.LightAt(col)}）") + "；花苞送 " + string.Join(" ", s.BudTo.Select(p => $"{Name(p.Key)} {p.Value}"));
+            }
+            list.Add(s);
+            if (!s.Won) break;
+        }
+        return list;
+    }
+
+    private static void Count(LevelSimulation sim, DayStat s)
+    {
+        int moved = 0;
+        foreach (var e in sim.TakeEvents())
+            switch (e.Kind)
+            {
+                case LevelEventKind.Planted: s.Sow++; break;
+                case LevelEventKind.Harvested: s.Harvest++; break;
+                case LevelEventKind.BudGiven:
+                    s.BudGiven++;
+                    string to = e.Species ?? "?";
+                    s.BudTo[to] = s.BudTo.GetValueOrDefault(to) + 1;
+                    break;
+                case LevelEventKind.BudMade: s.BudsMade++; break;
+                case LevelEventKind.BudsBecameSeeds: s.BudsToSeeds += e.Value; s.BudsLeft += e.Extra; break;
+                case LevelEventKind.SeedBought: s.SeedsBought++; break;
+                case LevelEventKind.RewardEarned: s.PointsEarned += e.Value; break;
+                case LevelEventKind.Moved: moved++; break;
+            }
+        // A swap is two Moved events in one call; a relocation one.
+        if (moved >= 2) s.Swaps += moved / 2;
+    }
+
+    /// <summary>第 12 天从它自己的开局（campaign_days 的做法）打 games 局，每种打法：多久缠上灯、藤什么时候种下、花苞去向。</summary>
+    private static void DayTwelve(GrowthRules rules, CampaignRules campaign, LevelDefinition[] days, int grid, int games)
+    {
+        var day = days[11];
+        foreach (var style in BotStyle.All.Where(s => !s.Park))
+            for (int seed = 1; seed <= games; seed++)
+            {
+                var sim = new LevelSimulation(rules, day, grid, campaign, campaignSeed: seed);
+                sim.StartDay(day);
+                var bot = new PlayBot(style) { Relocations = Environment.GetEnvironmentVariable("STATS_MOVES") != "0", Rush = Environment.GetEnvironmentVariable("STATS_RUSH") == "1" };
+                sim.StartTurning();
+                if (sim.TurningActive) { sim.AdvanceTurning(sim.Level.TurningTimeout); sim.FinishTurning(); }
+                double planted = -1; var to = new Dictionary<string, int>(); int made = 0;
+                double t = 0;
+                for (; sim.Status == LevelRunStatus.Playing && t < 400; t += .05)
+                {
+                    bot.Think(sim, t);
+                    sim.Advance(.05);
+                    foreach (var e in sim.TakeEvents())
+                    {
+                        if (e.Kind == LevelEventKind.Planted && e.Species == SpeciesIds.Bodhi && planted < 0) planted = sim.ElapsedSeconds;
+                        if (e.Kind == LevelEventKind.BudGiven) to[e.Species ?? "?"] = to.GetValueOrDefault(e.Species ?? "?") + 1;
+                        if (e.Kind == LevelEventKind.BudMade) made++;
+                    }
+                }
+                int col = Enumerable.Range(0, sim.SlotCount).FirstOrDefault(i => sim.Vines[i] != null, -1);
+                string vine = col < 0 ? "没有藤" : $"藤 {sim.Vines[col]!.Stage} {sim.Vines[col]!.Nodes}/{sim.VineCap(col)} 节 黑暗 {sim.Vines[col]!.Darkness:0} 在 {col}";
+                Console.WriteLine($"{style.Name} #{seed}: {sim.Status} {sim.ElapsedSeconds:0} 秒；种藤 {planted:0.0} 秒；{vine}；结 {made}；送 " + string.Join(" ", to.Select(p => $"{Name(p.Key)} {p.Value}")) + (sim.Status == LevelRunStatus.Won ? "" : "；" + CampaignChecks.Why(sim)));
+            }
+    }
+
+    // ---- The report -----------------------------------------------------------------------------
+
+    private static string Report(Dictionary<BotStyle, List<List<DayStat>>> all, LevelDefinition[] days, CampaignRules campaign, int games, double seconds)
+    {
+        var o = new StringBuilder();
+        o.AppendLine($"每种打法 {games} 局连打 12 天（战役种子 1～{games}），规则层，{seconds:0} 秒跑完。");
+        o.AppendLine();
+        o.AppendLine("## 1. 通过率和成绩");
+        o.AppendLine();
+        o.AppendLine("生机日：最低 / 中位 / 最高（目标）；破顶、缠灯日：赢的那几局完成时刻 最早 / 中位 / 最晚（秒，上限）。「过 a/b」：到了这一天的 b 局里过了 a 局。");
+        o.AppendLine();
+        o.AppendLine("| 天 | 目标 | " + string.Join(" | ", BotStyle.All.Select(s => s.Name)) + " |");
+        o.AppendLine("| --- | --- |" + string.Concat(BotStyle.All.Select(_ => " --- |")));
+        foreach (var day in days)
+        {
+            bool timed = Timed(day);
+            string target = timed ? (day.Unlimited ? "缠灯" : $"破顶 {campaign.Panes.First(p => p.Id == day.Goal.All.First(c => c.Type == Conditions.BreakPane).Pane).Nodes} 节（{day.DurationSeconds:0} 秒）") : day.TargetVitality.ToString("0");
+            var cells = BotStyle.All.Select(style =>
+            {
+                var r = Of(all[style], day.Number);
+                if (r.Count == 0) return "—";
+                int won = r.Count(x => x.Won);
+                var v = (timed ? r.Where(x => x.Won).Select(x => x.Seconds) : r.Select(x => x.Vitality)).OrderBy(x => x).ToList();
+                string text = v.Count == 0 ? "" : $"{v[0]:0} / {v[v.Count / 2]:0} / {v[^1]:0}";
+                return $"{text}　过 {won}/{r.Count}";
+            });
+            o.AppendLine($"| {day.Number} | {target} | " + string.Join(" | ", cells) + " |");
+        }
+        o.AppendLine();
+        o.AppendLine("余量（生机日，最低值 ÷ 目标 − 1，四种会转灯的打法合起来）：");
+        o.AppendLine();
+        foreach (var day in days.Where(d => !Timed(d)))
+        {
+            var r = BotStyle.All.Where(s => !s.Park).SelectMany(s => Of(all[s], day.Number)).ToList();
+            if (r.Count == 0) continue;
+            var v = r.Select(x => x.Vitality).OrderBy(x => x).ToList();
+            o.AppendLine($"- 第 {day.Number} 天：最低 {v[0]:0}（{v[0] / day.TargetVitality - 1:+0%;-0%}），下四分位 {v[v.Count / 4]:0}，中位 {v[v.Count / 2]:0}（{v[v.Count / 2] / day.TargetVitality - 1:+0%;-0%}）");
+        }
+        o.AppendLine();
+
+        o.AppendLine("## 2. 每天平均（四种会转灯的打法合起来，只算到了这一天的局）");
+        o.AppendLine();
+        o.AppendLine("| 天 | 局数 | 死亡 | 点：开局 | 得 | 花 | 剩 | 买种子 | 买副光 | 花苞：结 | 送出 | 变种子 | 搬家 | 交换 | 有效操作/分 | 不含移灯/分 |");
+        o.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+        foreach (var day in days)
+        {
+            var r = BotStyle.All.Where(s => !s.Park).SelectMany(s => Of(all[s], day.Number)).ToList();
+            if (r.Count == 0) continue;
+            double A(Func<DayStat, double> f) => r.Average(f);
+            double minutes = r.Average(x => x.Seconds) / 60;
+            o.AppendLine($"| {day.Number} | {r.Count} | {A(x => x.Deaths):0.0} | {A(x => x.PointsStart):0.0} | {A(x => x.PointsEarned):0.0} | {A(x => x.PointsStart + x.PointsEarned - x.PointsEnd):0.0} | {A(x => x.PointsEnd):0.0} | {A(x => x.SeedsBought):0.0} | {A(x => x.LampsBought):0.0} | {A(x => x.BudsMade):0.0} | {A(x => x.BudGiven):0.0} | {A(x => x.BudsToSeeds):0.0} | {A(x => x.Moves):0.0} | {A(x => x.Swaps):0.0} | {r.Average(x => x.Effective / (x.Seconds / 60)):0.0} | {r.Average(x => x.Hands / (x.Seconds / 60)):0.0} |");
+        }
+        o.AppendLine();
+        o.AppendLine("花苞送给了谁（第 6 天起，四种打法合计次数）：");
+        o.AppendLine();
+        foreach (var day in days.Where(d => d.Number >= 6))
+        {
+            var r = BotStyle.All.Where(s => !s.Park).SelectMany(s => Of(all[s], day.Number)).ToList();
+            var to = new Dictionary<string, int>();
+            foreach (var x in r) foreach (var (k, v) in x.BudTo) to[k] = to.GetValueOrDefault(k) + v;
+            if (to.Count > 0) o.AppendLine($"- 第 {day.Number} 天：" + string.Join("，", to.OrderByDescending(p => p.Value).Select(p => $"{Name(p.Key)} {p.Value}")));
+        }
+        o.AppendLine();
+
+        o.AppendLine("## 3. 输掉的局");
+        o.AppendLine();
+        foreach (var style in BotStyle.All)
+            for (int k = 0; k < all[style].Count; k++)
+            {
+                var last = all[style][k].LastOrDefault();
+                if (last == null || last.Won) continue;
+                if (style.Park && last.Day == 2) continue;
+                o.AppendLine($"- {style.Name} #{k + 1} 第 {last.Day} 天：生机 {last.Vitality:0}；{last.Why}");
+            }
+        var parked = all[BotStyle.Parked].Select(g => g.FirstOrDefault(r => r.Day == 2)).Where(r => r != null).ToList();
+        o.AppendLine($"- 停灯第 2 天：{parked.Count(r => !r!.Won)}/{parked.Count} 局输（生机 {string.Join("、", parked.Select(r => r!.Vitality.ToString("0")).Distinct())}，目标 {days[1].TargetVitality:0}）");
+        return o.ToString();
+    }
+
+    private static string Name(string id) => id switch
+    {
+        SpeciesIds.Pansy => "三色堇", SpeciesIds.Bamboo => "窜天竹", SpeciesIds.Lantern => "灯笼草", SpeciesIds.Fern => "折光蕨",
+        SpeciesIds.Bodhi => "菩提藤", SpeciesIds.Sun => "阳光花", _ => id
+    };
+
+    private static bool Timed(LevelDefinition day) => day.Unlimited || day.Goal.All.Any(c => c.Type == Conditions.BreakPane);
+
+    private static List<DayStat> Of(List<List<DayStat>> games, int day) =>
+        games.Select(g => g.FirstOrDefault(r => r.Day == day)).Where(r => r != null).Select(r => r!).ToList();
+}

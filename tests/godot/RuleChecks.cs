@@ -26,4 +26,13 @@ public partial class RuleChecks : Node
             return 1;
         }
     }
+
+    /// <summary>迭代 11：12 天的节奏和难度统计（tests/iterate11_stats.gd）。</summary>
+    public int RunStats(string dataDir)
+    {
+        TestData.Dir = dataDir;
+        var loaded = StandardLevelChecks.Load();
+        CampaignStats.Run(loaded.Rules, loaded.Campaign, loaded.Days, loaded.GridSize);
+        return 0;
+    }
 }

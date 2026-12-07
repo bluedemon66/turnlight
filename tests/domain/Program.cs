@@ -14,6 +14,12 @@ internal static class Program
     {
         try
         {
+            if (Environment.GetEnvironmentVariable("STATS") == "1")
+            {
+                var loaded = StandardLevelChecks.Load();
+                CampaignStats.Run(loaded.Rules, loaded.Campaign, loaded.Days, loaded.GridSize);
+                return 0;
+            }
             SowingAndHarvest();
             SupportUsesStepStart();
             BambooAndExtinction();
