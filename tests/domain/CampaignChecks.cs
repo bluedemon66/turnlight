@@ -536,7 +536,10 @@ internal static class CampaignChecks
             "day 3: no fern yet; lantern, sun and alfalfa seeds are never sold");
         shop = Start(D[3] with { Opening = D[3].Opening! with { Points = 10 } });
         Check(shop.IsSold(SpeciesIds.Fern) && shop.TryBuySeed(SpeciesIds.Fern) && shop.RewardPoints == 7 && shop.SeedCount(SpeciesIds.Fern) == 2, "from day 4 a fern seed costs 3 points");
-        Check(D.Skip(5).All(d => d.Rewards == null), "no pass or task rewards from day 6 on");
+        // 迭代 12 (iteration branch only, not in 飞书): days 10 and 11 carry one optional task, 「破顶前没有植株死亡」.
+        Check(D.Skip(5).All(d => d.Rewards == null || (d.Number is 10 or 11 && d.Rewards.Pass == 0 &&
+                d.Rewards.Tasks.All(t => t.Type == Conditions.NoDeaths))),
+            "no pass rewards from day 6 on; the only tasks are days 10 and 11's no-death task");
     }
 
     private static void PlantLightChecks()

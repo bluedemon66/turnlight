@@ -142,16 +142,20 @@ public sealed class FogPressure : IPressure
 {
     private readonly LevelDefinition _day;
     private readonly int _size;
-    private readonly int _durationSeed = Random.Shared.Next();
+    // 迭代 12: from the campaign seed (and the day), so a test with a fixed campaign seed sees the same fog. A real
+    // campaign's seed is itself random (LevelSimulation), so fog still differs from one run to the next. Not
+    // HashCode.Combine below: .NET seeds that per process, so even a fixed seed gave other durations each run.
+    private readonly int _durationSeed;
     private readonly Dictionary<(FogDefinition, int), (double X, double Y, string? Vent, double End)> _sources = new();
     private readonly List<PressureArea> _areas = new();
     private readonly Dictionary<int,double> _covered = new();
     public double DarkMultiplier(int cell) => _covered.GetValueOrDefault(cell, 1);
 
-    public FogPressure(LevelDefinition day, int gridSize)
+    public FogPressure(LevelDefinition day, int gridSize, int? durationSeed = null)
     {
         _day = day;
         _size = gridSize;
+        _durationSeed = durationSeed ?? Random.Shared.Next();
     }
 
     public IReadOnlyList<PressureArea> Areas => _areas;
@@ -199,7 +203,7 @@ public sealed class FogPressure : IPressure
                 var (x, y, vent) = Resolve(sim, fog, turn);
                 double duration = fog.Seconds;
                 if (fog.MinSeconds is double min)
-                    duration = min + new Random(HashCode.Combine(_durationSeed, start, turn)).NextDouble() * (fog.Seconds - min);
+                    duration = min + new Random(unchecked(_durationSeed * 31 + (int)Math.Round(start * 1000) * 17 + turn)).NextDouble() * (fog.Seconds - min);
                 if (from > start + duration) continue;
                 source = (x, y, vent, start + duration);
                 _sources[key] = source;

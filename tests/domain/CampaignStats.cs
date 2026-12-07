@@ -20,6 +20,9 @@ internal static class CampaignStats
         public int Sow, Harvest, BudGiven, LampActs, AuxActs, FernActs;
         public Dictionary<string, int> BudTo = new();
         public string Why = "";
+        // 迭代 12: the breakthrough days' second pressure — field at the break, task points.
+        public double VitalityStart; public int DeathsIn, WiltedAtEnd, DarkAtEnd, TaskPoints;
+        public List<string> Tasks = new();
         public int Effective => Sow + Harvest + BudGiven + Moves + SeedsBought + LampsBought + LampActs + AuxActs + FernActs;
         public int Hands => Sow + Harvest + BudGiven + Moves + SeedsBought + LampsBought + FernActs;   // without lamp aiming
     }
@@ -42,7 +45,7 @@ internal static class CampaignStats
     private static List<DayStat> Campaign(GrowthRules rules, CampaignRules campaign, LevelDefinition[] days, int grid, BotStyle style, int seed)
     {
         var sim = new LevelSimulation(rules, days[0], grid, campaign, campaignSeed: seed);
-        var bot = new PlayBot(style) { Relocations = Environment.GetEnvironmentVariable("STATS_MOVES") != "0", Rush = Environment.GetEnvironmentVariable("STATS_RUSH") == "1" };
+        var bot = new PlayBot(style) { Relocations = Environment.GetEnvironmentVariable("STATS_MOVES") != "0", Rush = Environment.GetEnvironmentVariable("STATS_RUSH") == "1", Keep = Environment.GetEnvironmentVariable("STATS_KEEP") == "1" };
         var list = new List<DayStat>();
         int maxDay = int.TryParse(Environment.GetEnvironmentVariable("STATS_MAXDAY"), out int m) && m > 0 ? m : 12;
         foreach (var day in days.Where(d => d.Number <= maxDay))
@@ -52,6 +55,7 @@ internal static class CampaignStats
             var s = new DayStat { Day = day.Number, PointsStart = sim.RewardPoints };
             sim.StartTurning();
             if (sim.TurningActive) { sim.AdvanceTurning(sim.Level.TurningTimeout); sim.FinishTurning(); }
+            s.VitalityStart = sim.Vitality;
             int lampTarget = sim.LampTarget; var dir = sim.Direction;
             var aux = sim.Auxiliary.Select(a => a.Target).ToList();
             int auxStart = aux.Count;
@@ -77,6 +81,9 @@ internal static class CampaignStats
             s.Won = sim.Status == LevelRunStatus.Won;
             s.Vitality = sim.Vitality; s.Seconds = sim.ElapsedSeconds;
             s.Deaths = sim.DeathsToday.Count + sim.OpeningDeaths;
+            s.DeathsIn = sim.DeathsToday.Count;
+            s.WiltedAtEnd = sim.Slots.Count(p => p is { Wilted: true });
+            s.DarkAtEnd = Enumerable.Range(0, sim.SlotCount).Count(i => sim.Slots[i] is { Column: false } p && p.Species != SpeciesIds.Sun && sim.LightAt(i) == LightTier.None);
             s.PointsEnd = sim.RewardPoints;
             s.LampsBought = sim.Auxiliary.Count - auxStart;
             s.Moves = sim.MovesToday - s.Swaps;
@@ -107,7 +114,10 @@ internal static class CampaignStats
                 case LevelEventKind.BudMade: s.BudsMade++; break;
                 case LevelEventKind.BudsBecameSeeds: s.BudsToSeeds += e.Value; s.BudsLeft += e.Extra; break;
                 case LevelEventKind.SeedBought: s.SeedsBought++; break;
-                case LevelEventKind.RewardEarned: s.PointsEarned += e.Value; break;
+                case LevelEventKind.RewardEarned:
+                    s.PointsEarned += e.Value;
+                    if (e.Text is not ("通关" or "剩余种子")) { s.TaskPoints += e.Value; s.Tasks.Add(e.Text ?? "?"); }
+                    break;
                 case LevelEventKind.Moved: moved++; break;
             }
         // A swap is two Moved events in one call; a relocation one.
@@ -209,7 +219,23 @@ internal static class CampaignStats
         }
         o.AppendLine();
 
-        o.AppendLine("## 3. 输掉的局");
+        o.AppendLine("## 3. 破顶 / 缠灯日的场上（迭代 12）");
+        o.AppendLine();
+        o.AppendLine("每种打法：完成时刻中位；当天死亡 0 株的局占比；当天死亡 平均 / 最多；结束时蔫着的、在暗处的株数（平均）；生机 开局 → 结束（中位）；任务点（平均，拿到的局 / 局数）。");
+        o.AppendLine();
+        foreach (var day in days.Where(Timed))
+        {
+            o.AppendLine($"- 第 {day.Number} 天：");
+            foreach (var style in BotStyle.All.Where(s => !s.Park))
+            {
+                var r = Of(all[style], day.Number).Where(x => x.Won).ToList();
+                if (r.Count == 0) continue;
+                double Med(Func<DayStat, double> f) { var v = r.Select(f).OrderBy(x => x).ToList(); return v[v.Count / 2]; }
+                o.AppendLine($"  - {style.Name}：{Med(x => x.Seconds):0} 秒；0 死 {r.Count(x => x.DeathsIn == 0)}/{r.Count}；死 {r.Average(x => x.DeathsIn):0.0} / {r.Max(x => x.DeathsIn)}；蔫 {r.Average(x => x.WiltedAtEnd):0.0}，暗处 {r.Average(x => x.DarkAtEnd):0.0}；生机 {Med(x => x.VitalityStart):0} → {Med(x => x.Vitality):0}；任务点 {r.Average(x => x.TaskPoints):0.0}（{r.Count(x => x.TaskPoints > 0)}/{r.Count}）");
+            }
+        }
+        o.AppendLine();
+        o.AppendLine("## 4. 输掉的局");
         o.AppendLine();
         foreach (var style in BotStyle.All)
             for (int k = 0; k < all[style].Count; k++)

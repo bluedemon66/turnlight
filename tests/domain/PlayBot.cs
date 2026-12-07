@@ -63,6 +63,7 @@ internal sealed class PlayBot
         }
         else if (t >= _next) _next = t + Style.Think;
         GiveBuds(sim, t);
+        if (Keep) Triage(sim);
         if (Relocations) Relocate(sim, t);
     }
 
@@ -71,7 +72,24 @@ internal sealed class PlayBot
 
     /// <summary>迭代 11 (stats only): every bud to the day's bamboo or vine, to see how fast a pane can go at all.</summary>
     public bool Rush { get; init; }
+
+    /// <summary>
+    /// 迭代 12 (stats only): on a pane / vine day keep everything alive first — a bud to whichever unlit plant is
+    /// about to die (darkness 70 up), the rest to the day's bamboo or vine; the bamboo still comes first once it would
+    /// otherwise not make it in time.
+    /// </summary>
+    public bool Keep { get; init; }
     private double _nextMove;
+
+    /// <summary>Keep (迭代 12): a mother about to die in the dark that no bud reached in time is harvested instead (收走不算死亡).</summary>
+    private static void Triage(LevelSimulation sim)
+    {
+        if (sim.Level.Goal.All.All(c => c.Type is not (Conditions.BreakPane or Conditions.VineReachesLamp))) return;
+        for (int i = 0; i < sim.SlotCount; i++)
+            if (sim.Slots[i] is { Column: false, Darkness: >= 84 } p && p.Species != SpeciesIds.Sun && sim.CanHarvest(i) &&
+                (sim.LightAt(i) == LightTier.None || sim.IsFogged(i)))
+                sim.TryHarvest(i);
+    }
 
     /// <summary>
     /// 搬家 (迭代 11): every 3 s at most, the plant going darkest in an unlit cell (darkness 45 up, not the sun flower,
@@ -434,6 +452,15 @@ internal sealed class PlayBot
         }
 
         int target = -1;
+        if (Keep && todayPlant != null)
+        {
+            int dying = Enumerable.Range(0, sim.SlotCount).Where(i => i != sun && i != today && sim.Slots[i] is { Column: false } p &&
+                    (sim.LightAt(i) == LightTier.None || sim.IsFogged(i)) && p.Darkness >= 70)
+                .OrderByDescending(i => sim.Slots[i]!.Darkness).FirstOrDefault(-1);
+            target = todayPlant.Darkness >= 60 || late || dying < 0 ? today : dying;
+            if (target >= 0 && sim.TryGiveBud(sun, target)) _nextBud = t + 1;
+            return;
+        }
         if (todayPlant != null && (todayPlant.Darkness >= 60 || late)) target = today;
         else if (lampGrow >= 0 && lampTarget < 0 && spare) target = lampGrow;
         else if (lampTarget >= 0 && spare) target = lampTarget;

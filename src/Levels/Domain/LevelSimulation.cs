@@ -1051,7 +1051,7 @@ public sealed partial class LevelSimulation
     private void BuildPressures()
     {
         _pressures.Clear();
-        if (Level.Fog.Count > 0) _pressures.Add(new FogPressure(Level, GridSize));
+        if (Level.Fog.Count > 0) _pressures.Add(new FogPressure(Level, GridSize, unchecked(CampaignSeed * 53 + Level.Number * 7919)));
     }
 
     private void ResizeField(int size)

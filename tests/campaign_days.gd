@@ -133,9 +133,10 @@ func _run() -> void:
 func _finish_turning() -> bool:
 	if not _check(hud.get_node("Pause").disabled and hud.get_node("Speed").disabled, "turning locks pause and speed"):
 		return false
-	for frame in 660:
-		if game.call("StoryRunningForTest"):
-			break
+	# 迭代 12: wait on real time, not 660 frames. Turning runs on real seconds (10 s unless a plant dies first);
+	# headless this machine draws about 140 frames a second, so 660 frames were only 4.6 s.
+	var started := Time.get_ticks_msec()
+	while not game.call("StoryRunningForTest") and Time.get_ticks_msec() - started < 15000:
 		await process_frame
 	if not _check(game.call("StoryRunningForTest") and game.call("StoryCaptionForTest") == "灯慢慢停住了。", "day seven starts the turning scene with the lamp, not the experiment log"):
 		return false
