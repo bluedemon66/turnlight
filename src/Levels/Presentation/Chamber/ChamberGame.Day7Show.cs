@@ -165,7 +165,6 @@ public partial class ChamberGame
     /// <summary>The show is cut off (重来, a jump, the title, the next day): everything it laid over the day is lifted.</summary>
     private void CancelShow()
     {
-        _turnPending = false;
         if (_show == ShowPart.None) return;
         _story.Cancel();
         Lift();
@@ -182,6 +181,9 @@ public partial class ChamberGame
 
     private void Lift()
     {
+        // However the show ends (finished, two clicks, 重来, a jump, the title, the next day), the rules' opening turn runs
+        // exactly once: still owed here means it has not run yet.
+        if (_turnPending) RunOpeningTurn();
         _show = ShowPart.None;
         _masked = false;
         PlantInfo.PhaseOverride = null;
@@ -233,12 +235,15 @@ public partial class ChamberGame
     /// <summary>
     /// 追加版（测试收尾）: the rules' opening of the lamp-stick day exactly as the final version ran it — the lamp fixed over the
     /// sun flower, four times speed for at most ten seconds or until the first plant dies, then darkness cleared and the day
-    /// set up again — only all at once and unseen, on the first frame after the day is set up (after the day-start save, as
-    /// before). The show is drawn over it. Without it day 7 started without those 40 game seconds of growth and was harder
+    /// set up again — only all at once and unseen. Owed from the day's setup (after the day-start save, as before) and run
+    /// in the darkest held second of part 4, before the sun flower lights (开局转灯挪到最暗那一刻): parts 1–3 keep the day's
+    /// opening as it was, and a plant the turn kills is remains when the light comes back. A jump or a save (parts 4–5
+    /// only) runs it as the short show starts; anything that ends the show sooner runs it in Lift. Without it day 7 started without those 40 game seconds of growth and was harder
     /// for the bot (campaign_days now and then 287 / 300).
     /// </summary>
     private void RunOpeningTurn()
     {
+        if (!_turnPending) return;
         _turnPending = false;
         _game.StartTurning();
         for (int i = 0; i < 100 && _game.TurningActive && !_game.TurningReady; i++) _game.AdvanceTurning(.1);
@@ -263,7 +268,6 @@ public partial class ChamberGame
 
     private void UpdateDay7Show(double delta)
     {
-        if (_turnPending) RunOpeningTurn();
         if (_show == ShowPart.None) return;
         _story.Held = ShellOpen;
         if (ShellOpen) return;
@@ -482,7 +486,7 @@ public partial class ChamberGame
         var rest = BeamAim(_game.LampPosition.X, _game.LampPosition.Y, _game.Direction);
         var steps = new List<StoryScene.Step>
         {
-            new(1, "", new Color(0, 0, 0, 0)),   // the darkest moment, held
+            new(1, "", new Color(0, 0, 0, 0), Enter: RunOpeningTurn),   // the darkest moment, held: the rules' opening turn runs here
             new(1.6, "", new Color(0, 0, 0, 0), Enter: () => _sound.Play(Sfx.N3), Animate: t => _glow!.Amount = Smooth(t)),
             new(2.4, "", new Color(0, 0, 0, 0), Animate: t =>
             {
@@ -500,6 +504,7 @@ public partial class ChamberGame
     private void StartShortWake()
     {
         if (_show != ShowPart.Wake || _story.Running) return;
+        if (_turnPending) RunOpeningTurn();
         EnsureGlow();
         _glow!.Amount = 1;
         var steps = new List<StoryScene.Step>(StopAndRings(fromDark: false));

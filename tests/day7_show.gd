@@ -24,6 +24,8 @@ func _run() -> void:
 
 	# ---- 跳天进第 7 天：不播第 1～3 段，只从灯停住起 --------------------------------------------------
 	game.call("JumpToDayForTest", 7)
+	# The day's opening before the rules' opening turn (it runs as the jump's show starts, or in the full show's darkest second).
+	var opening: String = game.call("RuleStateForTest")
 	await _frames(3)
 	_check(game.call("Day7ShowPartForTest") == "wake" and not game.call("Day7MaskedForTest"), "a jump to day 7 starts from the lamp stopping (no false day)")
 	_check(game.call("JournalTitleForTest").begins_with("植物日记") and game.call("PlantNameForTest", "sun") == "阳光花", "a jump is day 7's picture from the start")
@@ -48,7 +50,8 @@ func _run() -> void:
 	_check(str(game.call("ScoreTextForTest")).ends_with("/ 300"), "the goal reads as usual (%s)" % game.call("ScoreTextForTest"))
 	_check(hud.get_node("Pause").text == "开始" and not hud.get_node("Pause").disabled and not hud.get_node("Shop").disabled, "开始 and 商店 look usable")
 	_check(game.call("AsleepCallsForTest") >= 2, "the plants are put to sleep for the show")
-	_check(game.call("RuleStateForTest") == reference, "the rules' day 7 is the same as a jump's")
+	_check(game.call("RuleStateForTest") == opening, "parts 1–3: the rules' day 7 is the day's opening, before the opening turn")
+	_check(game.call("OpeningDeathsForTest") == 0 or opening != reference, "the debug opening loses a plant in the opening turn (so this test sees it move)")
 	var lamp_rules: Vector2 = game.call("LampPositionForTest")
 	game.call("PressKeyForTest", "A")
 	await _frames(2)
@@ -82,7 +85,7 @@ func _run() -> void:
 	await _until(func(): return game.call("RecTextForTest") == "● AUTO", 6.0)
 	_check(game.call("RecTextForTest") == "● AUTO" and game.call("SoundLog").has("N2"), "REC flashes and turns AUTO (N2)")
 	_check(game.call("OpeningLineForTest") == "操作无响应。", "the cold line: %s" % game.call("OpeningLineForTest"))
-	_check(game.call("RuleStateForTest") == reference, "nothing pressed reached the rules")
+	_check(game.call("RuleStateForTest") == opening, "nothing pressed reached the rules")
 
 	# ---- 第 3 段 ------------------------------------------------------------------------------------------
 	await _until(func(): return game.call("Day7ShowPartForTest") == "wither", 6.0)
@@ -100,6 +103,7 @@ func _run() -> void:
 	_check(game.call("Day7ShowPartForTest") == "wither", "the show waits under the menu")
 	game.call("PressEscapeForTest")
 	await _frames(2)
+	_check(game.call("RuleStateForTest") == opening, "the withering is only a picture: the rules did not move")
 	await _until(func(): return game.call("Day7ShowPartForTest") == "wake", 8.0)
 	var wilted := 0
 	for slot in 25:
@@ -109,7 +113,6 @@ func _run() -> void:
 	print("[day7] 枯：生机显示 %d → %d，蔫了 %d 株" % [score_start, score_low, wilted])
 	_check(score_low < score_start and score_low <= 40, "the vitality shown falls low (%d → %d)" % [score_start, score_low])
 	_check(wilted >= 5, "plants droop one after another (%d)" % wilted)
-	_check(game.call("RuleStateForTest") == reference, "the withering is only a picture: the rules did not move")
 	_check(game.call("PlantNameForTest", "sun") == "光源母体" and game.call("JournalTitleForTest").begins_with("实验日志"), "still 实验日志 / 光源母体 while they wither")
 
 	# ---- 第 4 段 ------------------------------------------------------------------------------------------
@@ -121,6 +124,7 @@ func _run() -> void:
 	_check(game.call("PlantNameForTest", "sun") == "阳光花", "光源母体 is 阳光花 now")
 	_check(game.call("AwakenCallsForTest") == awaken_full + 1, "PlantAwakening.Awaken once")
 	_check(game.call("RecTextForTest") == "● AUTO", "AUTO stays")
+	_check(game.call("RuleStateForTest") == reference, "the opening turn ran in the darkest second: by the lamp stopping the rules are a jump's opening")
 
 	# ---- 第 5 段 ------------------------------------------------------------------------------------------
 	var said: Array[String] = []
