@@ -115,12 +115,12 @@
     { "id": "shop", "when": { "type": "shop" }, "text": "奖励点在这里换种子。" },
     { "id": "lampOffer", "when": { "type": "lampOffer" }, "text": "商店里多了一盏副光。买了以后点下面的「主光」「副光 1」，切换要动哪盏灯。" },
     { "id": "green", "when": { "type": "event", "kind": "FormTurned", "value": 2, "fromDay": 2 }, "text": "有一株母体转成了绿形。这时收割，种子最多。" },
-    { "id": "fog", "when": { "type": "event", "kind": "FogWarning" }, "text": "通风口要放雾了。雾里的光会弱一截，雾散之前把要紧的植物照住。" },
+    { "id": "fog", "when": { "type": "event", "kind": "FogWarning" }, "text": "通风口要放雾了。雾里的光会降两档，雾散之前把要紧的植物照住。" },
     { "id": "yellow", "when": { "type": "event", "kind": "FormTurned", "value": 1, "fromDay": 3 }, "text": "黄形能挡雾：它和上下左右四格不受迷雾影响。" },
     { "id": "fern", "when": { "type": "event", "kind": "StageUp", "species": "fern", "value": 2 }, "text": "折光蕨长好了。点它选一个方向，照到它的光会顺着那个方向传出去。" },
     { "id": "day5", "when": { "type": "dayStart", "day": 5 }, "text": "窜天竹只管往上长。今天结束前长到 4 节。" },
     { "id": "mutant", "when": { "type": "event", "kind": "MutantSeedMade" }, "text": "年头最久的那株三色堇结出了一颗不一样的种子。明天种下它。" },
-    { "id": "sun", "when": { "type": "event", "kind": "StageUp", "species": "sun", "value": 2 }, "text": "光源母体长成了，它会结花苞。它死了，这一天就失败。" },
+    { "id": "sun", "when": { "type": "event", "kind": "StageUp", "species": "sun", "value": 3 }, "text": "光源母体长成了，它会结花苞。它死了，这一天就失败。" },
     { "id": "bud", "when": { "type": "event", "kind": "BudMade" }, "text": "光源母体结了花苞。点它，再点「送出花苞」，然后点一株植物，能救它一次。" },
     { "id": "stuck", "when": { "type": "turningDone" }, "text": "灯不听使唤了。能动的只剩田里的东西。" },
     { "id": "move", "when": { "type": "moveTool" }, "text": "铲子没了，换成搬家：先点要搬的，再点空格；点另一株就是两株对调。当天越搬越贵。" },
@@ -130,6 +130,6 @@
     { "id": "lanternSeed", "when": { "type": "event", "kind": "BudsBecameSeeds", "day": 8 }, "text": "阳光花的花苞结成了一颗灯笼草种子。" },
     { "id": "lantern", "when": { "type": "event", "kind": "Planted", "species": "lantern" }, "text": "灯笼草种在暗处也行。用花苞把它养大、点亮，它会照亮自己和上下左右四格。" },
     { "id": "unblock", "repeat": true, "seconds": 7, "when": { "type": "event", "kind": "Unblocked" }, "text": "田种满了，标记格也被占着。{格子} 的 {植物} 被清走了，把标记格上的搬过去。" },
-    { "id": "day12", "when": { "type": "dayStart", "day": 12 }, "text": "最后一颗种子是菩提藤。把它种在竹子脚下，让它爬上去。" }
+    { "id": "day12", "when": { "type": "dayStart", "day": 12 }, "text": "最后一颗种子是菩提藤。把它种在竹柱脚下，让它爬上去。" }
   ]
 }

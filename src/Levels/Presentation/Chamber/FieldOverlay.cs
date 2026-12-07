@@ -473,8 +473,12 @@ public partial class FieldOverlay : Control
                 Dashed(_view.PitOutline(Hover, .02f), ChamberStyle.Warn, 2);
                 return;
             }
-            if (column >= 0 && sim.Slots[column] is { Species: SpeciesIds.Bamboo } && sim.Vines[column] == null)
-                foreach (int c in sim.CellsOf(column)) Dashed(_view.PitOutline(c, .02f), gold with { A = .8f }, 1.6f);
+            // 迭代 15: same outline as any other sowable pit (gold .7); a bamboo that cannot take the vine (not a 竹柱
+            // while columnOnly is on, or already has one) is outlined like a pit the seed does not fit.
+            if (sim.CanHostVine(column, SowSpecies))
+                foreach (int c in sim.CellsOf(column)) Dashed(_view.PitOutline(c, .02f), gold with { A = .7f }, 1.6f);
+            else if (column >= 0 && sim.Slots[column] is { Species: SpeciesIds.Bamboo })
+                foreach (int c in sim.CellsOf(column)) Dashed(_view.PitOutline(c, .02f), ChamberStyle.Warn with { A = .6f }, 1.6f);
             return;
         }
         int x0 = Hover % sim.GridSize, y0 = Hover / sim.GridSize;

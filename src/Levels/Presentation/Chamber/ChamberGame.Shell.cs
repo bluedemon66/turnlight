@@ -287,7 +287,7 @@ public partial class ChamberGame
     {
         int day = _game.Level.Number;
         bool canPause = _game.Level.CanPause;
-        string state = !canPause ? "监控没有中断，时间照常在走。"
+        string state = !canPause ? "没有人会来按下暂停，时间照常在走。"
             : _game.Status != LevelRunStatus.Playing ? "这一天已经结束。"
             : _readyToStart ? "时间还没开始走。"
             : "已暂停。";

@@ -911,7 +911,7 @@ public partial class ChamberGame : Node
                 Notify($"已在 {Plot(cell)} 种下{PlantInfo.Name(_game, _sowSpecies)}。");
             }
             else Refuse(_game.SeedCount(_sowSpecies) == 0 ? "没有可用种子。"
-                : _game.Campaign.Get(_sowSpecies).OnColumn ? "只能种在有窜天竹的格子上。"
+                : _game.Campaign.Get(_sowSpecies).OnColumn ? (_game.VineNeedsColumn(_sowSpecies) ? "菩提藤只能种在竹柱脚下。" : "只能种在有窜天竹的格子上。")
                 : "这里放不下。");
             // Sowing does not open a card each time; clicking a pit otherwise does.
             if (!sown && !_game.IsPitEmpty(cell)) Pin(slot);
@@ -1357,7 +1357,7 @@ public partial class ChamberGame : Node
         for (int i = 0; i < _game.SlotCount; i++)
             if (_game.Vines[i] is { } v) return $"{PlantInfo.Name(_game, v.Species)}　{v.Nodes} / {_game.VineCap(i)} 节";
         // 迭代 14: a dead vine leaves no trace in Vines (it goes with its bamboo too); it read 「还没种」 on the lost day.
-        if (_game.DeathsToday.Any(d => d.Species == SpeciesIds.Bodhi)) return $"{PlantInfo.Name(_game, SpeciesIds.Bodhi)}　死了";
+        if (_game.DeathsToday.Any(d => d.Species == SpeciesIds.Bodhi)) return $"{PlantInfo.Name(_game, SpeciesIds.Bodhi)}　枯死了";
         return $"{PlantInfo.Name(_game, SpeciesIds.Bodhi)}　还没种";
     }
 
@@ -1372,32 +1372,37 @@ public partial class ChamberGame : Node
     {
         var level = _game.Level;
         var lines = new List<string> { $"{_texts.JournalNameOn(level.Number)} · 第 {level.Number} 天{(level.Name != null ? "　" + level.Name : "")}", "" };
-        // The day's own lines (data/texts.json), then what there is to do, then the particulars.
-        var own = _texts.Day(level.Number).Journal;
-        lines.AddRange(own);
-        if (own.Length > 0) lines.Add("");
+        // 迭代 15: 星彤's order (文案定稿 0.7 第一节) — the log head first (目标、失败、时限、光照、新增种子、任务、
+        // 雾气释放时间, then the day's own head lines from data/texts.json), the 批注 / 日记正文 last.
+        var text = _texts.Day(level.Number);
+        var own = text.Journal;
         lines.Add("目标　" + string.Join("，", level.Goal.All.Select(c => Conditions.Describe(c, _game))));
         if (level.Fail.Count > 0) lines.Add("失败　" + string.Join("，", level.Fail.Select(c => Conditions.Describe(c, _game))));
+        lines.Add(level.Unlimited ? "时限　不限时" : $"时限　{(_game.Level.ClockHours ?? Ui.HoursPerDay):0} 小时");
+        lines.Add($"光照　主光 {level.LightRange} 格，副光 {_game.Auxiliary.Count} 束{(level.LampControl ? "" : "（光线固定）")}");
+        var seeds = level.Seeds?.Select(s => $"{PlantInfo.Name(_game, s.Key)} ×{s.Value}").ToList() ?? new List<string> { $"种子 ×{level.AddedSeeds}" };
+        if (seeds.Count > 0) lines.Add($"新增种子　{string.Join("、", seeds)}");
+        var carried = _game.Campaign.CarrySeeds.Where(id => _game.SeedCount(id) > 0).Select(id => $"{PlantInfo.SeedName(_game, id)} ×{_game.SeedCount(id)}").ToList();
+        if (carried.Count > 0) lines.Add($"带来的种子　{string.Join("、", carried)}");
         foreach (var task in level.Rewards?.Tasks ?? Enumerable.Empty<ConditionDefinition>())
             lines.Add($"任务　{task.Text}　+{task.Points} 点");
-        lines.Add("");
-        lines.Add(level.Unlimited ? "时限　不限时" : $"时限　{(_game.Level.ClockHours ?? Ui.HoursPerDay):0} 小时");
-        lines.Add($"光照　主光 {level.LightRange} 格，副光 {_game.Auxiliary.Count} 束{(level.LampControl ? "" : "（灯固定）")}");
-        var seeds = level.Seeds?.Select(s => $"{PlantInfo.Name(_game, s.Key)}种子 {s.Value}").ToList() ?? new List<string> { $"种子 {level.AddedSeeds}" };
-        if (seeds.Count > 0) lines.Add($"新增种子　{string.Join("、", seeds)}");
-        var carried = _game.Campaign.CarrySeeds.Where(id => _game.SeedCount(id) > 0).Select(id => $"{PlantInfo.SeedName(_game, id)} {_game.SeedCount(id)}").ToList();
-        if (carried.Count > 0) lines.Add($"带来的种子　{string.Join("、", carried)}");
+        if (level.Fog.Count > 0)
+            lines.Add("雾气释放时间　" + string.Join(" / ", level.Fog.Select(f => f.Every is { } e ? $"{f.AtHour:00}:00 起每 {e:0} 秒一次" : $"{f.AtHour:00}:00")));
+        lines.AddRange(text.Head);
         if (level.MutantSeed is { Count: > 0 } mutant) lines.Add($"过关后　根龄最高的{PlantInfo.Name(_game, mutant.From)}母体结出 {mutant.Count} 颗变异种子，带到下一天");
         if (level.BudSeeds is { } budSeeds)
             lines.Add("过关后　" + (budSeeds.Chance > 0 ? $"没送出的花苞有一半机会变成{PlantInfo.SeedName(_game, budSeeds.Species)}" : $"得到 {budSeeds.Min} 颗{PlantInfo.SeedName(_game, budSeeds.Species)}") +
                 (budSeeds.Chance > 0 && budSeeds.Min > 0 ? $"，至少 {budSeeds.Min} 颗" : "") + "，带到下一天");
         if (_game.GoalPane > 0) lines.Add($"标记格　把{PlantInfo.Name(_game, SpeciesIds.Bamboo)}种在第 {_game.GoalPane} 块玻璃下的标记格上；被占住就先搬走");
         if (level.StartPoints > 0) lines.Add($"开局　送 {level.StartPoints} 奖励点");
-        if (level.Fog.Count > 0)
-            lines.Add("迷雾　" + string.Join("、", level.Fog.Select(f => f.Every is { } e ? $"每 {e:0} 秒" : $"{f.AtHour:00}:00")));
         if (own.Length == 0) lines.AddRange(level.Journal);
         foreach (var (species, slot, remains) in _game.UnblockedToday)
             lines.Add($"记录　场地种满、标记格被占，{Plot(slot)} 的{PlantInfo.Name(_game, species)}{(remains ? "残骸" : "")}被清走，腾出一个空格。把标记格上的搬过去，再种{PlantInfo.Name(_game, SpeciesIds.Bamboo)}。");
+        if (own.Length > 0)
+        {
+            lines.Add("");
+            lines.AddRange(own);
+        }
         return string.Join("\n", lines);
     }
 
@@ -1848,7 +1853,7 @@ public partial class ChamberGame : Node
     }
 
     /// <summary>迭代 8: the two lines after the ending (文案定稿 第四节).</summary>
-    public static readonly string[] EndingLines = { "监控记录 · 第 12 天\n灯不在原来的位置了。", "这之后，没有新的记录。" };
+    public static readonly string[] EndingLines = { "植物日记 · 第 12 天\n灯不在原来的位置了。", "这之后，没有新的记录。" };
 
     /// <summary>What the rules do not report: the lamp crossing a cell, the hovered pit while sowing.</summary>
     private void PlaySounds()

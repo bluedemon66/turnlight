@@ -617,3 +617,26 @@
 - 验证：编译 0 错误，smoke、ui_v2 通过。图 `docs/ui-mockup/iterate/ui-质感/`（`方向稿_局部放大.png`、`方向稿_改前改后_default.png`、`_dawn.png`、`after_d04-pressed-default.png`、`shell/` 里的标题、Esc 菜单、设置）；竹藤 `docs/ui-mockup/bamboo-vine-review/改前改后_暗处调亮.png`。帧率（这台 HD 5500，第 12 天中档，开关交替）：按钮也带投影时关 29.2 / 开 26.9（各 4 次平均）；去掉按钮投影后关 26.9 / 开 25.1（各 6 次平均，单次在 22～30 之间跳，机器上同时有别的对话在跑），去掉每组第一次后是 27.1 / 26.5。
 - 没验证的、可能有争议的：帧率的差在测量噪声之内，没有量干净；设置、图鉴界面的帧率没量；悬停和按下是脚本发信号模拟的，真鼠标没试；图鉴、商店、失败卡、引导气泡没有逐张截图看；paper / feed 两套没看；0.15 秒收拢的观感没单独看。
 - 怎么撤：整套关掉 `interface.uiFinish: false`；彻底撤 `git revert <UI 质感的提交>`。三项遗留和竹竿调亮 `git revert 8c31982`。
+
+### 迭代 15（2026-12-07 下午，总策划对话派的子代理）
+- 重点：收尾。文案合并（`69ffcd5`）和迭代 14（`9d7d5f8`）留下的几处，总策划对话已定，照做。
+- 改了什么：
+  1. **菩提藤只能种在竹柱上**（规则，总策划对话代落雪定、可撤）。原来 → 现在：原来任何一株窜天竹都能种藤，种在还在长的普通竹子上以后花苞只给藤、竹子救不了也搬不走，竹子在暗处约 70 秒后黑死、连带藤死、当天输；现在只有竹柱（顶破过玻璃的窜天竹，`Column`）能种。开关：`data/species.json` 菩提藤 climb 特性的 `values.columnOnly`（1 = 只能竹柱，默认；0 = 原来的行为）。没放进 `camera-levels.json` / `LevelDemoConfig.cs`。规则层：`LevelSimulation.CanHostVine`、`VineNeedsColumn`（`TryPlant` 改用它）。界面：拿着藤的种子点普通窜天竹或空格，提示「菩提藤只能种在竹柱脚下。」；空坑信息卡同一句不带句号（原来「菩提藤只能种在有窜天竹的格子上」，开关关掉时仍是原句）；指着竹柱时的金色虚框改成和其它可种格一样（金色 .7，原来 .8），指着不能种的普通竹子画警示色框（原来什么都不画）。第 12 天开局有 3 根竹柱（E4 6 节、F1 8 节、A7 10 节），`rule_checks` 加了检查；开局提示「把它种在竹子脚下」→「竹柱脚下」。迭代 14 机器人的「竹柱优先」留着。`STATS_SCENE12=1`、200 局：0 局输，200 局都种在竹柱 F1，197 局 85 秒、3 局 81 秒缠灯。
+  2. 结尾第一行「监控记录 · 第 12 天」→「植物日记 · 第 12 天」（`ChamberGame.EndingLines`），`tests/shell_iterate08.gd` 同步。
+  3. **日志照星彤的顺序**（`ChamberGame.JournalText`）：标题行；日志头（目标、失败、时限、光照、新增种子、带来的种子、任务、雾气释放时间，再接当天另加的几行和过关后、标记格、开局送点、卡死兜底的记录）；空一行；批注（第 1～6 天，带「批注　」）/ 日记正文（第 7 天起）放最后。写法：「（灯固定）」→「（光线固定）」，「三色堇种子 2」→「三色堇 ×2」（带来的种子同样 ×n），「迷雾　06:00、12:00」→「雾气释放时间　06:00 / 12:00」，第 12 天「每 45 秒」→「09:00 起每 45 秒一次」。`texts.json` 每天加 `head`（场地扩展、破口直射光、「预实验结束后清空试验田」），`journal` 只留批注 / 日记正文（`DayText.Head`）。
+  4. 第 1 天删掉「样本：三色堇 2 颗。」，「预实验结束后清空试验田」留作日志头一行；`tests/tutorial.gd` 改查这几个字、并查日志里没有「样本：」。
+  5. 第 7 天起 Esc 菜单「监控没有中断，时间照常在走。」→「没有人会来按下暂停，时间照常在走。」（`ChamberGame.Shell.cs`），`tests/shell_iterate08.gd` 同步。第 1～6 天的几句没动。
+  6. 迷雾：提示「雾里的光会弱一截」→「会降两档」（`tutorial.json`），图鉴「雾里的光弱一截。」→「雾里的光降两档。」（`texts.json`）。代码里就是降两档（`(int)tier - 2`）。
+  7. 第 6 天「光源母体长成了，它会结花苞」：**选了改触发条件**——`tutorial.json` 这条 hint 的 `value` 2（常规）→ 3（母体），字没动。
+  8. 右上角「菩提藤　死了」→「菩提藤　枯死了」。
+  9. `GuideData.LaterJournalName` 的默认值「监控记录」→「植物日记」（只在 texts.json 缺这一项时用）。
+  10. `文案定稿_一束光线.md` 到 0.7（工程外）。
+- 新的玩家可见文字：「菩提藤只能种在竹柱脚下。」（任务书给的原句；信息卡上不带句号）；「没有人会来按下暂停，时间照常在走。」「植物日记 · 第 12 天」「枯死了」「降两档」「竹柱脚下」都是任务书给的；日志头的「雾气释放时间」「（光线固定）」「×n」「09:00 起每 45 秒一次」照星彤原文。另外没有自己写的字。
+- 改到的文件：`data/species.json`、`data/texts.json`、`data/tutorial.json`、`src/Levels/Domain/LevelSimulation.cs`、`src/Levels/Presentation/Chamber/ChamberGame.cs`、`ChamberGame.Shell.cs`、`FieldOverlay.cs`、`GuideData.cs`、`PlantCard.cs`、`tests/domain/CampaignChecks.cs`、`tests/shell_iterate08.gd`、`tests/tutorial.gd`、`tests/ui_v2.gd`；新 `tests/capture_iterate15.gd`、`docs/ui-mockup/iterate/15/`。
+- 验证：编译 0 错误；smoke、rule_checks、tutorial、shell_iterate08（`--fixed-fps 60`）、ui_v2、campaign_days 都过（最后一次编译后依次跑一遍）。`rule_checks` 改了两条旧检查：「a vine shares its host cell」原来拿第 12 天那株普通竹子当宿主，现在查「藤不能种在还在长的竹子上」「第 12 天开局有 3 根竹柱」，宿主换成 A7 竹柱，另用 `columnOnly 0` 的战役确认能回到原来的行为；「a living bamboo also supports a vine」改在 `columnOnly 0` 下查。`ui_v2` 的空坑信息卡断言换成新句。截图（带窗口）`docs/ui-mockup/iterate/15/`：第 1、4、7、12 天日志都一屏放得下（文字高 247～268，日志区 381，不用滚），指着竹柱 / 普通竹子的框、点普通竹子后的提示。`user://` 没留下存档。
+- 没验证的、可能有争议的：
+  - 中途美术方案对话在同一工作区做「温室清晨」（`DawnVeil.cs` 等，没提交），它的文件有一阵编译不过，等它修好后才编成；上面的测试跑的程序里含它当时没提交的改动。本提交只含本轮的文件。
+  - 美术方案对话的 `tests/capture_ui_finish_shell.gd` 还在查旧句（「监控没有中断…」「监控记录 · 第 12 天」），是它的文件，没改；它再跑那个脚本会报这两处。
+  - 第 6 天「它死了，这一天就失败」这半句跟着推迟到长成母体时才出，之前没有别的地方提醒。
+  - 普通窜天竹上种藤的「快但险」打法（4 节竹子只要 7 节就缠到灯）没了，第 12 天最快约 81～85 秒（机器人）。
+- 怎么撤：只撤藤的规则：`species.json` 菩提藤 `columnOnly` 改 0（提示、信息卡、高亮跟着回到原来）；开局提示「竹柱脚下」要手改回去。整轮：`git revert <迭代 15 的提交>`。

@@ -281,7 +281,7 @@ func _run() -> void:
 	game.call("SetPlantForTest", 14, -1, 0, 0, false, 0)
 	game.call("SelectForTest", 14)
 	await _frames(2)
-	if not _check(_note(14) == "菩提藤只能种在有窜天竹的格子上", "only vine seeds available"):
+	if not _check(_note(14) == "菩提藤只能种在竹柱脚下", "only vine seeds available"):
 		return
 	game.call("SelectForTest", -1)
 	await _frames(2)

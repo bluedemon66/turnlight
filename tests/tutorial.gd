@@ -131,7 +131,7 @@ func _run() -> void:
 	hud.get_node("JournalTab").pressed.emit()
 	await _frames(3)
 	var log := hud.get_node("Journal").find_child("JournalText", true, false) as Label
-	if not _check(log.text.contains("样本：三色堇 2 颗") and log.text.contains("任务　种下自己收来的第一颗种子"), "the journal has the day's lines and its tasks"):
+	if not _check(log.text.contains("预实验结束后清空试验田") and not log.text.contains("样本：") and log.text.contains("任务　种下自己收来的第一颗种子"), "the journal has the day's lines and its tasks"):
 		return
 	await _shot("journal")
 	game.call("OpenCodexForTest", "pansy")

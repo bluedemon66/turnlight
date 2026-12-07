@@ -55,8 +55,8 @@
       "vitality": [0, 5, 15, 15],
       "seedsPerSet": 0, "canHarvest": false,
       "traits": [
-        { "type": "climb", "note": "只能种在窜天竹所在格，不占格；常规后每 20 生长值沿竹柱爬一节，爬到竹柱顶后再长 3 节缠住灯",
-          "values": { "growthPerNode": 20, "extraNodes": 3 } }
+        { "type": "climb", "note": "只能种在窜天竹所在格，不占格；常规后每 20 生长值沿竹柱爬一节，爬到竹柱顶后再长 3 节缠住灯。columnOnly（迭代 15，总策划对话代定、可撤）：1 = 只能种在竹柱（已破顶的窜天竹）上；0 = 任何一株窜天竹都能种（原来的行为）",
+          "values": { "growthPerNode": 20, "extraNodes": 3, "columnOnly": 1 } }
       ]
     },
 

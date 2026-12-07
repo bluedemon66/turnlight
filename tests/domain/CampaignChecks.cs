@@ -509,11 +509,27 @@ internal static class CampaignChecks
         var sim = Start(D[11]);
         int bamboo = sim.NewestOf(SpeciesIds.Bamboo);
         Check(!sim.TryPlant(1, SpeciesIds.Bodhi), "vine requires bamboo");
-        int host = bamboo >= 0 ? bamboo : 42;
+        // 迭代 15: columnOnly (species.json climb, default on): the day-12 growing bamboo (D1, 4 nodes) does not take the vine.
+        Check(bamboo >= 0 && sim.Slots[bamboo] is { Column: false } && !sim.TryPlant(bamboo, SpeciesIds.Bodhi) && sim.Vines[bamboo] == null &&
+            !sim.CanHostVine(bamboo, SpeciesIds.Bodhi), "a vine does not go on a growing bamboo");
+        Check(Enumerable.Range(0, sim.SlotCount).Count(i => sim.Slots[i] is { Species: SpeciesIds.Bamboo, Column: true }) == 3, "day 12 opens with three columns");
+        int host = 42;
         Check(sim.TryPlant(host, SpeciesIds.Bodhi) && sim.Vines[host] != null && sim.Slots[host]?.Species == SpeciesIds.Bamboo, "a vine shares its host cell");
+        var anyBamboo = new LevelSimulation(R, D[11], N, AnyBamboo());
+        anyBamboo.StartDay(D[11]);
+        Check(anyBamboo.TryPlant(bamboo, SpeciesIds.Bodhi), "with columnOnly 0 a growing bamboo takes the vine, as before");
         var column = Start(D[11]);
         Check(column.TryPlant(42, SpeciesIds.Bodhi) && column.VineCap(42) == 13, "A7 column supports a thirteen-node vine");
     }
+
+    /// <summary>The campaign with the vine's columnOnly switched off (迭代 15: the old rule, any bamboo).</summary>
+    private static CampaignRules AnyBamboo() => C with
+    {
+        Species = C.Species.Select(s => s.Id != SpeciesIds.Bodhi ? s : s with
+        {
+            Traits = s.Traits.Select(t => t.Type != TraitTypes.Climb ? t : t with { Values = new Dictionary<string, double>(t.Values) { ["columnOnly"] = 0 } }).ToList(),
+        }).ToList(),
+    };
 
     private static void RewardsAndShop()
     {
@@ -591,8 +607,10 @@ internal static class CampaignChecks
         var guide = Start(Quiet(D[0], sun, fern, new StartPlant(SpeciesIds.Base,3,0), new StartPlant(SpeciesIds.Base,4,4)) with { Number=9 });
         PlayBot.GuideLight(guide);
         Check(guide.Slots[1]!.FernDirection == BeamDirection.East && guide.LightAt(3) == LightTier.Strong, "bot directs a fern at an unlit plant");
-        var host = Start(Quiet(D[0], new StartPlant(SpeciesIds.Bamboo,0,0)) with { Seeds=new() { [SpeciesIds.Bodhi]=1 } });
-        Check(host.TryPlant(0,SpeciesIds.Bodhi), "a living bamboo also supports a vine");
+        var hostDay = Quiet(D[0], new StartPlant(SpeciesIds.Bamboo,0,0)) with { Seeds=new() { [SpeciesIds.Bodhi]=1 } };
+        var host = new LevelSimulation(R, hostDay, N, AnyBamboo());
+        host.StartDay(hostDay);
+        Check(host.TryPlant(0,SpeciesIds.Bodhi), "a living bamboo also supports a vine (columnOnly 0)");
         host.Advance(1);
         Check(host.Vines[0] is { Growth: > 0, Darkness: 0 } && host.Slots[0]?.Species == SpeciesIds.Bamboo, "vine grows in host light without displacing it");
         foreach (var pane in C.Panes)

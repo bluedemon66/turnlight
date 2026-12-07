@@ -352,7 +352,7 @@ public sealed partial class LevelSimulation
         if (def.OnColumn)
         {
             int column = AnchorOf(slot);
-            if (column < 0 || _slots[column] is not { Species: SpeciesIds.Bamboo } || _vines[column] != null) return false;
+            if (!CanHostVine(column, species)) return false;
             _vines[column] = plant;
             slot = column;
         }
@@ -984,6 +984,20 @@ public sealed partial class LevelSimulation
             ? Campaign.Panes.FirstOrDefault(p => p.Id == plant.Pane) : null;
         return pane?.Nodes ?? (int)trait["maxNodes", 4];
     }
+
+    /// <summary>
+    /// 迭代 15: whether a vine of <paramref name="species"/> may go on the bamboo anchored at <paramref name="column"/>.
+    /// With the climb trait's columnOnly (data/species.json, default on) only a 竹柱 takes it: on a living bamboo every
+    /// bud went to the vine, the bamboo could not be saved or moved, and in the dark it died about 70 s in and took
+    /// the vine (and the day) with it. columnOnly 0 = any bamboo, as before.
+    /// </summary>
+    public bool CanHostVine(int column, string species) =>
+        column >= 0 && column < SlotCount && _slots[column] is { Species: SpeciesIds.Bamboo } bamboo && _vines[column] == null &&
+        (bamboo.Column || !VineNeedsColumn(species));
+
+    /// <summary>The climb trait's columnOnly switch (on unless set to 0).</summary>
+    public bool VineNeedsColumn(string species) =>
+        Campaign.Get(species).Trait(TraitTypes.Climb) is not { } climb || climb["columnOnly", 1] > 0;
 
     /// <summary>A vine winds up its column, then ExtraNodes more around the lamp.</summary>
     public int VineCap(int column)

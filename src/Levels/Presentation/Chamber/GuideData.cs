@@ -96,6 +96,8 @@ public sealed record DayText
     public string Pass { get; init; } = "";
     public string Fail { get; init; } = "";
     public string[] Journal { get; init; } = Array.Empty<string>();
+    /// <summary>迭代 15: the day's own lines for the log head (试验田扩展、破口直射光…), after the generated ones; Journal (批注 / 日记正文) comes last.</summary>
+    public string[] Head { get; init; } = Array.Empty<string>();
 }
 
 public sealed record CodexCategory
@@ -142,7 +144,7 @@ public sealed record CodexEntry
 public sealed record TextData
 {
     public string JournalName { get; init; } = "实验日志";
-    public string LaterJournalName { get; init; } = "监控记录";
+    public string LaterJournalName { get; init; } = "植物日记";
     public int LaterFromDay { get; init; } = 7;
     public string CodexName { get; init; } = "图鉴";
     public string UnknownText { get; init; } = "未记录";
