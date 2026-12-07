@@ -2,6 +2,7 @@ extends SceneTree
 
 ## 第 1 天新手引导、首次提示、图鉴的最小自动检查（12-07）。
 ##   godot --headless --fixed-fps 60 --path . -s tests/tutorial.gd
+## 迭代 14：等待按引擎时间算（每帧的 delta 累加），不按帧数，所以不加 --fixed-fps 60 也能跑。
 ## 带窗口运行（去掉 --headless）时，每一步另存一张图到 docs/ui-mockup/tutorial-1207/。
 ## 环境变量 TUTORIAL_DIR 可以改输出目录（迭代 6 重拍用）。
 var DIRECTORY := OS.get_environment("TUTORIAL_DIR") if OS.get_environment("TUTORIAL_DIR") != "" else "res://docs/ui-mockup/tutorial-1207"
@@ -60,7 +61,7 @@ func _run() -> void:
 		return
 	await _frames(40)
 	await _shot("A-wait")
-	if not await _at("A6", "the first plant grown one stage", 1500):
+	if not await _at("A6", "the first plant grown one stage", 25.0):
 		return
 	var before: float = game.call("ElapsedSeconds")
 	await _frames(40)
@@ -76,7 +77,7 @@ func _run() -> void:
 		return
 	await _frames(60)
 	await _shot("B2-silent")
-	if not await _at("B3", "a plant in the dark is pointed out", 700):
+	if not await _at("B3", "a plant in the dark is pointed out", 11.7):
 		return
 	# 15 秒没有操作：问一句，选继续就接着走。
 	game.call("TutorialIdleForTest", 20.0)
@@ -87,7 +88,7 @@ func _run() -> void:
 	game.call("TutorialChooseForTest", 0)
 	await _frames(2)
 	game.call("PressKeyForTest", "W")
-	if not await _at("B4", "the light back on it goes on", 300):
+	if not await _at("B4", "the light back on it goes on", 5.0):
 		return
 	game.call("PressPitForTest", game.call("TrackedSlotForTest"))
 	await _frames(3)
@@ -96,7 +97,7 @@ func _run() -> void:
 	await _frames(20)
 	await _shot("B4-card")
 	hud.get_node("Speed").pressed.emit()
-	if not await _at("C1", "the first mother", 1500):
+	if not await _at("C1", "the first mother", 25.0):
 		return
 	if not _check((hud.get_node("Speed") as Button).text == "1×", "the mother step puts the speed back to 1×"):
 		return
@@ -169,7 +170,7 @@ func _run() -> void:
 	await _shot("day2-first-hint")
 	var shown: int = game.call("FirstHintsShownForTest")
 	game.call("JumpToDayForTest", 2)
-	await _frames(400)
+	await _seconds(400 / 60.0)
 	if not _check(game.call("FirstHintsShownForTest") == shown and game.call("FirstHintForTest") == "", "each hint shows only once and goes by itself"):
 		return
 
@@ -206,22 +207,28 @@ func _lit_empty() -> Array:
 
 
 ## Wait until the tutorial shows the step, then (with a window) take its picture.
-func _at(id: String, text: String, frames := 240) -> bool:
-	for i in frames:
+## 迭代 14: the limit is engine seconds (240 frames at 60 → 4 s), not frames — headless without --fixed-fps
+## draws ~140 frames a second, and 1500 frames were only ~11 s, too few for a seed to grow one stage.
+func _at(id: String, text: String, seconds := 4.0) -> bool:
+	var waited := 0.0
+	while waited <= seconds:
 		if game.call("TutorialStepForTest") == id and game.call("TutorialShownForTest"):
 			await _frames(18 if capture else 2)
 			await _shot(id)
 			return true
 		await process_frame
+		waited += game.get_process_delta_time()
 	return _check(false, "%s (step %s, at %s)" % [text, id, game.call("TutorialStepForTest")])
 
 
 func _hint(start: String, text: String) -> bool:
-	for i in 900:
+	var waited := 0.0
+	while waited <= 15.0: # 迭代 14: was 900 frames (15 s at 60)
 		if game.call("FirstHintForTest").begins_with(start):
 			await _frames(20)
 			return true
 		await process_frame
+		waited += game.get_process_delta_time()
 	return _check(false, "%s (showing 「%s」)" % [text, game.call("FirstHintForTest")])
 
 
@@ -231,6 +238,14 @@ func _shot(stem: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/%s.png" % [DIRECTORY, stem])
 	saved += 1
+
+
+## Engine seconds (sum of frame deltas): game time with --fixed-fps 60, real time without.
+func _seconds(limit: float) -> void:
+	var waited := 0.0
+	while waited < limit:
+		await process_frame
+		waited += game.get_process_delta_time()
 
 
 func _frames(count: int) -> void:

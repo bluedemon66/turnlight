@@ -1356,6 +1356,8 @@ public partial class ChamberGame : Node
     {
         for (int i = 0; i < _game.SlotCount; i++)
             if (_game.Vines[i] is { } v) return $"{PlantInfo.Name(_game, v.Species)}　{v.Nodes} / {_game.VineCap(i)} 节";
+        // 迭代 14: a dead vine leaves no trace in Vines (it goes with its bamboo too); it read 「还没种」 on the lost day.
+        if (_game.DeathsToday.Any(d => d.Species == SpeciesIds.Bodhi)) return $"{PlantInfo.Name(_game, SpeciesIds.Bodhi)}　死了";
         return $"{PlantInfo.Name(_game, SpeciesIds.Bodhi)}　还没种";
     }
 

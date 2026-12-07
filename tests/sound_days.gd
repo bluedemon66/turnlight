@@ -1,5 +1,8 @@
 extends SceneTree
 
+## 【过时，不用跑】迭代 14 注：这是 11-29 按 10 天版写的（第 9 天最后一块玻璃、第 10 天爬藤，第 7 天一开局就有 K1）。
+## 现在是 12 天版：第 7 天开局先演「灯慢慢停住了」，破顶是第 8、10、11 天，藤在第 12 天；飞书《音效》1.4 里的天数也还是
+## 10 天版。要用得先定 12 天版每天该出哪些音，再重写；不是改几行等待能修好的。
 ## Sounds of days 6-10 (代码会话指令_音效修改, 第二部分): K1 and the A3 room from day 7, A2 only in
 ## the experiment, K3 before K4, the silent black screen of the turning point, one K4 on day 9,
 ## one L3 on day 10, and the wind (E7b) when restarting from day 7.

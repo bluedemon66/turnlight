@@ -31,6 +31,7 @@ internal static class CampaignStats
     {
         int games = int.TryParse(Environment.GetEnvironmentVariable("STATS_GAMES"), out int g) && g > 0 ? g : 12;
         if (Environment.GetEnvironmentVariable("STATS_DAY12") == "1") { DayTwelve(rules, campaign, days, grid, games); return; }
+        if (Environment.GetEnvironmentVariable("STATS_SCENE12") == "1") { SceneTwelve(rules, campaign, days, grid, games); return; }
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var all = new Dictionary<BotStyle, List<List<DayStat>>>();
         string only = Environment.GetEnvironmentVariable("STATS_STYLES") ?? "";
@@ -153,6 +154,58 @@ internal static class CampaignStats
                 string vine = col < 0 ? "没有藤" : $"藤 {sim.Vines[col]!.Stage} {sim.Vines[col]!.Nodes}/{sim.VineCap(col)} 节 黑暗 {sim.Vines[col]!.Darkness:0} 在 {col}";
                 Console.WriteLine($"{style.Name} #{seed}: {sim.Status} {sim.ElapsedSeconds:0} 秒；种藤 {planted:0.0} 秒；{vine}；结 {made}；送 " + string.Join(" ", to.Select(p => $"{Name(p.Key)} {p.Value}")) + (sim.Status == LevelRunStatus.Won ? "" : "；" + CampaignChecks.Why(sim)));
             }
+    }
+
+    /// <summary>
+    /// 迭代 14（STATS_SCENE12=1）：照 tests/campaign_days.gd 的路子打第 12 天——同一个模拟先从第 6 天开局打完（带出副光），
+    /// 再从第 12 天开局打（CampaignChecks.Think 的「中」机器人，不搬家），中间照 campaign_days 停 0.6 秒不想；
+    /// 战役种子 1～STATS_GAMES。输的那几局把藤的经过逐行打出来。
+    /// </summary>
+    private static void SceneTwelve(GrowthRules rules, CampaignRules campaign, LevelDefinition[] days, int grid, int games)
+    {
+        int lost = 0;
+        var reasons = new Dictionary<string, int>();
+        for (int seed = 1; seed <= games; seed++)
+        {
+            var sim = new LevelSimulation(rules, days[0], grid, campaign, campaignSeed: seed);
+            sim.StartDay(days[5]);
+            double next = 0;
+            for (double t = 0; t < 400 && sim.Status == LevelRunStatus.Playing; t += .05) { CampaignChecks.Think(sim, CampaignChecks.Cap(6), t, ref next); sim.Advance(.05); }
+            var lamps = sim.Status == LevelRunStatus.Won ? sim.Auxiliary.ToArray() : null;
+            sim.StartDay(days[11], lamps);
+            sim.TakeEvents();
+            var trace = new List<string>();
+            double time = 0; int lastVine = -1; double peak = 0; bool sown = false;
+            void Step(bool think)
+            {
+                if (think) CampaignChecks.Think(sim, CampaignChecks.Cap(12), time, ref next);
+                sim.Advance(.05);
+                time += .05;
+                foreach (var e in sim.TakeEvents())
+                {
+                    if (e.Species == SpeciesIds.Bodhi && e.Kind is LevelEventKind.Planted or LevelEventKind.Died or LevelEventKind.Wilted or LevelEventKind.Recovered)
+                        trace.Add($"{sim.ElapsedSeconds,6:0.0} 秒 藤 {e.Kind} 在 {e.Slot}（{sim.LightAt(e.Slot)}，雾 {sim.IsFogged(e.Slot)}）");
+                    if (e.Kind == LevelEventKind.Planted && e.Species == SpeciesIds.Bodhi) sown = true;
+                    if (e.Kind == LevelEventKind.BudGiven && e.Species == SpeciesIds.Bodhi) trace.Add($"{sim.ElapsedSeconds,6:0.0} 秒 花苞给藤");
+                    if (e.Kind == LevelEventKind.Died && e.Species != SpeciesIds.Bodhi) trace.Add($"{sim.ElapsedSeconds,6:0.0} 秒 死 {e.Species} 在 {e.Slot}");
+                }
+                int col = Enumerable.Range(0, sim.SlotCount).FirstOrDefault(i => sim.Vines[i] != null, -1);
+                if (col >= 0) { peak = Math.Max(peak, sim.Vines[col]!.Darkness); if (col != lastVine) lastVine = col; }
+            }
+            while (time < 10 && sim.Status == LevelRunStatus.Playing) Step(true);
+            for (int k = 0; k < 12 && sim.Status == LevelRunStatus.Playing; k++) Step(false);   // campaign_days 的 _wait(0.6)
+            while (time < 410 && sim.Status == LevelRunStatus.Playing) Step(true);
+            int at = Enumerable.Range(0, sim.SlotCount).FirstOrDefault(i => sim.Vines[i] != null, -1);
+            string vine = at < 0 ? (sown ? "藤种过、已不在" : "藤没种") : $"藤 {sim.Vines[at]!.Nodes}/{sim.VineCap(at)} 节 在 {at}（{(sim.Slots[at]!.Column ? "竹柱" : "活竹子")}）黑暗 {sim.Vines[at]!.Darkness:0}";
+            string head = $"#{seed}: {sim.Status} {sim.ElapsedSeconds:0} 秒；副光 {(lamps == null ? "第 6 天没赢、没带" : string.Join(",", lamps.Select(l => l.Target)))}；{vine}；藤最暗 {peak:0}";
+            if (sim.Status == LevelRunStatus.Won) { Console.WriteLine(head); continue; }
+            lost++;
+            string why = CampaignChecks.Why(sim);
+            reasons[why] = reasons.GetValueOrDefault(why) + 1;
+            Console.WriteLine(head + "；" + why);
+            foreach (var line in trace) Console.WriteLine("    " + line);
+        }
+        Console.WriteLine($"SCENE12 输 {lost} / {games}：" + string.Join("；", reasons.Select(r => $"{r.Key} ×{r.Value}")));
     }
 
     // ---- The report -----------------------------------------------------------------------------

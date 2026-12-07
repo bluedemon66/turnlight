@@ -225,11 +225,20 @@ internal sealed class PlayBot
                     spots = Enumerable.Range(0, sim.SlotCount)
                         .Where(s => !fixedLamp || species is not (Basic or SpeciesIds.Fern) || sim.LightAt(s) >= LightTier.Normal)
                         .OrderByDescending(s => fixedLamp && sim.LightAt(s) >= LightTier.Normal)
-                        .ThenBy(s => def.OnColumn ? (sim.LightAt(s) >= LightTier.Normal ? 0 : 1) : Math.Abs(s % sim.GridSize - cx) + Math.Abs(s / sim.GridSize - cy));
+                        .ThenBy(s => def.OnColumn ? ColumnFirst(sim, s) + (sim.LightAt(s) >= LightTier.Normal ? 0 : 1) : Math.Abs(s % sim.GridSize - cx) + Math.Abs(s / sim.GridSize - cy));
                 }
                 if (!spots.Any(s => sim.TryPlant(s, species))) break;
             }
     }
+
+    /// <summary>
+    /// 迭代 14: a vine goes on a column (竹柱, never darkens) before a living bamboo. On the day-12 opening the first
+    /// bamboo by cell order is the 4-node one at D1, not a column and in the dark; a bud on a cell with a vine always
+    /// goes to the vine, so nothing can keep that bamboo alive, and when it dies the vine dies with it (lost the day,
+    /// about 5 runs in 100). The column's card itself says 「可以在根部种菩提藤」.
+    /// </summary>
+    private static int ColumnFirst(LevelSimulation sim, int cell) =>
+        sim.AnchorOf(cell) is var a and >= 0 && sim.Slots[a] is { Column: true } ? 0 : 2;
 
     private static int Neighbours(LevelSimulation sim, int cell) =>
         Cross(sim, cell).Count(c => sim.AnchorOf(c) is var a and >= 0 && sim.Slots[a] is { Column: false } p && p.Species != SpeciesIds.Sun);

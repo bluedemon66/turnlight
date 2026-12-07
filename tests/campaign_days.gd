@@ -45,9 +45,9 @@ func _run() -> void:
 		bot.call("Play", game, 400.0)
 		await _wait(0.9)
 		# 结籽演出（变异种子 3 秒、花苞变种子 1.2 秒）播完才出结算卡。
-		for frame in 400:
-			if not game.call("SeedShowRunningForTest"):
-				break
+		# 迭代 14: real time with a cap, not 400 frames (only ~2.9 s at headless ~140 frames a second, shorter than the 3 s show).
+		var show_started := Time.get_ticks_msec()
+		while game.call("SeedShowRunningForTest") and Time.get_ticks_msec() - show_started < 8000:
 			await process_frame
 		await _frames(2)
 		if not _check(game.call("StatusForTest") == "Won", "day %d is won by the bot (%s)" % [day, (hud.get_node("Score") as Label).text]):
@@ -72,11 +72,17 @@ func _run() -> void:
 		elif day == 11:
 			if not _check(game.call("StoryRunningForTest"), "the last pane shows the lamp first"):
 				return
-			game.call("SkipStoryForTest")
+			# 迭代 14: the story is a 1 s flash, then 4.5 s looking up. By now 0.9 s (+ the seed-show / pane wait) has gone,
+			# so a blind skip sometimes skipped the look-up itself. Skip only the flash, then watch for the camera going up.
+			if game.call("StoryCaptionForTest") == "":
+				game.call("SkipStoryForTest")
 			await _frames(2)
-			await _wait(1.6)
+			var look_started := Time.get_ticks_msec()
+			while game.call("StoryRunningForTest") and root.get_camera_3d().transform.basis.z.y >= normal_pose.basis.z.y and Time.get_ticks_msec() - look_started < 3000:
+				await process_frame
 			if not _check(root.get_camera_3d().transform.basis.z.y < normal_pose.basis.z.y, "camera looks up at the lamp"):
 				return
+			await _wait(0.5)
 			await _capture("d11-lamp.png")
 			game.call("SkipStoryForTest")
 			await _wait(0.3)

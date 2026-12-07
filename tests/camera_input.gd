@@ -2,6 +2,7 @@ extends SceneTree
 
 ## 镜头可控（12-07）后的鼠标输入：点击（按下再松开）照常播种、开信息卡；按住拖动只转镜头、不触发点击；
 ## 滚轮推近后再点格子仍点中同一格；换天后镜头回到看全场。带窗口、--fixed-fps 60 运行。
+## 迭代 14：镜头动画的等待改按引擎时间（原 20 / 40 / 60 帧 = 60 帧每秒时的秒数），headless 不加 --fixed-fps 也一样。
 var game: Node
 var hud: Control
 var view: Node
@@ -28,7 +29,7 @@ func _run() -> void:
 		_move(a1 + Vector2(10 * (i + 1), 0), Vector2(10, 0), true)
 		await process_frame
 	_press(a1 + Vector2(120, 0), false)
-	await _frames(20)
+	await _seconds(20 / 60.0)
 	if not _check(game.call("StageAtForTest", 0) < 0 and game.call("StageAtForTest", 1) < 0, "a drag does not sow"): return
 	if not _check(view.get("CameraMoved"), "the drag turned the camera"): return
 	# 转过之后点 A1（位置变了，重新取）：应该播下一颗。
@@ -38,14 +39,14 @@ func _run() -> void:
 	# 滚轮推近，再点 B1。
 	for i in 4:
 		_wheel(Vector2(640, 360))
-	await _frames(40)
+	await _seconds(40 / 60.0)
 	var count := seeds.text
 	_click(game.call("CellScreen", 1))
 	await _frames(3)
 	if not _check(game.call("StageAtForTest", 1) >= 0, "a click after zooming sows B1"): return
 	# 换天：回到看全场（角度保留）。
 	game.call("JumpToDayForTest", 3)
-	await _frames(60)
+	await _seconds(60 / 60.0)
 	var all_in := true
 	var n: int = view.get("GridSize")
 	for slot in [0, n * n - 1]:
@@ -60,6 +61,13 @@ func _check(ok: bool, what: String) -> bool:
 		push_error("FAIL camera input: " + what)
 		quit(1)
 	return ok
+
+## Engine seconds (sum of frame deltas): game time with --fixed-fps 60, real time without.
+func _seconds(limit: float) -> void:
+	var waited := 0.0
+	while waited < limit:
+		await process_frame
+		waited += game.get_process_delta_time()
 
 func _frames(n: int) -> void:
 	for i in n:

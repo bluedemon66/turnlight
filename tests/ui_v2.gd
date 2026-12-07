@@ -206,10 +206,14 @@ func _run() -> void:
 		return
 
 	game.call("JumpToDayForTest", 7)
-	for frame in 660:
-		if game.call("StoryRunningForTest"):
-			break
+	# 迭代 14: wait on real time, not 660 frames (same fix as campaign_days in 迭代 12). The day-seven turning runs
+	# on real seconds (10 s unless a plant dies first); headless draws about 140 frames a second here, so 660 frames
+	# were only 4.7 s, the scene had not started, and the later bud walk ran against an unturned lamp.
+	var started := Time.get_ticks_msec()
+	while not game.call("StoryRunningForTest") and Time.get_ticks_msec() - started < 15000:
 		await process_frame
+	if not _check(game.call("StoryRunningForTest"), "day seven turning reaches its scene within 15 s"):
+		return
 	for step in 4:
 		game.call("SkipStoryForTest")
 		await process_frame
