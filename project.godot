@@ -18,3 +18,14 @@ project/assembly_name="OneBeam"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.06, 0.12, 0.115, 1)
+
+[shader_globals]
+
+feed_grade={
+"type": "float",
+"value": 0.0
+}
+feed_live={
+"type": "float",
+"value": 0.0
+}

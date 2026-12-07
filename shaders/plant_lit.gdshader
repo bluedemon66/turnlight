@@ -3,6 +3,7 @@ shader_type canvas_item;
 // only the lighting changes. lit: 0 dark … 1 strong light (0.62 normal, 0.32 weak).
 // In light: warm and bright, brighter toward the top, a rim of light on the edges facing up.
 // In the dark: cool, dim and half faded, with a faint cold rim. sky = 1 under a broken pane: whiter.
+#include "res://shaders/feed_grade.gdshaderinc"
 uniform float lit = 0.0;
 uniform float sky = 0.0;
 uniform vec3 light_color : source_color = vec3(1.0, 0.86, 0.62);
@@ -46,4 +47,5 @@ void fragment() {
 	vec3 col = mix(dark, bright, clamp(lit, 0.0, 1.0));
 	col = mix(col, fog_color * (0.5 + 0.6 * g0), fog * 0.45);
 	COLOR = vec4(col, t.a) * COLOR;
+	COLOR.rgb = feed_grade_color(COLOR.rgb);   // 迭代 5: the feed's grade, when chamber_post does not do it
 }

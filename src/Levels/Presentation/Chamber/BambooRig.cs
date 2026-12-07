@@ -218,26 +218,34 @@ public partial class BambooRig : Node2D
         int n = points.Length;
         if (n < 2) return;
         foreach (var p in points) if (!Ok(p)) return;
-        var left = new Vector2[n];
-        var right = new Vector2[n];
-        var nrm = new Vector2[n];
+        // 迭代 5: four vertices per point shared by the neighbouring quads (fringe, core, core, fringe) instead of
+        // twelve per segment; the same triangles, a third of the vertices to hand to the renderer.
+        var clear = color with { A = 0 };
+        var white = BambooPaint.WhiteUv;
+        int b = _bp.Count;
         for (int i = 0; i < n; i++)
         {
             var dir = points[Math.Min(i + 1, n - 1)] - points[Math.Max(i - 1, 0)];
             if (dir.LengthSquared() < 1e-6f) dir = Vector2.Down;
-            nrm[i] = new Vector2(-dir.Y, dir.X).Normalized();
+            var nrm = new Vector2(-dir.Y, dir.X).Normalized();
             // Thin lines keep their core at least half a pixel wide and let the fringe carry the rest.
             float w = Mathf.Max(Mathf.Lerp(w0, w1, i / (n - 1f)) - 1, .5f) * .5f;
-            left[i] = points[i] + nrm[i] * w;
-            right[i] = points[i] - nrm[i] * w;
+            var left = points[i] + nrm * w;
+            var right = points[i] - nrm * w;
+            Vert(left + nrm, clear, white); Vert(left, color, white); Vert(right, color, white); Vert(right - nrm, clear, white);
         }
-        var clear = color with { A = 0 };
         for (int i = 0; i + 1 < n; i++)
         {
-            Quad(left[i], left[i + 1], right[i + 1], right[i], color, color, color, color);
-            Quad(left[i] + nrm[i], left[i + 1] + nrm[i + 1], left[i + 1], left[i], clear, clear, color, color);
-            Quad(right[i], right[i + 1], right[i + 1] - nrm[i + 1], right[i] - nrm[i], color, color, clear, clear);
+            int a = b + i * 4, c = a + 4;
+            Indices(a + 1, c + 1, c + 2, a + 2);   // core
+            Indices(a, c, c + 1, a + 1);           // left fringe
+            Indices(a + 2, c + 2, c + 3, a + 3);   // right fringe
         }
+    }
+
+    private void Indices(int a, int b, int c, int d)
+    {
+        _bi.Add(a); _bi.Add(b); _bi.Add(c); _bi.Add(a); _bi.Add(c); _bi.Add(d);
     }
 
     private void Circle(Vector2 c, float radius, Color color)
@@ -307,6 +315,7 @@ public partial class BambooRig : Node2D
             else View.Gaze(_breakPoint + Vector3.Down * .9f, w * .92f);
         }
         if (NeedsRedraw(now, index)) QueueRedraw();
+        UpdateSwayShader(now);
             } finally { PerfProbe.Stop("竹藤 _Process", __probe); }
     }
 
@@ -318,6 +327,31 @@ public partial class BambooRig : Node2D
     private Vector2 _drawnHost = new(float.NaN, float.NaN);
     private float _drawnLight = -1;
 
+    private float SwayAt(double now)
+    {
+        float t = (float)now + _phase * 3.1f;
+        return Mathf.Sin(t * .83f) * .022f * (_column ? .35f : 1) + Mathf.Sin(t * 1.9f + 1.3f) * .006f;
+    }
+
+    /// <summary>迭代 5: medium and low sway the rig in bamboo_rig.gdshader instead of rebuilding its shapes.</summary>
+    private static bool ShaderSway => GraphicsQuality.RigInterval > 1;
+    private float _footScreenY, _topScreenY = -100, _topPixelsPerUnit;
+    private ShaderMaterial? _rigMaterial;
+
+    private void UpdateSwayShader(double now)
+    {
+        if (_rigMaterial == null)
+        {
+            _rigShader ??= GD.Load<Shader>("res://shaders/bamboo_rig.gdshader");
+            Material = _rigMaterial = new ShaderMaterial { Shader = _rigShader };
+        }
+        _rigMaterial.SetShaderParameter("foot_y", _footScreenY);
+        _rigMaterial.SetShaderParameter("top_y", _topScreenY);
+        _rigMaterial.SetShaderParameter("sway_px", ShaderSway && float.IsFinite(_topPixelsPerUnit) ? SwayAt(now) * _topPixelsPerUnit : 0f);
+    }
+
+    private static Shader? _rigShader;
+
     private bool NeedsRedraw(double now, int index)
     {
         int interval = GraphicsQuality.RigInterval;
@@ -328,7 +362,16 @@ public partial class BambooRig : Node2D
             && _shards.Count == 0 && !_glancing && _climbShown == _climb
             && (_vineAlpha <= 0 || _vineAlpha >= 1) && Mathf.Abs(_wiltNow - (_wilted ? 1 : 0)) < .01f
             && Host.DyingProgress <= 0 && _endingPull <= 0;
-        return !still || (Engine.GetProcessFrames() + (ulong)_stagger) % (ulong)interval == 0;
+        ulong frame = Engine.GetProcessFrames() + (ulong)_stagger;
+        if (!ShaderSway) return !still || frame % (ulong)interval == 0;
+        // 迭代 5: the sway is in the shader now; standing still, only the leaves' slight flutter needs a rebuild.
+        if (still) return frame % (ulong)GraphicsQuality.RigStillInterval == 0;
+        // The slow changes (the vine creeping up, wilting, the vine fading) every RigSlowInterval frames; a moving camera
+        // and the quick shows (a new node, the break, sprouting, dying, the ending) every frame.
+        bool slowOnly = View.CameraVersion == _drawnCamera && index == _drawnIndex && _hostPos == _drawnHost
+            && now - _jointAt > 2.2 && now - _bornAt > EmergeSeconds + .2 && now - _breakAt > BreakSeconds + .3
+            && _shards.Count == 0 && !_glancing && Host.DyingProgress <= 0 && _endingPull <= 0;
+        return !slowOnly || frame % (ulong)GraphicsQuality.RigSlowInterval == 0;
     }
 
     private void StartBreak(double now)
@@ -394,7 +437,8 @@ public partial class BambooRig : Node2D
         float tip = _column ? 0 : lastNode ? node * Mathf.Lerp(.3f, .97f, _fill) : node * .5f * (.55f + .45f * _fill);
         _topY = _column ? ColumnTop(g) + node * .95f : shown * node + tip;
         float t = (float)now + _phase * 3.1f;
-        _sway = Mathf.Sin(t * .83f) * .022f * (_column ? .35f : 1) + Mathf.Sin(t * 1.9f + 1.3f) * .006f;
+        // 迭代 5: with the shader sway (medium, low) the shapes are built upright and bamboo_rig.gdshader moves them.
+        _sway = ShaderSway ? 0 : SwayAt(now);
         _jolt = since < 1.6f ? .07f * Mathf.Exp(-since * 3.2f) * Mathf.Sin(since * 17) : 0;
         _lean = _wiltNow * .22f * Mathf.Min(1, _topY / 2f);
         // Cracks in the last node under a pane (玻璃开始吃力).
@@ -416,10 +460,15 @@ public partial class BambooRig : Node2D
         var env = new Env(Host, fade);
         Host.RigTop = _topY;
         Host.RiggedHeight = Mathf.Min(S(Axis(_topY)).DistanceTo(Vector2.Zero) + 6, Host.SeedHeight / PlantSprite.SeedCellFraction * 1.3f);
+        _footScreenY = S(Axis(0)).Y;
+        _topScreenY = S(Axis(_topY)).Y;
+        _topPixelsPerUnit = PixelsPerUnit(Axis(_topY));
 
         // Glass: cracks (straining), the hole (broken), the burst.
+        _noSway = true;
         if (_column) DrawHole(g, now);
         else if (_strainNow > .01f) DrawCracks(new Vector3(_foot.X, GlassY, _foot.Z), _strainNow, 1.15f);
+        _noSway = false;
 
         _back.Clear();
         _front.Clear();
@@ -435,12 +484,15 @@ public partial class BambooRig : Node2D
         PerfProbe.Stop("  竹:stalk", q); q = PerfProbe.Start();
         _front.Sort((a, b) => a.Facing.CompareTo(b.Facing));
         foreach (var (_, draw) in _front) draw();
-        PerfProbe.Stop("  竹:front", q); q = PerfProbe.Start();
+        PerfProbe.Stop("  竹:front", q); PerfProbe.Count("竹藤 _Draw 次数x100", 100); q = PerfProbe.Start();
 
+        _noSway = true;
         if (HasVine || _vineAlpha > 0) DrawLamp(g, now);
         DrawBurst(now);
+        _noSway = false;
         PerfProbe.Stop("  竹:lamp+burst", q); q = PerfProbe.Start();
         Flush();
+        UpdateSwayShader(now);
         PerfProbe.Stop("  竹:flush", q);
             } finally { PerfProbe.Stop("竹藤 _Draw", __probe); }
     }
@@ -490,6 +542,7 @@ public partial class BambooRig : Node2D
     }
 
     private static readonly float[] Across = { -1f, -.9f, -.72f, -.5f, -.26f, 0f, .26f, .5f, .72f, .9f, 1f };
+    private static readonly float[] AcrossLean = { -1f, -.72f, -.26f, .26f, .72f, 1f };
     private static readonly Vector2[] NoUv = new Vector2[4];
 
     // 迭代 3: every shape of the rig goes into one triangle array, handed to the renderer once per frame (Flush).
@@ -499,7 +552,10 @@ public partial class BambooRig : Node2D
     private readonly List<Color> _bc = new(4096);
     private readonly List<int> _bi = new(8192);
 
-    private void Vert(Vector2 p, Color c, Vector2 uv) { _bp.Add(p); _bc.Add(c); _bt.Add(uv); }
+    private void Vert(Vector2 p, Color c, Vector2 uv) { _bp.Add(p); _bc.Add(c); _bt.Add(_noSway ? uv + new Vector2(2, 0) : uv); }
+
+    /// <summary>迭代 5: while true, what is drawn does not sway with the stalk (bamboo_rig.gdshader leaves UV.x > 1.5 alone).</summary>
+    private bool _noSway;
 
     private void Flush()
     {
@@ -548,6 +604,22 @@ public partial class BambooRig : Node2D
 
     private static Color Lift(Color c, float k) => new(c.R * k, c.G * k, c.B * k, c.A);
 
+    private static bool AllOk(Vector2[] points)
+    {
+        foreach (var p in points) if (!Ok(p)) return false;
+        return true;
+    }
+
+    /// <summary>迭代 5: one vertex of a painted surface, as <see cref="QuadT"/> makes them (only with <see cref="BambooPaint.On"/>).</summary>
+    private void VertT(Vector2 p, Color c, Vector2 t, Rect2 region)
+    {
+        var uv = new Vector2(
+            region.Position.X + .5f + Mathf.Clamp(t.X, 0, 1) * (region.Size.X - 1),
+            region.Position.Y + .5f + Mathf.Clamp(t.Y, 0, region == BambooPaint.BarkRegion ? 1.99f : 1) * (region == BambooPaint.BarkRegion ? region.Size.Y * .5f : region.Size.Y - 1))
+            / BambooPaint.AtlasSize;
+        Vert(p, Lift(c, 1.1f), uv);
+    }
+
     /// <summary>Across the culm by angle, so the grain crowds toward the edges as on a round stalk.</summary>
     private static float CulmU(float u) => Mathf.Asin(Mathf.Clamp(u, -1, 1)) / Mathf.Pi + .5f;
 
@@ -570,20 +642,26 @@ public partial class BambooRig : Node2D
         Color shade = StalkShade.Lerp(ColumnShade, ripe), mid = StalkMid.Lerp(ColumnMid, ripe), lit = StalkLit.Lerp(ColumnLit, ripe);
         float body = column ? _topY - node * .05f : shown * node;
         // Rows: the nodes themselves and a few in between, so the sway bends smoothly.
+        // 迭代 5 (medium, low): a culm under 26 pixels across on screen gets 6 columns and 2 rows per internode
+        // instead of 11 and 4 (each column was under 2.5 pixels wide); the same outline and shading, a third of the work.
+        float basePx = S(Surface(0, -1, Radius(0, g))).DistanceTo(S(Surface(0, 1, Radius(0, g))));
+        bool lean = ShaderSway && float.IsFinite(basePx) && basePx < 26;
+        var across = lean ? AcrossLean : Across;
+        int perNode = lean ? 2 : 4;
         var rows = new List<float> { 0 };
         int segments = Mathf.CeilToInt(body / node - .001f);
         for (int k = 0; k < segments; k++)
         {
             float y0 = k * node, y1 = Mathf.Min((k + 1) * node, body);
-            for (int r = 1; r <= 4; r++) rows.Add(Mathf.Lerp(y0, y1, r / 4f));
+            for (int r = 1; r <= perNode; r++) rows.Add(Mathf.Lerp(y0, y1, r / (float)perNode));
         }
         if (body <= 0) rows.Add(.001f);
-        int m = Across.Length;
+        int m = across.Length;
         var grid = new Vector2[rows.Count, m];
         for (int i = 0; i < rows.Count; i++)
         {
             float r = Radius(rows[i], g);
-            for (int j = 0; j < m; j++) grid[i, j] = S(Surface(rows[i], Across[j], r));
+            for (int j = 0; j < m; j++) grid[i, j] = S(Surface(rows[i], across[j], r));
         }
         for (int i = 0; i + 1 < rows.Count; i++)
         {
@@ -596,7 +674,7 @@ public partial class BambooRig : Node2D
             float turn = Hash(seg * 17 + (int)(_phase * 100)) * .5f;
             for (int j = 0; j + 1 < m; j++)
             {
-                float u0 = Across[j], u1 = Across[j + 1];
+                float u0 = across[j], u1 = across[j + 1];
                 float x0 = CulmU(u0) * .5f + turn, x1 = CulmU(u1) * .5f + turn;
                 QuadT(grid[i, j], grid[i, j + 1], grid[i + 1, j + 1], grid[i + 1, j],
                     env.Apply(Cylinder(shade, mid, lit, u0).Darkened(f0), h0), env.Apply(Cylinder(shade, mid, lit, u1).Darkened(f0), h0),
@@ -939,7 +1017,27 @@ public partial class BambooRig : Node2D
             // 迭代 3: the painted blade (veins, pale midrib, darker margin, a dry tip); the shaded half of a 菩提 leaf
             // toward the tip darker still, as the pictures of the other plants are shaded.
             var tex = heart ? BambooPaint.HeartRegion : BambooPaint.BladeRegion;
-            for (int i = 0; i + 1 < n; i++)
+            if (AllOk(mids) && AllOk(lefts) && AllOk(rights))
+            {
+                // 迭代 5: the same quads with their vertices shared along the blade (4 per point instead of 8 per segment).
+                int vb = _bp.Count;
+                for (int i = 0; i < n; i++)
+                {
+                    float u = Mathf.Min(ts[i], 1);
+                    float k = .86f + .2f * Mathf.Sin(Mathf.Pi * Mathf.Min(u * 1.15f, 1));
+                    VertT(mids[i], Lift(la, k), new Vector2(u, .5f), tex);
+                    VertT(lefts[i], Lift(edgeL, k), new Vector2(u, 0), tex);
+                    VertT(mids[i], Lift(ra, k), new Vector2(u, .5f), tex);
+                    VertT(rights[i], Lift(edgeR, k), new Vector2(u, 1), tex);
+                }
+                for (int i = 0; i + 1 < n; i++)
+                {
+                    int va = vb + i * 4, vc = va + 4;
+                    Indices(va, vc, vc + 1, va + 1);       // mids[i], mids[i+1], lefts[i+1], lefts[i]
+                    Indices(va + 2, va + 3, vc + 3, vc + 2); // mids[i], rights[i], rights[i+1], mids[i+1]
+                }
+            }
+            else for (int i = 0; i + 1 < n; i++)
             {
                 float u0 = Mathf.Min(ts[i], 1), u1 = Mathf.Min(ts[i + 1], 1);
                 // Darker toward the stalk, lighter toward the middle of the blade (the light catches the curve).

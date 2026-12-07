@@ -235,6 +235,10 @@ public partial class PlantSprite : Node2D
         }
     }
 
+    private (int, int, int, bool, float, float, bool, bool) _drawnLook;
+    private static int _plantCount;
+    private readonly int _breathStagger = _plantCount++;
+
     public override void _Process(double delta)
     {
         long __probe = PerfProbe.Start();
@@ -250,7 +254,15 @@ public partial class PlantSprite : Node2D
             if (_motion == Motion.Frames) _calmStart = Now;
             _motion = Motion.None;
         }
-        QueueRedraw();
+        // 迭代 5 (medium, low): a plant that is only breathing (period 3.8 s, a pixel or two) is redrawn every other
+        // frame, the plants taking turns; any change of picture, size or stage motion still redraws at once.
+        var look = (Index, Buds, Nodes, AerialRoots, PixelScale, Stretch, Still, RigDraws);
+        int every = GraphicsQuality.PlantBreathInterval;
+        if (_motion != Motion.None || every <= 1 || look != _drawnLook || (Engine.GetProcessFrames() + (ulong)_breathStagger) % (ulong)every == 0)
+        {
+            _drawnLook = look;
+            QueueRedraw();
+        }
             } finally { PerfProbe.Stop("植物 _Process", __probe); }
     }
 

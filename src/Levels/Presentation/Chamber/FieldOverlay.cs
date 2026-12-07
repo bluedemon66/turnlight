@@ -262,6 +262,10 @@ public partial class FieldOverlay : Control
         var post = new ShaderMaterial { Shader = GD.Load<Shader>(GraphicsQuality.PostReadsScreen ? "res://shaders/chamber_post.gdshader" : "res://shaders/chamber_post_lite.gdshader") };
         if (live.VariantType != Variant.Type.Nil) post.SetShaderParameter("live", live);
         _post.Material = post;
+        // 迭代 5: without the screen read the grade (cool shadows, warm highlights) is done by the plants' and the rigs'
+        // shaders (feed_grade.gdshaderinc) and by the 3D's colour correction; high leaves it to chamber_post.
+        RenderingServer.GlobalShaderParameterSet("feed_grade", GraphicsQuality.PostReadsScreen ? 0f : 1f);
+        _view.SetFeedGrade(!GraphicsQuality.PostReadsScreen, _feedLive);
     }
 
     public void Render(LevelSimulation sim)
@@ -991,7 +995,17 @@ public partial class FieldOverlay : Control
 
     /// <summary>The status bar over a slot, if a plant grows there (for tests).</summary>
     /// <summary>The feed's finish: 0 = the experiment's monitor picture, towards 1 the scan lines, grain and fringing ease off and the picture warms (破顶期, chamber_post.gdshader 「live」).</summary>
-    public void SetFeedLive(float live) => ((ShaderMaterial)_post.Material).SetShaderParameter("live", live);
+    public void SetFeedLive(float live)
+    {
+        ((ShaderMaterial)_post.Material).SetShaderParameter("live", live);
+        // 迭代 5: the grade done by the pictures themselves and the 3D's colour correction follow it too.
+        if (Mathf.IsEqualApprox(live, _feedLive)) return;
+        _feedLive = live;
+        RenderingServer.GlobalShaderParameterSet("feed_live", live);
+        _view.SetFeedGrade(!GraphicsQuality.PostReadsScreen, live);
+    }
+
+    private float _feedLive;
 
     public PlantStatusBar? BarAt(int slot) => _bars.GetValueOrDefault(slot);
 

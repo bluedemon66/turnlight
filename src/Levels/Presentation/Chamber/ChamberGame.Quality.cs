@@ -17,10 +17,11 @@ public partial class ChamberGame
     /// <summary>
     /// interface.qualityAutoLower: while the day runs (no story, no pause), a frame rate under
     /// GraphicsQuality.LowerBelowFps for LowerAfterSeconds in a row drops one step, once per step, never back up.
+    /// 迭代 5: the hint line says so (「画面负载过高，已降低画质。」).
     /// </summary>
     private void UpdateAutoQuality(double delta)
     {
-        if (!Ui.QualityAutoLower || GraphicsQuality.Current == GraphicsQuality.Level.Low || !TimeRuns || delta <= 0)
+        if (!Ui.QualityAutoLower || _autoQualityOffForTest || GraphicsQuality.Current == GraphicsQuality.Level.Low || !TimeRuns || delta <= 0)
         {
             _slowSeconds = 0;
             return;
@@ -32,7 +33,19 @@ public partial class ChamberGame
         var lower = GraphicsQuality.Current - 1;
         SetQuality(lower);
         GD.Print($"画质自动降到「{GraphicsQuality.Name(lower)}」");
+        // 迭代 5: said on the hint line, not done silently (the wording follows 文案定稿's record voice).
+        if (!_guided) Notify("画面负载过高，已降低画质。");
     }
+
+    /// <summary>Tests (tests/perf_iterate05.gd): the auto-lower off while measuring.</summary>
+    public void SetAutoQualityForTest(bool on) => _autoQualityOffForTest = !on;
+    private bool _autoQualityOffForTest;
+
+    /// <summary>Tests: the hint line's current text.</summary>
+    public string HintForTest() => _message ?? "";
+
+    /// <summary>Tests: run the auto-lower as if the frame rate had stayed low for long enough.</summary>
+    public void ForceAutoLowerForTest() { _slowSeconds = GraphicsQuality.LowerAfterSeconds; UpdateAutoQuality(1.0 / 10); }
 
     /// <summary>Tests (tests/perf_iterate04.gd): high / medium / low.</summary>
     public void SetQualityForTest(string name) => SetQuality(GraphicsQuality.Parse(name));

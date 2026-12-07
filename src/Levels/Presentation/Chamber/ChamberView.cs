@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 
 namespace OneBeam.Levels.Presentation.Chamber;
@@ -372,6 +373,58 @@ public partial class ChamberView : Node3D
         }
         _lightMap = null;
         _skyLandings.Clear();
+        BakeFloor();
+    }
+
+    // ---- 迭代 5: the floor's noise baked once per field size ------------------------------------
+    // chamber_floor computed a dozen noise lookups for every pixel of the floor every frame (about 13 ms on the dev
+    // machine's integrated graphics, day 12). The parts that never change (stone grain, moss, cracks, soil clumps)
+    // are drawn once into textures here; the shader reads them and only computes light, fog and mist live.
+    private int _bakeToken;
+    private const float BakeTexelsPerUnit = 110;
+
+    private async void BakeFloor()
+    {
+        int token = ++_bakeToken;
+        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("use_baked", false);
+        var stoneExtent = new Vector2(RoomRadius * DomeWidth, RoomRadius) + Vector2.One * .05f;
+        float soilExtent = GridSize * .5f + .05f;
+        var stone = await BakeLayer(0, stoneExtent);
+        var soil = await BakeLayer(1, new Vector2(soilExtent, soilExtent));
+        if (token != _bakeToken || stone == null || soil == null || !IsInstanceValid(this)) return;
+        _stone.SetShaderParameter("baked_stone", stone);
+        _stone.SetShaderParameter("stone_extent", stoneExtent);
+        _soil.SetShaderParameter("baked_soil", soil);
+        _soil.SetShaderParameter("soil_extent", soilExtent);
+        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("use_baked", true);
+        FloorBaked = true;
+    }
+
+    /// <summary>True once the floor's noise textures are in use (tests wait for it before measuring).</summary>
+    public bool FloorBaked { get; private set; }
+
+    private async Task<ImageTexture?> BakeLayer(int mode, Vector2 extent)
+    {
+        var size = new Vector2I(
+            Math.Min(2048, Mathf.CeilToInt(extent.X * 2 * BakeTexelsPerUnit)),
+            Math.Min(2048, Mathf.CeilToInt(extent.Y * 2 * BakeTexelsPerUnit)));
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/chamber_floor_bake.gdshader") };
+        material.SetShaderParameter("mode", mode);
+        material.SetShaderParameter("extent", extent);
+        material.SetShaderParameter("grid_size", (float)GridSize);
+        var viewport = new SubViewport
+        {
+            Size = size, TransparentBg = true, Disable3D = true,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Once,
+        };
+        viewport.AddChild(new ColorRect { Size = size, Material = material });
+        AddChild(viewport);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        var image = viewport.GetTexture().GetImage();
+        viewport.QueueFree();
+        if (image == null || image.IsEmpty()) return null;
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
     }
 
     public void ResizeField(int size)
@@ -428,12 +481,109 @@ public partial class ChamberView : Node3D
     public void ApplyQuality()
     {
         _beamMaterial.SetShaderParameter("steps", GraphicsQuality.BeamSteps);
+        _beamMaterial.SetShaderParameter("noise_texture", GraphicsQuality.Current != GraphicsQuality.Level.High);
+        _beamMaterial.SetShaderParameter("beam_noise", BeamNoise);
+        foreach (var dust in _dust)
+            if (dust != null) SlowDust(dust);
         foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("detail", GraphicsQuality.FloorDetail);
         _environment.GlowEnabled = GraphicsQuality.Glow;
         _dustScale = GraphicsQuality.DustScale;
     }
 
     private float _dustScale = 1;
+
+    /// <summary>
+    /// 迭代 5: medium and low move the dust 12 times a second (it drifts a few centimetres a second, the steps do not
+    /// show); every update sends all the particles to the graphics card again, about 4 ms a frame on day 12.
+    /// </summary>
+    private static void SlowDust(CpuParticles3D dust)
+    {
+        bool slow = GraphicsQuality.Current != GraphicsQuality.Level.High;
+        if (dust.FixedFps != (slow ? 12 : 0)) dust.FixedFps = slow ? 12 : 0;
+    }
+
+    /// <summary>
+    /// 迭代 5: the camera feed's grade (chamber_post: cool shadows, warm highlights; more colour in 破顶期) for the 3D
+    /// through the environment's colour correction, when chamber_post does not read the screen (medium, low).
+    /// </summary>
+    public void SetFeedGrade(bool on, float live)
+    {
+        _environment.AdjustmentEnabled = on;
+        if (!on) return;
+        _environment.AdjustmentColorCorrection = FeedGradeLut;
+        _environment.AdjustmentSaturation = 1 + .16f * live;
+    }
+
+    private static ImageTexture3D? _feedGradeLut;
+
+    /// <summary>chamber_post's grade as a 32³ table (texel i holds the grade of (i + 0.5) / 32).</summary>
+    private static ImageTexture3D FeedGradeLut
+    {
+        get
+        {
+            if (_feedGradeLut != null) return _feedGradeLut;
+            const int n = 32;
+            static float Smooth(float a, float b, float x) { float t = Mathf.Clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+            var slices = new Godot.Collections.Array<Image>();
+            for (int bz = 0; bz < n; bz++)
+            {
+                var data = new byte[n * n * 3];
+                for (int gy = 0; gy < n; gy++)
+                for (int rx = 0; rx < n; rx++)
+                {
+                    var c = new Vector3((rx + .5f) / n, (gy + .5f) / n, (bz + .5f) / n);
+                    float lum = c.X * .3f + c.Y * .59f + c.Z * .11f;
+                    c = c.Lerp(c * new Vector3(.95f, .99f, 1.06f), 1 - Smooth(0, .35f, lum));
+                    c = c.Lerp(c * new Vector3(1.06f, 1, .9f), Smooth(.4f, .9f, lum));
+                    int o = (gy * n + rx) * 3;
+                    data[o] = (byte)Mathf.Clamp(Mathf.RoundToInt(c.X * 255), 0, 255);
+                    data[o + 1] = (byte)Mathf.Clamp(Mathf.RoundToInt(c.Y * 255), 0, 255);
+                    data[o + 2] = (byte)Mathf.Clamp(Mathf.RoundToInt(c.Z * 255), 0, 255);
+                }
+                slices.Add(Image.CreateFromData(n, n, false, Image.Format.Rgb8, data));
+            }
+            _feedGradeLut = new ImageTexture3D();
+            _feedGradeLut.Create(Image.Format.Rgb8, n, n, n, false, slices);
+            return _feedGradeLut;
+        }
+    }
+
+    private static ImageTexture? _beamNoise;
+
+    /// <summary>
+    /// 迭代 5: chamber_beam_volume's value noise in a texture, repeating every 64 units (8 texels a unit), for
+    /// medium and low quality: one lookup instead of four hashes per sample.
+    /// </summary>
+    private static ImageTexture BeamNoise
+    {
+        get
+        {
+            if (_beamNoise != null) return _beamNoise;
+            const int period = 64, texels = 8, size = period * texels;
+            static float Hash(float x, float y)
+            {
+                x = Mathf.PosMod(x, period); y = Mathf.PosMod(y, period);
+                float px = x * 123.34f, py = y * 456.21f;
+                px -= Mathf.Floor(px); py -= Mathf.Floor(py);
+                float d = px * (px + 45.32f) + py * (py + 45.32f);
+                px += d; py += d;
+                float v = px * py;
+                return v - Mathf.Floor(v);
+            }
+            var data = new byte[size * size];
+            for (int ty = 0; ty < size; ty++)
+            for (int tx = 0; tx < size; tx++)
+            {
+                float x = (tx + .5f) / texels, y = (ty + .5f) / texels;
+                float ix = Mathf.Floor(x), iy = Mathf.Floor(y), fx = x - ix, fy = y - iy;
+                fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+                float a = Mathf.Lerp(Hash(ix, iy), Hash(ix + 1, iy), fx);
+                float b = Mathf.Lerp(Hash(ix, iy + 1), Hash(ix + 1, iy + 1), fx);
+                data[ty * size + tx] = (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(a, b, fy) * 255), 0, 255);
+            }
+            return _beamNoise = ImageTexture.CreateFromImage(Image.CreateFromData(size, size, false, Image.Format.L8, data));
+        }
+    }
 
     private void SetCamera(Transform3D transform)
     {
@@ -706,6 +856,7 @@ public partial class ChamberView : Node3D
             colors[count] = new Vector4(air.R * f, air.G * f, air.B * f, lampLight && _lampsFixed ? 0 : 1);
             count++;
             var dust = _dust[slot] ??= Dust();
+            SlowDust(dust);
             dust.Visible = dust.Emitting = true;
             dust.EmissionBoxExtents = new Vector3(s.Half.X * .8f, 1.6f, s.Half.Y * .8f);
             dust.Position = new Vector3(s.Center.X + s.Tilt.X * 1.6f, 1.6f, s.Center.Y + s.Tilt.Y * 1.6f);

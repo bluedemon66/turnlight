@@ -165,6 +165,13 @@ public partial class PlantStatusBar : Node2D
 
     public override void _Draw()
     {
+        long probe = PerfProbe.Start();
+        DrawBar();
+        PerfProbe.Stop("状态条 _Draw", probe);
+    }
+
+    private void DrawBar()
+    {
         if (!_synced) return;
         double now = Seconds;
         float t = (float)(now - _stageUpStart);
@@ -207,10 +214,10 @@ public partial class PlantStatusBar : Node2D
             }
             // 迭代 4: neighbouring pixels of the same colour go out as one rect (same picture, a tenth of the rects;
             // the renderer's cost on day 12 went with the number of things drawn).
-            bool edge = px < gx && !_wilted;
+            bool rim = px < gx && !_wilted;
             Run(0, px, col);
-            Run(1, px, edge ? col.Lerp(Colors.White, .18f) : Colors.Transparent);
-            Run(2, px, edge ? col.Lerp(Colors.Black, .18f) : Colors.Transparent);
+            Run(1, px, rim ? col.Lerp(Colors.White, .18f) : Colors.Transparent);
+            Run(2, px, rim ? col.Lerp(Colors.Black, .18f) : Colors.Transparent);
         }
         for (int k = 0; k < 3; k++) EndRun(k, Width);
     }

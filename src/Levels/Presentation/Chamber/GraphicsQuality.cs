@@ -24,14 +24,20 @@ public static class GraphicsQuality
 
     /// <summary>竹和藤静止时（镜头不动、没有演出）隔几帧重算一次形状（几株错开）；1 = 每帧。</summary>
     public static int RigInterval => Current switch { Level.Low => 6, Level.Medium => 3, _ => 1 };
+    /// <summary>迭代 5：中、低档的摆动由 bamboo_rig.gdshader 做，静止时只为叶子的轻颤隔这么多帧重算一次。</summary>
+    public static int RigStillInterval => Current switch { Level.Low => 24, Level.Medium => 12, _ => 1 };
+    /// <summary>迭代 5：中、低档藤在爬、蔫下去、淡出这类慢变化时隔几帧重算一次（镜头在动或有演出时仍每帧）。</summary>
+    public static int RigSlowInterval => Current switch { Level.Low => 3, Level.Medium => 2, _ => 1 };
     /// <summary>光柱体积每根光柱沿视线取样的步数（chamber_beam_volume.gdshader steps）。</summary>
     public static int BeamSteps => Current switch { Level.Low => 10, Level.Medium => 20, _ => 28 };
-    /// <summary>地面石头和土的细节（chamber_floor.gdshader detail：2 原样，1 苔痕和石纹少一层噪声，0 少两层）。</summary>
+    /// <summary>地面石头和土的细节（chamber_floor.gdshader detail：2 原样，1 少一层噪声，0 少两层）。迭代 5 起地板和土用开局烘好的贴图，这一项只管坑壁和远处的雾。</summary>
     public static int FloorDetail => Current switch { Level.Low => 0, Level.Medium => 1, _ => 2 };
     /// <summary>浮尘粒子数量的倍数。</summary>
     public static float DustScale => Current switch { Level.Low => .4f, Level.Medium => .6f, _ => 1f };
-    /// <summary>后期读整幅画面（chamber_post：色边、暗部冷亮部暖）；false 用只做乘法的 chamber_post_lite（暗角、扫描线、颗粒、色调）。</summary>
+    /// <summary>后期读整幅画面（chamber_post：色边、暗部冷亮部暖）；false 用只做乘法的 chamber_post_lite（暗角、扫描线、颗粒、破顶期的暖色），迭代 5 起暗部冷亮部暖由植物、竹藤的着色器和 3D 的颜色校正表做（feed_grade.gdshaderinc、ChamberView.SetFeedGrade）。读整幅画面在这台核显机器上每帧多 15～25 毫秒（迭代 5 量的）。</summary>
     public static bool PostReadsScreen => Current == Level.High;
+    /// <summary>迭代 5：植物只在呼吸（没有换阶段的动作、大小没变）时隔几帧重画一次（几株错开）。</summary>
+    public static int PlantBreathInterval => Current == Level.High ? 1 : 2;
     /// <summary>植物图弯曲时每一横条在屏幕上约多高（像素）；0 = 原样每 6 行原图一条。</summary>
     public static float PlantStripPixels => Current switch { Level.Low => 4f, Level.Medium => 2.5f, _ => 0f };
     /// <summary>泛光（WorldEnvironment glow）。</summary>

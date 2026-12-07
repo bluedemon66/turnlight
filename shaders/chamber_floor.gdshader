@@ -60,21 +60,15 @@ void vertex() {
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vnoise(vec2 p) {
-	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
-// Fewer octaves for the lower qualities; the missing ones are filled with their average so the brightness stays.
-float fbm_n(vec2 p, int octaves) {
-	float a = 0.5, s = 0.0;
-	for (int i = 0; i < 4; i++) {
-		if (i >= octaves) { s += a * (1.0 - pow(0.5, float(4 - i))); break; }
-		s += a * vnoise(p); p = p * 2.03 + 7.1; a *= 0.5;
-	}
-	return s;
-}
+#include "res://shaders/floor_noise.gdshaderinc"
+
+// 迭代 5: the unchanging noise of the plate and the soil, baked once per field size (chamber_floor_bake,
+// ChamberView.BakeFloor). Until it is ready (the first frame of a field) the noise is computed here as before.
+uniform bool use_baked = false;
+uniform sampler2D baked_stone : filter_linear_mipmap, repeat_disable;
+uniform sampler2D baked_soil : filter_linear_mipmap, repeat_disable;
+uniform vec2 stone_extent = vec2(10.0);
+uniform float soil_extent = 2.5;
 
 int oct_mist() { return detail >= 2 ? 4 : 2; }
 
@@ -131,30 +125,29 @@ vec4 cells_at(vec2 p, vec4 s) {
 
 // ---- materials ------------------------------------------------------------------------
 
-vec3 stone_at(vec2 p, float lod, out float outside) {
-	vec2 g = p + grid_size * 0.5;
-	bool in_field = g.x >= 0.0 && g.y >= 0.0 && g.x < grid_size && g.y < grid_size;
-	vec2 id = floor(g);
-	vec2 f = fract(g) - 0.5;
-	float jw = 1.0;
-	if (!in_field) {
-		// Outside the field: bigger slabs, laid with staggered joints.
-		vec2 g2 = p / 2.0;
-		g2.x += 0.5 * mod(floor(g2.y), 2.0);
-		id = floor(g2) + 100.0;
-		f = fract(g2) - 0.5;
-		jw = 0.5;
-	}
+vec3 stone_at(vec2 p, float lod, bool plate, out float outside) {
+	vec2 id, f; float jw; bool in_field;
+	slab_at(p, grid_size, id, f, jw, in_field);
 	float edge = max(abs(f.x), abs(f.y));
 	float rnd = hash(id + 3.7);
-	int oct = 2 + detail;
-	float grain = fbm_n(p * 2.3 + rnd * 20.0, oct);
+	vec2 buv = p / stone_extent * 0.5 + 0.5;
+	float grain, moss, crack_mask, crack_d = 1.0;
+	vec4 b = texture(baked_stone, buv);   // sampled outside the branch (mipmaps need it)
+	if (use_baked && plate && all(greaterThan(buv, vec2(0.0))) && all(lessThan(buv, vec2(1.0)))) {
+		// 迭代 5: the baked noise (same values; filtered, so a little softer right under the camera).
+		grain = b.r; moss = b.g; crack_d = b.b * 0.25; crack_mask = smoothstep(0.45, 0.7, b.a) * lod;
+	} else {
+		int oct = 2 + detail;
+		grain = fbm_n(p * 2.3 + rnd * 20.0, oct);
+		moss = fbm_n(p * 0.9 + 31.0, oct);
+		// 迭代 4: the crack's fbm only where the crack mask is open (same picture).
+		crack_mask = smoothstep(0.45, 0.7, vnoise(p * 0.7 + 5.0)) * lod;
+		if (crack_mask > 0.0) crack_d = abs(fbm(p * 1.6 + 11.0) - 0.5);
+	}
 	vec3 stone = vec3(0.41, 0.42, 0.45) * (0.62 + 0.55 * grain) * (0.88 + 0.24 * rnd);
-	stone = mix(stone, stone * vec3(0.8, 1.02, 0.95), smoothstep(0.55, 0.8, fbm_n(p * 0.9 + 31.0, oct)));   // a little moss
-	// 迭代 4: the crack's fbm only where the crack mask is open (same picture).
-	float crack_mask = smoothstep(0.45, 0.7, vnoise(p * 0.7 + 5.0)) * lod;
+	stone = mix(stone, stone * vec3(0.8, 1.02, 0.95), smoothstep(0.55, 0.8, moss));   // a little moss
 	if (crack_mask > 0.0) {
-		float crack = smoothstep(0.022, 0.0, abs(fbm(p * 1.6 + 11.0) - 0.5)) * crack_mask;
+		float crack = smoothstep(0.022, 0.0, crack_d) * crack_mask;
 		stone *= 1.0 - 0.55 * crack;
 	}
 	if (!in_field) {
@@ -173,12 +166,23 @@ vec3 soil_at(vec2 p, float lod) {
 	float rnd = hash(id + 3.7);
 	float half_size = 0.5 - 0.09;
 	float edge = max(abs(f.x), abs(f.y));
-	float clump = fbm(p * 5.0 + rnd * 40.0);
+	float clump, wobble;
+	vec2 buv = p / soil_extent * 0.5 + 0.5;
+	vec2 b = texture(baked_soil, buv).rg;
+	if (use_baked) {   // 迭代 5: baked (the soil lies inside the field, always within the bake)
+		clump = b.r; wobble = b.g;
+	} else {
+		clump = fbm(p * 5.0 + rnd * 40.0);
+		wobble = vnoise(p * 4.0 + rnd * 9.0);
+	}
 	vec3 dirt = mix(vec3(0.24, 0.15, 0.10), vec3(0.50, 0.33, 0.20), clump);
-	float furrow = sin((f.y + 0.035 * vnoise(p * 4.0 + rnd * 9.0)) * 6.2832 * 5.0);
+	float furrow = sin((f.y + 0.035 * wobble) * 6.2832 * 5.0);
 	dirt *= 0.82 + 0.2 * furrow * lod;
-	dirt *= 0.85 + 0.3 * vnoise(p * 34.0) * lod;
-	dirt += vec3(0.16, 0.13, 0.1) * smoothstep(0.83, 0.95, vnoise(p * 21.0 + 3.0)) * lod;   // pebbles
+	dirt *= 0.85;
+	if (lod > 0.0) {   // 迭代 5: the fine grain and pebbles only where they show (same picture)
+		dirt *= 1.0 + 0.3 / 0.85 * vnoise(p * 34.0) * lod;
+		dirt += vec3(0.16, 0.13, 0.1) * smoothstep(0.83, 0.95, vnoise(p * 21.0 + 3.0)) * lod;   // pebbles
+	}
 	float inner = half_size - edge;
 	dirt *= 0.45 + 0.55 * smoothstep(0.0, 0.11, inner);                // dark under the pit lip
 	dirt *= 1.0 - 0.3 * smoothstep(0.1, 0.0, half_size + f.y);         // the far pit wall's shadow
@@ -197,14 +201,13 @@ void fragment() {
 	if (surface > 0.5) albedo = soil_at(p, lod);
 	else {
 		vec2 sp = wall ? vec2(dot(p, vec2(-n.z, n.x)), world_pos.y) * 2.0 + p * 0.3 : p;
-		albedo = stone_at(sp, lod, outside);
+		albedo = stone_at(sp, lod, !wall, outside);
 		if (wall) albedo *= 0.5 + 0.5 * clamp(1.0 + world_pos.y * 4.0, 0.0, 1.0);   // pit walls darken downward
 		else if (outside < 0.5) albedo *= 0.9;                                      // the narrow rims between pits
 	}
 
 	vec3 to_lamp = normalize(lamp_position - world_pos);
 	float facing = mix(0.35, 1.0, clamp(dot(n, to_lamp), 0.0, 1.0));
-	float shadow = strut_shadow(p);
 	vec4 cells = cells_at(p, vec4(0.09, 0.025, 0.4, 0.14));
 	float tier = cells.r;
 
@@ -224,6 +227,9 @@ void fragment() {
 	glow *= surface > 0.5 ? mix(0.2, 1.0, tier) : 1.0;
 
 	vec3 light = ambient * mix(1.0, 0.4, smoothstep(3.5, 12.0, length(p)));
+	// 迭代 5: the strut shadows (48 segments) only where the beam's light is strong enough for them to show; they
+	// only ever dim that light by 30 %, so below 1/200 of it the picture is the same.
+	float shadow = lamp + glow > 0.005 ? strut_shadow(p) : 0.0;
 	light += beam_color * (lamp + glow) * (1.0 - 0.3 * shadow) * facing;
 	// Sunlight fills the soil of its cell; the stone rim around it only catches part, or it frames the cell in white.
 	light += sky_color * sky_energy * cells.g * facing * (surface > 0.5 ? 1.0 : 0.4);
@@ -246,6 +252,7 @@ void fragment() {
 	for (int i = 0; i < fog_count; i++) {
 		vec4 fa = fog_areas[i];
 		float d = length(p - fa.xy) / max(fa.z, 0.01);
+		if (d > 1.25) continue;   // 迭代 5: nothing of this area reaches here (same picture)
 		float swirl = fbm(p * 1.3 + vec2(TIME * 0.09, -TIME * 0.06) + float(i) * 13.0);
 		float body = smoothstep(1.08, 0.82, d + (swirl - 0.5) * 0.25);
 		float edge = smoothstep(0.7, 0.98, d) * smoothstep(1.2, 0.98, d);

@@ -160,3 +160,45 @@
   3. 光柱体积：真正的半分辨率（单独的 SubViewport 只画光柱、再放大叠加），要注意现在光柱在色调映射和泛光之前加。
   4. B：破顶期（第 7、9 天）玩家能做的只有送花苞、搬家 / 交换、播种收割。建议先做「信息和预览」：搬家时目标格显示搬过去之后的受光档（强 / 普通 / 弱 / 暗）和会不会进雾；送花苞时可选的植株上标出送了之后的效果（灯笼草储光 +15、长 +20 / 别的植株黑暗 −60）。都不改数值。
 - 怎么撤：`git revert <迭代 4 的提交>`。只要原画面：`data/camera-levels.json` 的 `interface.quality` 改成 "high"、`qualityAutoLower` 改成 false（不分档的优化仍在，画面除浮尘外不变）。
+
+### 迭代 5（2026-12-07 上午，总策划对话派的子代理）
+- 重点：继续性能（落雪今天要在这台机器上试玩），并让默认档找回调色和监控感。
+- 先修了一处：上一轮的提交 7198156 编译不过（`PlantStatusBar.cs` 里 `edge` 变量重名，最后一处小改之后没再编译），改名为 `rim`。
+- 查到的原因（`tests/perf_iterate05.gd` 把每帧拆成「处理」= 本帧开始到 `RenderingServer.frame_pre_draw`，_Process 和 _Draw 回调都在里面；「渲染」= 到 `frame_post_draw`，提交命令加等显卡；外加 draw call 和图元数。`viewport_get_measured_render_time_gpu` 在兼容渲染器上一直是 0，没法直接量显卡）：
+  1. **「逐项关加不起来」的原因**：主线程处理（约 27～35 毫秒，大头是竹藤 _Draw）和显卡（约 30 毫秒，大头是 3D 地面）两边都满，而且串着走。关掉一项只把瓶颈挪到另一边：关竹藤，处理从 27 降到 14，渲染（等显卡）从 19 升到 26；整层 2D 关掉时 CPU 那二十多毫秒一起没了，剩下的就是 3D 那边约 30 毫秒，所以是 30～33 帧/秒。不是有一块藏起来的开销。
+  2. **读屏幕确实贵**（上一位的怀疑对了）：同一局面换后期材质，不要后期 35.0 毫秒/帧，只做乘法的 lite 36.8，读屏幕的 chamber_post 50.2，一个什么都不做、只读屏幕原样输出的空着色器 60.0。一次整屏拷贝（backbuffer copy）在这台核显上要 15～25 毫秒（估计还让 CPU 和显卡没法并行）。全工程只有 `chamber_post` 和 lookdev 里的旧文件用到屏幕纹理；植物受光（plant_lit）、影子（plant_shadow）、光斑、迷雾都不读屏幕，所以只有这一次。上一轮「挪到单独画布层后差别没了」没能复现，没再查。
+  3. **兼容渲染器里每条多边形命令都在主线程上当场建顶点缓冲**：竹藤每次重画把 3 万多个顶点作为一个三角形数组交出去，光这一步约 7 毫秒；试过把植物的横条也合成一个三角形数组，反而更慢（植物 _Draw 4.4 → 7.6 毫秒，已撤回）。`DrawPrimitive` / `DrawRect` 走合批、不建缓冲，所以植物和状态条保持原样。
+  4. 3D 一侧（场地 2D 层关着量，此时显卡是瓶颈）：地面着色器约 13 毫秒（每像素十几次噪声 + 48 段骨架影子），光柱体积约 5.5，浮尘约 3～4（CPUParticles3D 每帧把全部粒子重新传给显卡），泛光约 3～4，玻璃骨架约 2。
+  5. 28 株植物各一份材质：第 12 天整帧只有约 150 个 draw call，不是瓶颈，没动。竹藤顶点缓冲每帧新建：见第 3 条，治的办法是少重画、少顶点。
+  6. 试过没用的：3D 内部分辨率减半（`scaling_3d_scale` 0.5）在兼容渲染器上反而更慢（只有 3D 时 17 → 30 毫秒/帧），和上一轮结论一样；渲染单独一个线程（`rendering/driver/threads/thread_model` = 2）在 ANGLE 上启动就报「Error initializing GLAD」，已改回。没下载 RenderDoc（不需要）。
+- 改了什么 / 参考：
+  1. **地面石纹土纹烘成贴图**（三档都用；参考《Dorfromantik》不变的部分只算一次）：新 `chamber_floor_bake.gdshader` 在开局、场地大小变化时用一个临时 SubViewport 把石板的纹理、苔痕、裂纹距离、裂纹遮罩和土的团块、犁沟扰动画进两张贴图（约每单位 110 像素，带 mipmap），`chamber_floor` 只读贴图，每帧只算光、雾、远处的雾。噪声函数挪到 `floor_noise.gdshaderinc` 两边共用。另外两处结果不变的跳过：骨架影子只在光柱照得到的地方算（它只把那里的光压暗 30%），迷雾区外的像素不算迷雾噪声，土的细颗粒和小石子只在近处算。地面约 13 → 1～2 毫秒。烘焙前后同一帧对比过，看不出差别（截图里平均每通道差 1～4）。
+  2. **默认档不读屏幕，调色另做**：中、低档的后期仍是只做乘法的 `chamber_post_lite`（暗角、扫描线、颗粒、破顶期变暖），原来 chamber_post 里「暗部冷、亮部暖」和破顶期加饱和度改由两处做：2D 的植物（plant_lit）和竹藤（新 `bamboo_rig.gdshader`）在自己的着色器里套同一条曲线（`feed_grade.gdshaderinc`，用全局着色器参数 `feed_grade` / `feed_live` 开关，写在 `project.godot` 的 `[shader_globals]`）；3D 用 WorldEnvironment 的颜色校正，一张代码生成的 32³ 查色表（`ChamberView.SetFeedGrade`），破顶期的饱和度用环境的 saturation。lite 原来为了代替调色加的整体偏冷去掉了。高档仍用读屏幕的 chamber_post（`feed_grade` = 0，不会调两遍）。同一时刻高档和中档的截图平均颜色差在 1 以内（`docs/ui-mockup/iterate/05/after-medium/` 的 `*-high.png` 和同名图）。
+  3. **竹藤的摆动交给着色器**（中、低档）：形状按不摆的样子算一次，`bamboo_rig.gdshader` 按高度把顶点往旁边推（同 `BambooRig.Axis` 的 k^1.6），灯、玻璃、破洞、碎片不跟着摆（UV.x 加 2 作记号）。所以竹藤静止时不再重画（只为叶子的轻颤隔 12 帧重算一次，低档 24 帧），藤在爬、蔫下去、淡出时隔 2 帧（低档 3 帧），镜头在动或有长节、破顶、出土、死、结尾这些演出时仍每帧。
+  4. **竹藤少交顶点、画面不变**：墨线条带每个点 4 个顶点给相邻四边形共用（原来每段 12 个），竹叶的两半也按点共用（原来每段 8 个）；三角形一个不少。中、低档屏幕上窄于 26 像素的竹竿横向分 6 格、每节 2 行（原来 11 格、4 行，每格不到 2.5 像素）。每次重画约 13 → 8 毫秒（第 12 天平均每帧竹藤 _Draw 约 20 → 3～4.5 毫秒）。
+  5. **光柱噪声查贴图**（中、低档）：同样的值噪声（每 64 单位重复，代码生成 512×512）做成贴图，每次取样查一次贴图，不再算两次四个哈希。
+  6. **浮尘每秒更新 12 次**（中、低档；`FixedFps`）：浮尘每秒只飘几厘米，看不出一步一步。
+  7. **植物只在呼吸时隔帧重画**（中、低档，几株错开）：换阶段的动作、图、大小、镜头远近一变仍立刻重画。
+  8. **自动降档说一句**：降档时提示行写「画面负载过高，已降低画质。」（照文案定稿的记录口气；引导进行中不说），截图 `after-medium/d12-lowered.png`。
+- 帧率（详见 `docs/ui-mockup/iterate/05/帧率表.md`；中档 = 默认，同一脚本、同一台机器）：
+
+  | 场景 | 改前 983fe12 | 迭代 4 中档 | 迭代 5 中档 | 迭代 5 高 | 迭代 5 低 |
+  | --- | --- | --- | --- | --- | --- |
+  | 第 2 天 3×3 | 22.3 | 31～32 | 37～40 | 约 31 | 约 38 |
+  | 第 6 天 5×5 | 14.5 | 24.5～25.5 | 29～39 | 约 27 | 约 34 |
+  | 第 12 天 7×7 开局 | 7.1 | 18.5～20 | 27～32 | 约 14 | 约 31 |
+  | 第 12 天 7×7 开着跑 | — | 15.5～19 | 25～28 | 约 14 | 约 29 |
+
+  **目标没有完全达到**：第 12 天开局在 30 上下，时间走起来（藤在爬）约 25～28；第 2 天约 37～40（目标 45）。现在两边都在 30 毫秒附近：主线程约 15～24 毫秒，显卡约 30 毫秒（空场景本身就要约 10 毫秒：界面和游戏逻辑 6.6、渲染 3）。
+- 改到的文件、配置项：新 `shaders/chamber_floor_bake.gdshader`、`floor_noise.gdshaderinc`、`feed_grade.gdshaderinc`、`bamboo_rig.gdshader`；`shaders/chamber_floor.gdshader`（`use_baked`、`baked_stone`、`baked_soil`、`stone_extent`、`soil_extent`，跳过的几处）、`chamber_beam_volume.gdshader`（`noise_texture`、`beam_noise`）、`chamber_post_lite.gdshader`（去掉偏冷）、`plant_lit.gdshader`（调色）；`project.godot`（`[shader_globals]` 的 `feed_grade`、`feed_live`）；`ChamberView.cs`（`BakeFloor`、`BakeLayer`、`FloorBaked`、`SetFeedGrade`、`FeedGradeLut`、`BeamNoise`、`SlowDust`）；`BambooRig.cs`（`Strip` 共用顶点、`VertT`、`_noSway`、`SwayAt`、`ShaderSway`、`UpdateSwayShader`、`NeedsRedraw`、`AcrossLean`）；`PlantSprite.cs`（`_drawnLook`、隔帧重画）；`PlantStatusBar.cs`（修编译、计时点）；`FieldOverlay.cs`（`ApplyQuality`、`SetFeedLive`）；`GraphicsQuality.cs`（`RigStillInterval`、`RigSlowInterval`、`PlantBreathInterval`）；`ChamberGame.Quality.cs`（降档提示、测试钩子）；`data/camera-levels.json`（只改了画质那条说明）。新测试脚本 `tests/perf_iterate05.gd`（`-- quick` / `3d` / `post`）、`tests/capture_iterate05.gd`（`ab` 烘焙前后、`vs-high` 同一时刻换高档、`hint` 降档提示）。
+- 验证：编译 0 错误（Godot `--build-solutions`）；smoke、ui_v2、campaign_days 通过（在最后一处改动之后跑）。对比图 `docs/ui-mockup/iterate/05/`：`before/`（983fe12，从迭代 4 复制）、`after-medium/`（默认档 d02、d06、d12、d12-near，每张配同一时刻的高档 `-high`，外加 `d12-lowered`）。看过 d02、d12、d12-near 的高档和中档：植物、竹子、地面、光柱看不出差别，冷暖和原画面一致；和 before 比也一致（局面不同，只比质感）。
+- 没验证的、可能有争议的（落雪看这里）：
+  - **默认档和原画面还差一处：没有色边**（画面边角红蓝错开那一点），要读屏幕才能做。暗角、扫描线、颗粒、暗冷亮暖、破顶期变暖都在。颗粒是乘法的，暗处比原来的加法颗粒弱一点。
+  - 2D 的调色只做在植物和竹藤上；状态条、字、影子、接触阴影、光晕这些小东西不再被调色（原来整屏都过一遍），截图上看不出。
+  - 竹藤的摆动现在是「整株按高度往旁边推」，原来叶子还有各自的轻颤，现在轻颤隔 12 帧才更新一次；藤在爬时 2 帧一更新。慢镜头近看可能觉得竹叶比原来「定」一点。
+  - 植物呼吸隔帧更新、浮尘每秒 12 次：截图看不出，没录动图。
+  - 高档在第 12 天反而只有约 14 帧/秒（读屏幕 + 竹藤每帧重画），只适合截图或好显卡。
+  - 测的第 12 天是读开局（满场）后的局面和开着跑 3 秒；破顶、结尾演出时镜头在动，竹藤每帧重画，会比表里低，没单独量。
+  - 地面烘焙在开局时多花一帧左右（两张贴图读回、生成 mipmap），没量具体多久；烘好之前那一帧用原来的算法，画面一样。headless 测试里读不回贴图，一直走原来的算法。
+- 下一轮建议：主线程还剩的大头是竹藤重画（每次约 8 毫秒）、植物 _Draw（约 1.5～3）、场地字和状态条（各约 1）、界面和逻辑约 6.6；显卡那边剩泛光、光柱、玻璃和固定开销。再往下：竹藤改成持久的网格只在长节时重建（ArrayMesh），叶子做成实例；界面的字不每帧重排；泛光层数减少。
+- 怎么撤：`git revert <迭代 5 的提交>`。只要原画面：`data/camera-levels.json` 的 `interface.quality` 改成 "high"（地面烘焙、竹藤共用顶点仍在，画面不变）。

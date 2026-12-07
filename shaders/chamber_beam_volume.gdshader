@@ -18,11 +18,19 @@ uniform float dome_radius = 7.9;
 uniform float dome_width = 0.66;
 uniform vec3 select_color : source_color = vec3(1.0, 0.8, 0.36);
 varying vec3 wp;
+// 迭代 5 (GraphicsQuality medium, low): the streak noise read from a texture (ChamberView.BeamNoise: the same value
+// noise, repeating every 64 units) instead of computed twice per sample; high computes it as before.
+uniform bool noise_texture = false;
+uniform sampler2D beam_noise : repeat_enable, filter_linear;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+float streak_noise(vec2 p) {
+	return noise_texture ? textureLod(beam_noise, p / 64.0, 0.0).r : vnoise(p);
 }
 
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -90,8 +98,8 @@ void fragment() {
 			if (dens <= 0.0) continue;
 			// Streaks that run along the light: frosted glass leaves them.
 			vec2 qs = q * narrow;
-			float rays = 0.3 + 1.5 * smoothstep(0.2, 0.8, vnoise(qs * 2.6 * grain + vec2(TIME * 0.03 * drift, float(i) * 7.0)))
-				* (0.45 + 1.0 * vnoise(qs * 7.0 * grain - vec2(TIME * 0.05 * drift, 3.0)));
+			float rays = 0.3 + 1.5 * smoothstep(0.2, 0.8, streak_noise(qs * 2.6 * grain + vec2(TIME * 0.03 * drift, float(i) * 7.0)))
+				* (0.45 + 1.0 * streak_noise(qs * 7.0 * grain - vec2(TIME * 0.05 * drift, 3.0)));
 			// Brightest high up under the glass, thin through the plants, a dusty layer on the floor.
 			// Lamp light also gathers toward the glass it comes through; sunlight stays even.
 			float along = mix(0.1, 1.0, smoothstep(0.5, 3.4, h)) * (1.0 + 1.2 * exp(-h * 7.0))
