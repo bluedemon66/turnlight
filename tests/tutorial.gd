@@ -101,17 +101,59 @@ func _run() -> void:
 		return
 	await _shot("BQ")
 	var lit_before := _lit_all()
+	var turned := "E"
 	game.call("PressKeyForTest", "E")
 	await _frames(3)
 	if game.call("TutorialStepForTest") == "BQ":   # 到边转不动：换另一边
+		turned = "Q"
 		game.call("PressKeyForTest", "Q")
 		await _frames(3)
+	var back := "Q" if turned == "E" else "E"
 	if not _check(game.call("TutorialStepForTest") != "BQ", "one turn of the light goes on"):
 		return
 	await _frames(40)
 	if not _check(_lit_all() != lit_before, "turning the light lights other cells (%s → %s)" % [lit_before, _lit_all()]):
 		return
+	# 最终版（最后修补）：BQ 之后 W A S D Q E 不再锁。这一转让哪株离开了光，引导先回到「把光挪回来」指着它；
+	# 不管是哪种，照引导往下走时 Q / E 都还能把光转回来。
+	print("tutorial: after BQ the guide %s" % ("goes back to B3 (a plant left the light)" if game.call("TutorialStepForTest") == "B3" else "goes on (no plant left the light)"))
+	if game.call("TutorialStepForTest") == "B3":
+		if not await _at("B3", "a plant the turn left in the dark is pointed out again"):
+			return
+		if not _check(game.call("TutorialTextForTest").contains("把光挪回来") and not game.call("IsSlotLit", game.call("TrackedSlotForTest")),
+				"after BQ the guide first asks to bring the light back to the plant it left"):
+			return
+		await _shot("BQ-back")
+		game.call("PressKeyForTest", back)
+		await _frames(3)
+		if not _check(_lit_all() == lit_before, "Q / E turn the light back (%s → %s)" % [lit_before, _lit_all()]):
+			return
 	if not await _at("B4", "then the card of the plant", 5.0):
+		return
+	# B4 本身不放行按键，但 BQ 已经教过：转出去再转回来，两下都生效，引导停在 B4。
+	var at_b4 := _lit_all()
+	var first := turned if at_b4 == lit_before else back
+	game.call("PressKeyForTest", first)
+	await _frames(3)
+	var turned_at_b4 := _lit_all()
+	game.call("PressKeyForTest", back if first == turned else turned)
+	await _frames(3)
+	if not _check(game.call("TutorialStepForTest") == "B4" and turned_at_b4 != at_b4 and _lit_all() == at_b4,
+			"after BQ the light keys are free in the later steps (B4: %s → %s → %s)" % [at_b4, turned_at_b4, _lit_all()]):
+		return
+	if at_b4 != lit_before:   # 没有植株离开光（引导没回头）：玩家自己转回来也行
+		game.call("PressKeyForTest", back)
+		await _frames(3)
+		if not _check(_lit_all() == lit_before, "Q / E turn the light back at B4 (%s)" % [_lit_all()]):
+			return
+	var lamp_at: Vector2 = game.call("LampPositionForTest")
+	game.call("PressKeyForTest", "D")
+	await _seconds(1.5)
+	var lamp_moved: Vector2 = game.call("LampPositionForTest")
+	game.call("PressKeyForTest", "A")
+	await _seconds(1.5)
+	if not _check(game.call("TutorialStepForTest") == "B4" and lamp_moved != lamp_at and _lit_all() == lit_before,
+			"W A S D move the light in the later steps too (%s → %s → %s)" % [lamp_at, lamp_moved, game.call("LampPositionForTest")]):
 		return
 	game.call("PressPitForTest", game.call("TrackedSlotForTest"))
 	await _frames(3)

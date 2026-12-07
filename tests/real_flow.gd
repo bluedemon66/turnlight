@@ -107,19 +107,24 @@ func _phase_one() -> void:
 	if game.call("TutorialStepForTest") == "BQ":
 		turned = KEY_Q
 		await _key(KEY_Q)
+	# 最终版（最后修补）：这一转让哪株离开了光，引导先回到「把光挪回来」指着它，照做（转回来）。
+	# 原来这里靠「B4 点开信息卡以后转回来」绕过去，现在照引导走就行，那一步去掉了。
+	await _wait(0.5)
+	if game.call("TutorialStepForTest") == "B3":
+		_log("BQ 那一转让一株离开了光，引导回到 B3")
+		await _shot("p1-04c-B3-again")
+		await _key(KEY_Q if turned == KEY_E else KEY_E)
 	if not await _step("B4", 600):
 		return
 
 	var tracked: int = game.call("TrackedSlotForTest")
 	await _click_slot(tracked)
 	await _wait(0.4)
-	# 最终版：BQ 转过去以后另一株可能不在光里了；B4 点开信息卡以后（引导等它长成母体，这时按键放开）像玩家看到条变暗那样转回来。
-	await _key(KEY_Q if turned == KEY_E else KEY_E)
-	await _wait(0.5)
 	await _click_control(hud.get_node("Speed"))
 	if not await _step("C1", 2400):
 		return
 	await _shot("p1-05-C1")
+	tracked = game.call("TrackedSlotForTest")   # 收割的是先长成母体的那一株，收完种回同一格
 	var harvest := hud.get_node("Cards").find_child("Harvest", true, false) as Button
 	if not _check(harvest != null and harvest.is_visible_in_tree(), "母体的信息卡上有「收割」"):
 		return

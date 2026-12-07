@@ -27,6 +27,12 @@ public partial class ChamberGame
     private bool _keepFiles;
     private int _step = -1;                 // the tutorial step, -1 when no tutorial runs
     private bool _stepShown, _asking, _released, _clicked, _lampMoved, _lampTurned;
+    // 最终版（最后修补）：_lampFree = BQ 做完了，之后不锁 W A S D Q E；_litBeforeTurn = BQ 出来时照着的植株；
+    // _returnTo = 因为 BQ 那一转有植株离开了光，先回到「把光挪回来」那一步，做完接着走的那一步；_number = 已经显示过的最大步数。
+    private bool _lampFree;
+    private readonly List<int> _litBeforeTurn = new();
+    private string? _returnTo;
+    private int _number;
     private double _stepTime, _stepWait, _idle;
     private int _tracked = -1, _planted, _harvests, _sownOwn;
     private bool _tutorialRan, _goalLine, _resultSignalled, _lampOfferSeen;
@@ -234,6 +240,10 @@ public partial class ChamberGame
         _tracked = -1;
         _planted = _harvests = _sownOwn = 0;
         _tutorialRan = true;
+        _lampFree = false;
+        _litBeforeTurn.Clear();
+        _returnTo = null;
+        _number = 0;
     }
 
     /// <summary>Tutorial over (finished, skipped, or the day ended under it): never asked again by itself.</summary>
@@ -277,8 +287,12 @@ public partial class ChamberGame
         else { _progress.Mark("tutorial"); NextStep(null); }
     }
 
+    // 最终版（最后修补）：BQ 做完以后，引导余下的步骤里 W A S D Q E 都不再锁，玩家随时能把光转回来 / 挪回来。
+    private static readonly Key[] LampKeys = { Key.W, Key.A, Key.S, Key.D, Key.Q, Key.E };
+
     private bool GuideAllowsKey(Key key) =>
-        !TutorialBlocking || (!_asking && _tutorial.Steps[_step].Keys.Contains(key.ToString()));
+        !TutorialBlocking || (_lampFree && LampKeys.Contains(key))
+        || (!_asking && _tutorial.Steps[_step].Keys.Contains(key.ToString()));
 
     /// <summary>A lamp key was taken while a step showed: time runs again so the light can travel.</summary>
     private void GuideLampMoved()
@@ -286,6 +300,7 @@ public partial class ChamberGame
         _idle = 0;
         if (!TutorialBlocking) return;
         _lampMoved = _released = true;
+        if (_lampFree) _asking = false;   // 「还要继续引导吗」问着时动了灯：就是在继续
     }
 
     /// <summary>最终版 (引导 BQ): the main light turned (Q / E) while a step showed.</summary>
@@ -294,6 +309,15 @@ public partial class ChamberGame
         _idle = 0;
         if (!TutorialBlocking) return;
         _lampTurned = _released = true;
+        if (_lampFree) _asking = false;
+    }
+
+    /// <summary>最终版（最后修补）：BQ 那一转让哪一株离开了光（转之前照着、现在没照着），没有是 -1。先看跟着的那一株。</summary>
+    private int LeftLightByTurn()
+    {
+        foreach (int slot in _litBeforeTurn.OrderBy(s => s == _tracked ? 0 : 1))
+            if (_game.Slots[slot] != null && !Lit(slot)) return slot;
+        return -1;
     }
 
     private void NextStep(string? id)
@@ -342,6 +366,12 @@ public partial class ChamberGame
             if (step.Highlight.Contains("plant") && PlantBox() is { } aim)
                 _pinned.RemoveAll(s => s != _tracked && _cards.TryGetValue(s, out var c) && c.GetGlobalRect().Intersects(aim));
             if (step.Advance == "card") _pinned.Remove(_tracked);   // the step is to open it
+            if (step.Advance == "turn")
+            {
+                _litBeforeTurn.Clear();
+                for (int i = 0; i < _game.SlotCount; i++)
+                    if (Lit(i)) _litBeforeTurn.Add(i);
+            }
             if (!StepSilent) _sound.Play(Sfx.F1);
         }
         _stepTime += delta;
@@ -368,6 +398,27 @@ public partial class ChamberGame
         if (done)
         {
             if (step.Advance == "harvested") _pinned.Remove(_tracked);
+            if (step.Advance == "turn")
+            {
+                // 最终版（最后修补）：转过以后不再锁灯；这一转让哪株离开了光，就先回到「把光挪回来」那一步（同一句），指着它。
+                _lampFree = true;
+                int left = LeftLightByTurn();
+                int back = Array.FindIndex(_tutorial.Steps, s => s.Advance == "lit");
+                if (left >= 0 && back >= 0 && _step + 1 < _tutorial.Steps.Length)
+                {
+                    _tracked = left;
+                    _returnTo = _tutorial.Steps[_step + 1].Id;
+                    NextStep(_tutorial.Steps[back].Id);
+                    return;
+                }
+            }
+            if (step.Advance == "lit" && _returnTo != null)
+            {
+                string go = _returnTo;
+                _returnTo = null;
+                NextStep(go);
+                return;
+            }
             NextStep(null);
             return;
         }
@@ -383,7 +434,8 @@ public partial class ChamberGame
         {
             bool choice = step.Advance == "choice", click = step.Advance == "click";
             int shown = _tutorial.Steps.Count(s => s.Advance != "choice" && s.Text.Length > 0);
-            int number = _tutorial.Steps.Take(_step + 1).Count(s => s.Advance != "choice" && s.Text.Length > 0);
+            // 最终版（最后修补）：BQ 之后回到「把光挪回来」时步数不往回跳（仍显示 BQ 那一步的数）。
+            int number = _number = Math.Max(_number, _tutorial.Steps.Take(_step + 1).Count(s => s.Advance != "choice" && s.Text.Length > 0));
             _tutorialLayer.Present(choice ? "" : $"引导 {number:00} / {shown:00}", step.Text, quads,
                 passThrough: !click && !choice && step.Keys.Length == 0 && step.Advance != "darkness",
                 choice ? step.Choices.Select(c => c.Text).ToArray() : null,

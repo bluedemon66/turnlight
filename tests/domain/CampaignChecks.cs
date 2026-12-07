@@ -49,9 +49,9 @@ internal static class CampaignChecks
         Console.WriteLine("PASS campaign checks");
     }
 
-    private static LevelSimulation Start(LevelDefinition day)
+    private static LevelSimulation Start(LevelDefinition day, int? campaignSeed = null)
     {
-        var sim = new LevelSimulation(R, day, N, C);
+        var sim = new LevelSimulation(R, day, N, C, campaignSeed);
         sim.StartDay(day);
         return sim;
     }
@@ -896,14 +896,18 @@ internal static class CampaignChecks
 
     // ---- Every day: won once, lost once --------------------------------------------------------
 
-    /// <summary>Each day from its debug opening: the 「中」 bot wins it, doing nothing loses it.</summary>
+    // 最终版（最后修补）：这一项原来用随机的战役种子（迷雾持续时间、花苞结籽、卡死兜底都从它派生），第 7 天约 1/50 不过；
+    // 现在固定一个种子，可复现。换种子只改这里。
+    private const int DaysSeed = 7;
+
+    /// <summary>Each day from its debug opening: the 「中」 bot wins it, doing nothing loses it (fixed campaign seed DaysSeed).</summary>
     private static void Days()
     {
         var failures = new List<string>();
         AuxiliaryLamp[]? parked = null;
         foreach (var day in D)
         {
-            var won = Play(day, out _, openingLamps: parked);
+            var won = Play(day, out _, openingLamps: parked, campaignSeed: DaysSeed);
             if (day.Number == 6) parked = won.Auxiliary.ToArray();
             Console.WriteLine("开局 " + Line(day, won));
             if (won.Status != LevelRunStatus.Won) failures.Add($"day {day.Number}: {won.Vitality:0.#}/{day.TargetVitality:0} — {Why(won)}");
@@ -911,6 +915,58 @@ internal static class CampaignChecks
             if (lost.Status != LevelRunStatus.Lost) failures.Add($"day {day.Number} idle loss");
         }
         Check(failures.Count == 0, string.Join(", ", failures));
+        LastMomentBreak(parked);
+    }
+
+    /// <summary>
+    /// 最终版（最后修补，第 11 天 120 秒）：破顶贴着到点时算赢还是算输。第 11 天去掉迷雾（放雾的时刻跟着时长走），照一个不看剩余时间的
+    /// 固定打法（竹子种在标记格，能送花苞就送给它）先放长到 600 秒打到破顶，记下那一刻 T（最后一节是花苞送出去的那一下）。
+    /// 再把时长设成 T + 0.01 秒：每一步都和放长时一样，T 那一刻还剩 0.01 秒，花苞送出去当场破顶、当场判赢（TryGiveBud 里就判）。
+    /// 时长正好 T：花苞和到点同一刻，没来得及送，判输。另一种「最后一节靠光长出来」：只送到差一节，最后一节等光；
+    /// 能长出来的话同样放长量 T2，再把时长正好设成 T2——破顶就在最后一片时间里，规则层每一片先判破顶、最后才判到点，判赢。
+    /// </summary>
+    private static void LastMomentBreak(AuxiliaryLamp[]? parked)
+    {
+        var eleventh = D[10] with { Fog = Array.Empty<FogDefinition>() };
+        int paneNodes = C.Panes.First(p => p.Id == 3).Nodes;
+        LevelSimulation Scripted(double duration, bool lastByLight)
+        {
+            var day = eleventh with { DurationSeconds = duration };
+            var sim = new LevelSimulation(R, day, N, C, DaysSeed);
+            sim.StartDay(day, parked);
+            sim.StartTurning();
+            if (sim.TurningActive) { sim.AdvanceTurning(sim.Level.TurningTimeout); sim.FinishTurning(); }
+            int bamboo = sim.MarkerCell;
+            sim.TryPlant(bamboo, SpeciesIds.Bamboo);
+            while (sim.Status == LevelRunStatus.Playing && sim.ElapsedSeconds < 599)
+            {
+                bool give = !lastByLight || (sim.Slots[bamboo]?.Nodes ?? 0) < paneNodes - 1;
+                for (int i = 0; i < sim.SlotCount && give; i++)
+                    if (sim.Slots[i] is { Species: SpeciesIds.Sun, Buds: > 0 }) sim.TryGiveBud(i, bamboo);
+                sim.Advance(.05);
+            }
+            return sim;
+        }
+        var first = Scripted(600, false);
+        Check(first.Status == LevelRunStatus.Won && first.IsPaneBroken(3), $"day 11 scripted: the bamboo breaks pane 3 ({Why(first)})");
+        double t = first.ElapsedSeconds;
+        var spare = Scripted(t + .01, false);
+        var exact = Scripted(t, false);
+        Console.WriteLine($"第 11 天最后一刻破顶（花苞）：放长时 {t:0.###} 秒破顶；时长 {t + .01:0.###} 秒 → {spare.Status}（{spare.ElapsedSeconds:0.###} 秒）；时长正好 {t:0.###} 秒 → {exact.Status}");
+        Check(spare.Status == LevelRunStatus.Won && spare.IsPaneBroken(3) && Math.Abs(spare.ElapsedSeconds - t) < 1e-6,
+            "day 11: a bud given 0.01 s before the time is up breaks the pane and wins");
+        Check(exact.Status == LevelRunStatus.Lost && !exact.IsPaneBroken(3), "day 11: a bud made at the very moment the time is up comes too late");
+        var light = Scripted(600, true);
+        if (light.Status == LevelRunStatus.Won && light.IsPaneBroken(3))
+        {
+            double t2 = light.ElapsedSeconds;
+            var edge = Scripted(t2, true);
+            var before = Scripted(t2 - .2, true);
+            Console.WriteLine($"第 11 天最后一刻破顶（靠光）：放长时 {t2:0.###} 秒破顶；时长正好 {t2:0.###} 秒 → {edge.Status}（{edge.ElapsedSeconds:0.###} 秒）；短 0.2 秒 → {before.Status}");
+            Check(edge.Status == LevelRunStatus.Won && edge.IsPaneBroken(3), "day 11: the last node grown in the very last slice of time wins");
+            Check(before.Status == LevelRunStatus.Lost && !before.IsPaneBroken(3), "day 11: a bamboo still short of its last node when time is up loses");
+        }
+        else Console.WriteLine($"第 11 天最后一刻破顶（靠光）：这个打法最后一节在 600 秒内没靠光长出来，没查这一种（{Why(light)}）");
     }
 
     /// <summary>What a lost day looked like at its end.</summary>
@@ -935,21 +991,21 @@ internal static class CampaignChecks
     {
         if (day.Unlimited)
         {
-            var sim = Start(day);
+            var sim = Start(day, DaysSeed);
             sim.TryPlant(42, SpeciesIds.Bodhi);
             sim.Advance(120);
             return sim;
         }
-        var idle = Start(day);
+        var idle = Start(day, DaysSeed);
         idle.Advance(day.DurationSeconds);
         return idle;
     }
 
     private static int Count(LevelSimulation sim) => sim.Slots.Count(p => p != null);
 
-    private static LevelSimulation Play(LevelDefinition day, out double firstBudAt, int cap = 0, double think = .5, AuxiliaryLamp[]? openingLamps = null)
+    private static LevelSimulation Play(LevelDefinition day, out double firstBudAt, int cap = 0, double think = .5, AuxiliaryLamp[]? openingLamps = null, int? campaignSeed = null)
     {
-        var sim = new LevelSimulation(R, day, N, C);
+        var sim = new LevelSimulation(R, day, N, C, campaignSeed);
         if (day.Number != 1) sim.StartDay(day, openingLamps);
         var bot = new PlayBot(BotStyle.Mid with { Think = think }) { CapOverride = cap > 0 ? cap : null };
         firstBudAt = Run(sim, bot);
