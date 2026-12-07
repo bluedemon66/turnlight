@@ -97,11 +97,25 @@ func _phase_one() -> void:
 		return
 	await _shot("p1-04-B3")
 	await _key(KEY_W)
+	# 最终版：教完 W A S D 之后教 Q / E 转光（BQ），转一次就过；一边转不动（到边）就换另一边。
+	if not await _step("BQ", 600):
+		return
+	await _shot("p1-04b-BQ")
+	var turned := KEY_E
+	await _key(KEY_E)
+	await _wait(0.5)
+	if game.call("TutorialStepForTest") == "BQ":
+		turned = KEY_Q
+		await _key(KEY_Q)
 	if not await _step("B4", 600):
 		return
+
 	var tracked: int = game.call("TrackedSlotForTest")
 	await _click_slot(tracked)
 	await _wait(0.4)
+	# 最终版：BQ 转过去以后另一株可能不在光里了；B4 点开信息卡以后（引导等它长成母体，这时按键放开）像玩家看到条变暗那样转回来。
+	await _key(KEY_Q if turned == KEY_E else KEY_E)
+	await _wait(0.5)
 	await _click_control(hud.get_node("Speed"))
 	if not await _step("C1", 2400):
 		return
@@ -197,7 +211,7 @@ func _phase_one() -> void:
 	var after := _read_user("settings.json")
 	_log("设置文件改前：%s" % _json_values(before))
 	_log("设置文件改回后：%s" % _json_values(after))
-	if not _check(after != "" and _json_values(after) == _json_values("{\"Master\":1,\"Music\":0.8,\"Effects\":0.9,\"Quality\":\"auto\",\"Fullscreen\":false,\"Tutorial\":true,\"Hints\":true,\"CodexPopup\":true}"), "设置每项改回后写盘的值和默认一样"):
+	if not _check(after != "" and _json_values(after) == _json_values("{\"Master\":1,\"Music\":0.8,\"Effects\":0.9,\"Quality\":\"auto\",\"Look\":\"\",\"Fullscreen\":false,\"Tutorial\":true,\"Hints\":true,\"CodexPopup\":true}"), "设置每项改回后写盘的值和默认一样"):
 		return
 	await _click_control(panel.find_child("Back", true, false))
 	await _wait(0.4)
@@ -364,7 +378,7 @@ func _sow_all_lit() -> void:
 
 
 func _vitality() -> String:
-	return (hud.get_node("Vitality") as Label).text if hud.has_node("Vitality") else "?"
+	return (hud.get_node("Score") as Label).text if hud.has_node("Score") else "?"   # 最终版：右上角生机的节点叫 Score
 
 
 func _lit_empty() -> Array:
