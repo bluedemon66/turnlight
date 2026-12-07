@@ -191,7 +191,8 @@ public static class PlantCatalog
             Profiles = profiles,
             SeedOrigin = new Vector2(origin[0].GetSingle(), origin[1].GetSingle()),
             // 12-06: the light mother's seed is the mutant seed a pansy bears; it has its own icon.
-            Icon = LoadTexture(FileAccess.FileExists($"{folder}/seed_{id}_mutant.png") ? $"{folder}/seed_{id}_mutant.png" : $"{folder}/seed_{id}.png"),
+            // ResourceLoader, not FileAccess: an exported game has only the imported picture, not the .png itself.
+            Icon = LoadTexture(ResourceLoader.Exists($"{folder}/seed_{id}_mutant.png") ? $"{folder}/seed_{id}_mutant.png" : $"{folder}/seed_{id}.png"),
         };
     }
 

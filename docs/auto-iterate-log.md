@@ -752,3 +752,18 @@
 
 ### 6. 过场旁白不再和田的标号重叠（最后一笔）
 - 旁白在屏上时田的列字母、行数字 0.2 秒淡出，结束后淡回（`FieldOverlay.CoordinateAlpha`）；文字没改。重拍 `旁白/`，重跑 smoke、ui_v2、tutorial、campaign_days、shell_iterate08、real_flow 全过，见 `最终全跑.md` 末尾。
+
+## 最终版：导出后也能找到资源（12-07 傍晚，总策划对话派的子代理）
+
+导出的 exe 在打包的机器上被 Windows 智能应用控制拦下、启动不了，改为不运行它、用静态审查保证导出版对。审查范围 `src/`、`scenes/`、`shaders/`、`data/`、`project.godot`、`export_presets.cfg`（不含 tests）。
+
+- **改了一处**：`src/Levels/Presentation/Chamber/PlantCatalog.cs:195`（原 194 行）用 `FileAccess.FileExists` 判断 `art/plants/sunbloom/seed_sunbloom_mutant.png` 在不在。导出包里只有导入后的资源（`.import` + `.ctex`），没有原始 png，导出版会判「不在」、阳光花（光源母体）的变异种子图标退回普通种子图标 → 改成 `ResourceLoader.Exists`。编辑器里两者结果一样（这张图有 `.import`），行为不变。撤：换回 `FileAccess.FileExists`。
+- 查过、不用改：
+  - 运行时用 `FileAccess` 读的文本：`data/camera-levels.json`、`species.json`、`days.json`、`levels-demo.json`（`LevelDemoConfig.cs:89-94`）、`tutorial.json`、`texts.json`（`GuideData.cs:164-171`）、`art/plants/plants.json`、`art/plants/*/profile.json`、`art/plants/*/frames/frames.json`（`PlantCatalog.cs:79-81,119,165`）。都被 `include_filter="data/*.json, art/plants/*.json"` 包含（`*` 跨目录匹配；旧 pck 里扫到 data/ 6 个、art/plants/ 26 个 json）。没有别的目录的 json / txt / csv 被运行时读。
+  - `PlantCatalog.cs:157` `Image.LoadFromFile` 只是「图没导入时」的后备；art/plants、art/textures、audio 下 316 张 png 都是 texture 导入、56 个音频都有导入，没有 keep / skip，走不到这条后备。
+  - 声音（`SoundDirector.cs:402`）、贴图（`ChamberView.cs:1149`）已经用 `ResourceLoader.Exists`。
+  - 着色器 `#include` 只引用 `shaders/feed_grade.gdshaderinc`、`shaders/floor_noise.gdshaderinc`，不在排除目录里。`src/`、`scenes/`、`shaders/`、`data/` 没有引用 `res://tests`、`res://docs`、`res://lookdev`、`res://art/source`。
+  - `SaveFiles.cs:72-99`、`GuideData.cs:188-208`、`GameController.cs:55-72`（旧沙盒）的 `FileAccess` / `DirAccess` / `GlobalizePath` / `File.Exists` 只用在 `user://`，导出后照常。
+  - `ChamberGame.cs:743` `OS.IsDebugBuild()`：只包着调试键（Ctrl+数字跳天、F1 重开引导、F3 换美术）。`--export-release` 的打包版里这几个键**不能用**，正常流程不依赖它们。没有 `OS.HasFeature("editor")`。`-- --day=N` 是读命令行参数，不受影响。
+  - user 目录名「一线光束」、窗口 1280×720、主场景 `scenes/ChamberLevels.tscn` 没改。
+- 测试（改后编译 0 错误）：smoke、ui_v2、campaign_days、tutorial、shell_iterate08（`--fixed-fps 60`）、field_species、sound_days 都过；real_flow 带窗口两段（同一个 `FLOW_OUT`）都 `RESULT OK`（125 秒 + 309 秒），跑后删了 user:// 里它写的 save / settings / guide，override.cfg 用完即删。
