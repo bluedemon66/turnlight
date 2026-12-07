@@ -42,6 +42,10 @@ void fragment() {
 	// Dark but readable: the stage of a plant in the dark must still show (the player picks whom to light).
 	vec3 dark = mix(vec3(g), t.rgb, 0.6) * vec3(0.55, 0.64, 0.86) * 0.78;
 	dark += vec3(0.2, 0.3, 0.55) * rim * 0.22;
+	// 迭代 10 画面方案: on paper a plant out of the light fades to a pencil sketch (lighter, not darker); at dawn the
+	// dark is milder. Default and night vision keep the dark above.
+	if (look > 0.5 && look < 1.5) dark = mix(vec3(0.9, 0.87, 0.79), mix(vec3(g), t.rgb, 0.3), 0.58);
+	else if (look > 1.5 && look < 2.5) dark = mix(vec3(g), t.rgb, 0.75) * vec3(0.7, 0.79, 0.95) * 0.95 + vec3(0.2, 0.3, 0.5) * rim * 0.2;
 	vec3 bright = t.rgb * lamp * (1.08 + 0.4 * clamp(1.0 - UV.y, 0.0, 1.0)) * (1.0 + 0.12 * sky);
 	bright += lamp * rim * (0.5 + 0.25 * sky);
 	vec3 col = mix(dark, bright, clamp(lit, 0.0, 1.0));

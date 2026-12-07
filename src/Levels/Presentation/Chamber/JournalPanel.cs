@@ -35,7 +35,7 @@ public partial class JournalPanel : PanelContainer
     {
         Name = "Journal";
         Visible = false;
-        var box = ChamberStyle.Box(new Color(.025f, .035f, .055f, .9f), ChamberStyle.Gold);
+        var box = ChamberStyle.Box(ChamberStyle.Panel with { A = .9f }, ChamberStyle.Gold);
         box.ContentMarginLeft = box.ContentMarginRight = ChamberStyle.PanelPadX;
         box.ContentMarginTop = box.ContentMarginBottom = ChamberStyle.PanelPadY;
         AddThemeStyleboxOverride("panel", box);
@@ -228,7 +228,7 @@ public partial class CodexCard : PanelContainer
     {
         Name = "CodexCard";
         Visible = false;
-        var box = ChamberStyle.Box(new Color(.03f, .04f, .06f, .93f), ChamberStyle.Gold);
+        var box = ChamberStyle.Box(ChamberStyle.Deep(.93f), ChamberStyle.Gold);
         box.ContentMarginLeft = box.ContentMarginRight = ChamberStyle.PanelPadX;
         box.ContentMarginTop = box.ContentMarginBottom = ChamberStyle.PanelPadY;
         AddThemeStyleboxOverride("panel", box);

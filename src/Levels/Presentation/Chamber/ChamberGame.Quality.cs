@@ -15,6 +15,21 @@ public partial class ChamberGame
     }
 
     /// <summary>
+    /// 迭代 10: 画面方案 (ChamberLook; interface.look, or the settings' 「画面方案」). Switches at once, the interface
+    /// colours included (ChamberStyle.UsePalette repaints what is already built).
+    /// </summary>
+    private void SetLook(ChamberLook.Kind kind)
+    {
+        ChamberLook.Set(kind);
+        ChamberStyle.UsePalette(ChamberStyle.PaletteFor(kind), this);
+        _view.ApplyLook();
+        _overlay.ApplyQuality();
+    }
+
+    /// <summary>Tests and captures (tests/capture_iterate10.gd): default / paper / dawn / feed.</summary>
+    public void SetLookForTest(string name) => SetLook(ChamberLook.Parse(name));
+
+    /// <summary>
     /// interface.qualityAutoLower: while the day runs (no story, no pause), a frame rate under
     /// GraphicsQuality.LowerBelowFps for LowerAfterSeconds in a row drops one step, once per step, never back up.
     /// 迭代 5: the hint line says so (「画面负载过高，已降低画质。」).

@@ -101,6 +101,7 @@ public partial class ChamberGame
     {
         ChamberAudio.SetVolumes(_settings.Master, _settings.Music, _settings.Effects);
         SetQuality(GraphicsQuality.Parse(_settings.Quality == "auto" ? Ui.Quality : _settings.Quality));
+        SetLook(ChamberLook.Parse(_settings.Look is { Length: > 0 } look ? look : Ui.Look));   // 迭代 10
         if (_keepFiles && DisplayServer.GetName() != "headless")
         {
             var mode = DisplayServer.WindowGetMode();

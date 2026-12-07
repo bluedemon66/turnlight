@@ -72,7 +72,7 @@ void fragment() {
         _lines.Draw += DrawLines;
         AddChild(_lines);
 
-        var box = ChamberStyle.Box(new Color(.03f, .04f, .06f, .95f), ChamberStyle.Gold);
+        var box = ChamberStyle.Box(ChamberStyle.Deep(.95f), ChamberStyle.Gold);
         box.ContentMarginLeft = box.ContentMarginRight = ChamberStyle.PanelPadX;
         box.ContentMarginTop = box.ContentMarginBottom = ChamberStyle.PanelPadY;
         _bubble.AddThemeStyleboxOverride("panel", box);
@@ -317,7 +317,7 @@ public partial class HintLine : PanelContainer
         Visible = false;
         var box = new StyleBoxFlat
         {
-            BgColor = new Color(.03f, .04f, .06f, .88f), BorderColor = ChamberStyle.Gold, BorderWidthLeft = 3,
+            BgColor = ChamberStyle.Deep(.88f), BorderColor = ChamberStyle.Gold, BorderWidthLeft = 3,
             ContentMarginLeft = ChamberStyle.PanelPadX, ContentMarginRight = ChamberStyle.PanelPadX, ContentMarginTop = 6, ContentMarginBottom = 6,
         };
         AddThemeStyleboxOverride("panel", box);

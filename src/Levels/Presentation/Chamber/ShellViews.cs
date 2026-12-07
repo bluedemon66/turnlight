@@ -157,7 +157,8 @@ public partial class TitleScreen : Control
         public override void _Draw()
         {
             var s = Size;
-            var dark = new Color(.01f, .015f, .025f, .82f);
+            // 迭代 10: under another 画面方案 the shade is that palette's panel colour (paper on 纸上记录), so the title reads.
+            var dark = ReferenceEquals(ChamberStyle.Current, ChamberStyle.DefaultPalette) ? new Color(.01f, .015f, .025f, .82f) : ChamberStyle.Deep(.82f);
             var clear = dark with { A = 0 };
             DrawPolygon(new[] { Vector2.Zero, new Vector2(s.X * .62f, 0), new Vector2(s.X * .62f, s.Y), new Vector2(0, s.Y) },
                 new[] { dark, clear, clear, dark });
@@ -212,7 +213,7 @@ public partial class PauseMenu : Control
         dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(dim);
         _panel = new PanelContainer { Name = "Panel" };
-        var box = ChamberStyle.PanelBox(new Color(.03f, .04f, .06f, .94f), ChamberStyle.Gold);
+        var box = ChamberStyle.PanelBox(ChamberStyle.Deep(.94f), ChamberStyle.Gold);
         box.ContentMarginLeft = box.ContentMarginRight = 36;
         box.ContentMarginTop = box.ContentMarginBottom = 24;
         _panel.AddThemeStyleboxOverride("panel", box);
@@ -286,7 +287,7 @@ public partial class SettingsPanel : Control
         dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(dim);
         _panel = new PanelContainer { Name = "Panel" };
-        var box = ChamberStyle.PanelBox(new Color(.03f, .04f, .06f, .95f), ChamberStyle.Gold);
+        var box = ChamberStyle.PanelBox(ChamberStyle.Deep(.95f), ChamberStyle.Gold);
         box.ContentMarginLeft = box.ContentMarginRight = 40;
         box.ContentMarginTop = box.ContentMarginBottom = 26;
         _panel.AddThemeStyleboxOverride("panel", box);
@@ -305,6 +306,9 @@ public partial class SettingsPanel : Control
         Volume("音乐", () => _settings.Music, v => _settings.Music = v);
         Volume("音效", () => _settings.Effects, v => _settings.Effects = v);
         Choice("画质", new[] { ("auto", "自动"), ("high", "高"), ("medium", "中"), ("low", "低") }, () => _settings.Quality, v => _settings.Quality = v);
+        // 迭代 10: 画面方案 (ChamberLook). Empty in the file means camera-levels.json's interface.look, shown as the one in use.
+        Choice("画面方案", new[] { ("default", "默认"), ("paper", "纸上记录"), ("dawn", "温室清晨"), ("feed", "夜视监控") },
+            () => _settings.Look is { Length: > 0 } look ? look : ChamberLook.Key(ChamberLook.Current), v => _settings.Look = v);
         Choice("画面", new[] { ("full", "全屏"), ("window", "窗口") }, () => _settings.Fullscreen ? "full" : "window", v => _settings.Fullscreen = v == "full");
         Switch("新手引导", () => _settings.Tutorial, v => _settings.Tutorial = v);
         Switch("首次提示", () => _settings.Hints, v => _settings.Hints = v);

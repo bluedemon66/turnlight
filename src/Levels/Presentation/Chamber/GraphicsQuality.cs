@@ -35,7 +35,8 @@ public static class GraphicsQuality
     /// <summary>浮尘粒子数量的倍数。</summary>
     public static float DustScale => Current switch { Level.Low => .4f, Level.Medium => .6f, _ => 1f };
     /// <summary>后期读整幅画面（chamber_post：色边、暗部冷亮部暖）；false 用只做乘法的 chamber_post_lite（暗角、扫描线、颗粒、破顶期的暖色），迭代 5 起暗部冷亮部暖由植物、竹藤的着色器和 3D 的颜色校正表做（feed_grade.gdshaderinc、ChamberView.SetFeedGrade）。读整幅画面在这台核显机器上每帧多 15～25 毫秒（迭代 5 量的）。</summary>
-    public static bool PostReadsScreen => Current == Level.High;
+    // 迭代 10：选了 default 以外的画面方案（ChamberLook）时高档也不读屏幕，调色由方案自己做。
+    public static bool PostReadsScreen => Current == Level.High && ChamberLook.Current == ChamberLook.Kind.Default;
     /// <summary>迭代 5：植物只在呼吸（没有换阶段的动作、大小没变）时隔几帧重画一次（几株错开）。</summary>
     public static int PlantBreathInterval => Current == Level.High ? 1 : 2;
     /// <summary>植物图弯曲时每一横条在屏幕上约多高（像素）；0 = 原样每 6 行原图一条。</summary>

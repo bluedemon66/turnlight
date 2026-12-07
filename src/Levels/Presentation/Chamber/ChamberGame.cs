@@ -254,6 +254,7 @@ public partial class ChamberGame : Node
         BambooPaint.On = Ui.BambooPainted;
         _overlay.SoilContactOn = Ui.SoilContact;
         SetQuality(GraphicsQuality.Parse(Ui.Quality));
+        SetLook(ChamberLook.Parse(Ui.Look));   // 迭代 10: 画面方案
         LoadShellFiles();   // 迭代 8: settings (volumes, quality, full screen, guide switches) and the save
 
         var hud = _hudLayer = new CanvasLayer { Name = "Hud", Layer = 2 };
@@ -403,7 +404,7 @@ public partial class ChamberGame : Node
         // left and the number in a column on the right, a rule, the total. The card is as tall as its rows.
         _resultCard = Add(_result, new PanelContainer { Name = "ResultCard" }, size.X * .5f - 340, size.Y * .5f - 195, 680, 0);
         _resultCard.CustomMinimumSize = new Vector2(680, 0);
-        var style = ChamberStyle.Box(new Color(.03f, .04f, .06f, .92f), ChamberStyle.Gold);
+        var style = ChamberStyle.Box(ChamberStyle.Deep(.92f), ChamberStyle.Gold);
         style.ContentMarginTop = style.ContentMarginBottom = ChamberStyle.ResultPadY;
         style.ContentMarginLeft = style.ContentMarginRight = ChamberStyle.ResultPadX;
         _resultCard.AddThemeStyleboxOverride("panel", style);

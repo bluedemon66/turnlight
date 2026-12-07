@@ -35,6 +35,8 @@ public sealed class GameSettings
     /// <summary>auto (camera-levels.json's quality and its auto-lower), high, medium, low.</summary>
     public string Quality { get; set; } = "auto";
     public bool Fullscreen { get; set; }
+    /// <summary>迭代 10: 画面方案 (default / paper / dawn / feed); empty follows camera-levels.json's interface.look.</summary>
+    public string Look { get; set; } = "";
     public bool Tutorial { get; set; } = true;
     public bool Hints { get; set; } = true;
     public bool CodexPopup { get; set; } = true;
@@ -45,6 +47,7 @@ public sealed class GameSettings
         Music = Math.Clamp(float.IsFinite(Music) ? Music : .8f, 0, 1);
         Effects = Math.Clamp(float.IsFinite(Effects) ? Effects : .9f, 0, 1);
         if (Quality is not ("auto" or "high" or "medium" or "low")) Quality = "auto";
+        if (Look is not ("" or "default" or "paper" or "dawn" or "feed")) Look = "";
         return this;
     }
 }

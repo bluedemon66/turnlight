@@ -272,6 +272,18 @@ public partial class FieldOverlay : Control
         var live = (_post.Material as ShaderMaterial)?.GetShaderParameter("live") ?? default;
         var post = new ShaderMaterial { Shader = GD.Load<Shader>(GraphicsQuality.PostReadsScreen ? "res://shaders/chamber_post.gdshader" : "res://shaders/chamber_post_lite.gdshader") };
         if (live.VariantType != Variant.Type.Nil) post.SetShaderParameter("live", live);
+        // 迭代 10: 画面方案 (ChamberLook): the global the 2D shaders read, and the lite post's finish. Default sets nothing.
+        RenderingServer.GlobalShaderParameterSet("look", ChamberLook.ShaderId);
+        if (ChamberLook.Current != ChamberLook.Kind.Default)
+        {
+            var p = ChamberLook.Post;
+            post.SetShaderParameter("scan", p.Scan);
+            post.SetShaderParameter("grain", p.Grain);
+            post.SetShaderParameter("vignette", p.Vignette);
+            post.SetShaderParameter("edge_tint", new Vector3(p.Edge.R, p.Edge.G, p.Edge.B));
+            post.SetShaderParameter("paper", p.Paper);
+            post.SetShaderParameter("roll", p.Roll);
+        }
         _post.Material = post;
         // 迭代 5: without the screen read the grade (cool shadows, warm highlights) is done by the plants' and the rigs'
         // shaders (feed_grade.gdshaderinc) and by the 3D's colour correction; high leaves it to chamber_post.
@@ -834,7 +846,7 @@ public partial class FieldOverlay : Control
                 // Far enough out that the plate clears the vent dot whichever side it is on.
                 var at = vent + away * (18 + Mathf.Abs(away.X) * dims.X * .5f + Mathf.Abs(away.Y) * 12);
                 var plate = new Rect2(at - new Vector2(dims.X * .5f + 10, 13), new Vector2(dims.X + 20, 26));
-                _lettering.DrawRect(plate, new Color(.03f, .04f, .06f, .78f));
+                _lettering.DrawRect(plate, ChamberStyle.Deep(.78f));
                 _lettering.DrawRect(plate, ChamberStyle.Warn with { A = .55f * blink }, false, 1);
                 var baseline = at + new Vector2(-dims.X * .5f, (_serif.GetAscent(size) - _serif.GetDescent(size)) / 2);
                 _lettering.DrawString(_serif, baseline, text, HorizontalAlignment.Left, -1, size, ChamberStyle.Cream);
@@ -905,7 +917,7 @@ public partial class FieldOverlay : Control
         var at = center + dir * t;
         var n = dir.Normalized();
         var side = new Vector2(-n.Y, n.X);
-        DrawCircle(at - n * 2, 24, new Color(.03f, .04f, .06f, .72f));
+        DrawCircle(at - n * 2, 24, ChamberStyle.Deep(.72f));
         DrawArc(at - n * 2, 24, 0, Mathf.Tau, 40, color with { A = color.A * .7f }, 1.5f, true);
         DrawColoredPolygon(new[] { at + n * 16, at - n * 9 + side * 12, at - n * 3, at - n * 9 - side * 12 }, color);
         DrawCentered(text, at - n * 64 + new Vector2(0, 6), 17, color);

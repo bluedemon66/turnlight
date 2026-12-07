@@ -520,10 +520,60 @@ public partial class ChamberView : Node3D
     /// </summary>
     public void SetFeedGrade(bool on, float live)
     {
+        // 迭代 10: a 画面方案 other than default always grades the 3D with its own table.
+        on |= ChamberLook.Current != ChamberLook.Kind.Default;
         _environment.AdjustmentEnabled = on;
         if (!on) return;
-        _environment.AdjustmentColorCorrection = FeedGradeLut;
-        _environment.AdjustmentSaturation = 1 + .16f * live;
+        _environment.AdjustmentColorCorrection = ChamberLook.Current == ChamberLook.Kind.Default ? FeedGradeLut : LookLut(ChamberLook.Current);
+        _environment.AdjustmentSaturation = ChamberLook.Current == ChamberLook.Kind.Default ? 1 + .16f * live : 1;
+    }
+
+    /// <summary>
+    /// 迭代 10: 画面方案 (ChamberLook) for the 3D: the environment, the floor's ambient, the dome's glass, struts and
+    /// base ring. Default sets the values the scene was built with.
+    /// </summary>
+    public void ApplyLook()
+    {
+        _environment.BackgroundColor = ChamberLook.Background;
+        _environment.AmbientLightColor = ChamberLook.Ambient;
+        _environment.GlowIntensity = ChamberLook.GlowIntensity;
+        // Default puts the shaders' own values back (a nil parameter is the shader's default), so nothing changes.
+        bool own = ChamberLook.Current == ChamberLook.Kind.Default;
+        Variant Pick(Variant value) => own ? new Variant() : value;
+        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("ambient", Pick(ChamberLook.FloorAmbient));
+        _glass.SetShaderParameter("low_color", Pick(ChamberLook.GlassLow));
+        _glass.SetShaderParameter("high_color", Pick(ChamberLook.GlassHigh));
+        _glass.SetShaderParameter("warm_amount", Pick(ChamberLook.GlassWarm));
+        _strutMaterial.SetShaderParameter("base_color", Pick(ChamberLook.Strut));
+        if (GetNodeOrNull<MeshInstance3D>("BaseRing")?.MaterialOverride is StandardMaterial3D ring) ring.AlbedoColor = ChamberLook.Ring;
+    }
+
+    private static readonly Dictionary<ChamberLook.Kind, ImageTexture3D> _lookLuts = new();
+
+    /// <summary>迭代 10: ChamberLook.SceneGrade as a 32³ table, like <see cref="FeedGradeLut"/>.</summary>
+    private static ImageTexture3D LookLut(ChamberLook.Kind kind)
+    {
+        if (_lookLuts.TryGetValue(kind, out var cached)) return cached;
+        const int n = 32;
+        var slices = new Godot.Collections.Array<Image>();
+        for (int bz = 0; bz < n; bz++)
+        {
+            var data = new byte[n * n * 3];
+            for (int gy = 0; gy < n; gy++)
+            for (int rx = 0; rx < n; rx++)
+            {
+                var c = ChamberLook.SceneGrade(kind, new Vector3((rx + .5f) / n, (gy + .5f) / n, (bz + .5f) / n));
+                int o = (gy * n + rx) * 3;
+                data[o] = (byte)Mathf.Clamp(Mathf.RoundToInt(c.X * 255), 0, 255);
+                data[o + 1] = (byte)Mathf.Clamp(Mathf.RoundToInt(c.Y * 255), 0, 255);
+                data[o + 2] = (byte)Mathf.Clamp(Mathf.RoundToInt(c.Z * 255), 0, 255);
+            }
+            slices.Add(Image.CreateFromData(n, n, false, Image.Format.Rgb8, data));
+        }
+        var lut = new ImageTexture3D();
+        lut.Create(Image.Format.Rgb8, n, n, n, false, slices);
+        _lookLuts[kind] = lut;
+        return lut;
     }
 
     private static ImageTexture3D? _feedGradeLut;

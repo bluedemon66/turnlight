@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://shaders/feed_grade.gdshaderinc"
 // A plant's shadow on the ground (12-06, from lookdev/shadow): its picture laid flat, blurred more the
 // farther from the root. The overlay draws it as a quad from the foot away from the light.
 // UV.y runs from the far end (0) to the root row (v_base).
@@ -19,4 +20,6 @@ void fragment() {
 		a = min(a / 9.0 * 1.6, 1.0);
 	}
 	COLOR = vec4(0.01, 0.015, 0.035, a * COLOR.a * strength * mix(0.35, 1.0, UV.y));
+	// 迭代 10 画面方案: the shadow takes the look's colour; on paper it is a lighter wash.
+	if (look > 0.5) { COLOR.rgb = look_color(COLOR.rgb); if (look < 1.5) COLOR.a *= 0.55; }
 }
