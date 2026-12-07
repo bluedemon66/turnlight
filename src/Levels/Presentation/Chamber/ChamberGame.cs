@@ -495,6 +495,9 @@ public partial class ChamberGame : Node
         UpdateBeam((float)delta);
         UpdateTutorial(delta);
         PerfProbe.Stop("UpdateBeam+引导", tb);
+        // 最终版: the field's letters and numbers fade out (0.2 s) while a story caption is on screen, so a letter
+        // no longer shows through the caption's gaps, and fade back after it.
+        _overlay.CoordinateAlpha = Mathf.MoveToward(_overlay.CoordinateAlpha, _story.CaptionShowing ? 0f : 1f, (float)delta / .2f);
         tb = PerfProbe.Start();
         Refresh();
         PerfProbe.Stop("Refresh 合计", tb);

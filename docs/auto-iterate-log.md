@@ -749,3 +749,6 @@
 
 ### 5. 全跑
 - `866055e` 上依次跑完，表 `docs/ui-mockup/iterate/final/最终全跑.md`。
+
+### 6. 过场旁白不再和田的标号重叠（最后一笔）
+- 旁白在屏上时田的列字母、行数字 0.2 秒淡出，结束后淡回（`FieldOverlay.CoordinateAlpha`）；文字没改。重拍 `旁白/`，重跑 smoke、ui_v2、tutorial、campaign_days、shell_iterate08、real_flow 全过，见 `最终全跑.md` 末尾。

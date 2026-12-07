@@ -180,6 +180,8 @@ public partial class FieldOverlay : Control
     public bool ShowPanes { get; set; }
     /// <summary>迭代 8: the title shows the empty field without its row numbers and column letters.</summary>
     public bool HideLabels { get; set; }
+    /// <summary>最终版: how much the row numbers and column letters show (faded out under a story caption).</summary>
+    public float CoordinateAlpha { get; set; } = 1;
     /// <summary>迭代 9: the title — the ground's pools follow the drawn shaft, not the rules' lamp.</summary>
     public bool SweepLight { get; set; }
     /// <summary>The pane the day's bamboo must break (K1: it lights up as the day opens); 0 for none.</summary>
@@ -804,7 +806,7 @@ public partial class FieldOverlay : Control
         try {
         if (_sim is not { } sim || HideLabels) return;
         int n = sim.GridSize;
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < n && CoordinateAlpha > 0; i++)
         {
             // 迭代 1: the numbers stand off the field by most of a cell, so the leaves of column A and the
             // labels under its pits (标记格) no longer cover them.
@@ -814,9 +816,9 @@ public partial class FieldOverlay : Control
             // With the camera turned or near, the letters stay above the bottom buttons and the
             // numbers right of the journal tab and under the top bar.
             var letter = (front[2] + front[3]) / 2 + Vector2.Down * 32;
-            LabelAt(((char)('A' + i)).ToString(), letter with { Y = Mathf.Min(letter.Y, Size.Y - 98) }, 18);
+            LabelAt(((char)('A' + i)).ToString(), letter with { Y = Mathf.Min(letter.Y, Size.Y - 98) }, 18, CoordinateAlpha);
             var number = (row[0] + row[3]) / 2 + Vector2.Left * 14;
-            LabelAt((i+1).ToString(), new Vector2(Mathf.Max(number.X, 64), Mathf.Clamp(number.Y, 124, Size.Y - 98)), 18);
+            LabelAt((i+1).ToString(), new Vector2(Mathf.Max(number.X, 64), Mathf.Clamp(number.Y, 124, Size.Y - 98)), 18, CoordinateAlpha);
         }
         foreach (var pane in sim.Campaign.Panes)
         {
@@ -863,12 +865,13 @@ public partial class FieldOverlay : Control
             }
     }
 
-    private void LabelAt(string text, Vector2 at, int size)
+    private void LabelAt(string text, Vector2 at, int size, float alpha = 1)
     {
         float width = _serif.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
         var baseline = at + new Vector2(-width / 2, (_serif.GetAscent(size) - _serif.GetDescent(size)) / 2);
-        _lettering.DrawStringOutline(_serif, baseline, text, HorizontalAlignment.Left, -1, size, 4, Colors.Black);
-        _lettering.DrawString(_serif, baseline, text, HorizontalAlignment.Left, -1, size, ChamberStyle.Cream);
+        _lettering.DrawStringOutline(_serif, baseline, text, HorizontalAlignment.Left, -1, size, 4, new Color(0, 0, 0, alpha));
+        var cream = ChamberStyle.Cream;
+        _lettering.DrawString(_serif, baseline, text, HorizontalAlignment.Left, -1, size, cream with { A = cream.A * alpha });
     }
 
     private void DrawPanes(LevelSimulation sim)

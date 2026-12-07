@@ -29,6 +29,8 @@ public partial class StoryScene : Control
     public bool Running => _index >= 0;
     public string Caption => _index >= 0 ? (_steps[_index].Big ? _title.Text : _steps[_index].Centered ? _middle.Text : _caption.Text) : "";
     public int StepIndex => _index;
+    /// <summary>最终版: the bottom caption has text on screen (the field hides its letters and numbers meanwhile).</summary>
+    public bool CaptionShowing => _index >= 0 && _caption.Text != "";
 
     public StoryScene()
     {
