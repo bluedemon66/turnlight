@@ -12,6 +12,13 @@ uniform vec3 high_color : source_color = vec3(0.09, 0.13, 0.2);
 uniform vec3 warm : source_color = vec3(1.0, 0.72, 0.42);
 uniform float warm_amount = 0.6;
 uniform vec3 entry_point = vec3(0.0, 100.0, 0.0);
+// 温室清晨 (12-07): the sky outside. 0 = none (every other look). The sun is low in sun_dir (xz, unit): the panels
+// that face it carry its peach near the horizon, the zenith stays a clear morning blue, and the low panels are
+// misted over with the night's condensation, running in streaks.
+uniform float sun_amount = 0.0;
+uniform vec2 sun_dir = vec2(0.8, -0.6);
+uniform vec3 sun_color : source_color = vec3(1.0, 0.7, 0.46);
+uniform vec3 mist_tint : source_color = vec3(0.62, 0.66, 0.7);
 
 varying vec3 world_pos;
 varying float panel_rnd;
@@ -37,6 +44,18 @@ void fragment() {
 	glass += vec3(0.03, 0.04, 0.06) * fresnel;
 	// The field's warm light on the low panels.
 	glass += warm * warm_amount * 0.05 * exp(-world_pos.y * 0.5) * (0.6 + 0.4 * panel_rnd);
+	if (sun_amount > 0.0) {
+		vec2 out_dir = normalize(world_pos.xz + vec2(0.0001));
+		float toward = dot(out_dir, sun_dir) * 0.5 + 0.5;
+		// Sunrise: strongest low and toward the sun, a pale wash of it round half the horizon.
+		float low = 1.0 - h;
+		float rise = toward * toward * toward * low * sqrt(low);
+		glass += sun_color * sun_amount * (0.55 * rise + 0.1 * toward * (1.0 - h)) * (0.8 + 0.4 * panel_rnd);
+		// Condensation on the low glass, thinner where the sun has reached it; streaks where drops have run.
+		float streak = vnoise(vec2((world_pos.x + world_pos.z) * 7.0 + panel_rnd * 20.0, world_pos.y * 0.7));
+		float wet = smoothstep(0.55, 0.0, h) * (0.55 + 0.45 * panel_rnd) * (1.0 - 0.5 * rise);
+		glass = mix(glass, mist_tint * (0.9 + 0.2 * rise), wet * sun_amount * (0.62 - 0.22 * smoothstep(0.55, 0.8, streak)));
+	}
 	ALBEDO = glass;
 	ALPHA = 0.96;
 }

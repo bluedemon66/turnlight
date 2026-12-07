@@ -544,8 +544,11 @@ public partial class ChamberView : Node3D
         _glass.SetShaderParameter("low_color", Pick(ChamberLook.GlassLow));
         _glass.SetShaderParameter("high_color", Pick(ChamberLook.GlassHigh));
         _glass.SetShaderParameter("warm_amount", Pick(ChamberLook.GlassWarm));
+        _glass.SetShaderParameter("sun_amount", ChamberLook.Sunrise);
+        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("dawn", ChamberLook.Sunrise);
         _strutMaterial.SetShaderParameter("base_color", Pick(ChamberLook.Strut));
         if (GetNodeOrNull<MeshInstance3D>("BaseRing")?.MaterialOverride is StandardMaterial3D ring) ring.AlbedoColor = ChamberLook.Ring;
+        DawnVeil.Apply(this);   // 12-07: dawn's dark band and outlined top-bar words (nothing for the other looks)
     }
 
     private static readonly Dictionary<ChamberLook.Kind, ImageTexture3D> _lookLuts = new();

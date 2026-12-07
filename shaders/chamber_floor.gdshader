@@ -13,6 +13,11 @@ uniform float surface = 0.0;
 uniform float clip_radius = 100.0;
 uniform float clip_xscale = 1.0;
 uniform vec3 ambient : source_color = vec3(0.2, 0.22, 0.28);
+// 温室清晨 (12-07): 0 = off. The low sun rakes the floor from dawn_dir (xz, unit): the ambient light is warm toward
+// it and cool away from it, and the dome's frame lies across the floor in long soft bars. Only the ambient is
+// touched, so the cells the lamp lights keep all their light and stand out more against the barred floor.
+uniform float dawn = 0.0;
+uniform vec2 dawn_dir = vec2(0.8, -0.6);
 
 uniform vec2 beam_center = vec2(0.0);
 uniform vec2 beam_axis = vec2(1.0, 0.0);
@@ -227,6 +232,16 @@ void fragment() {
 	glow *= surface > 0.5 ? mix(0.2, 1.0, tier) : 1.0;
 
 	vec3 light = ambient * mix(1.0, 0.4, smoothstep(3.5, 12.0, length(p)));
+	if (dawn > 0.0) {
+		float along = dot(p, dawn_dir);
+		vec2 side = vec2(-dawn_dir.y, dawn_dir.x);
+		// Two families of frame shadows, stretched along the sun's direction (a triangular frame seen at a low angle).
+		float a1 = abs(fract(dot(p, side) * 0.42 + along * 0.11) - 0.5);
+		float a2 = abs(fract(dot(p, side) * 0.42 - along * 0.11 + 0.37) - 0.5);
+		float bars = clamp((0.075 - min(a1, a2)) * 18.0, 0.0, 1.0);
+		vec3 tint = mix(vec3(0.82, 0.93, 1.1), vec3(1.2, 1.02, 0.8), clamp(along * 0.1 + 0.5, 0.0, 1.0));
+		light *= mix(vec3(1.0), tint * (1.0 - 0.34 * bars), dawn);
+	}
 	// 迭代 5: the strut shadows (48 segments) only where the beam's light is strong enough for them to show; they
 	// only ever dim that light by 30 %, so below 1/200 of it the picture is the same.
 	float shadow = lamp + glow > 0.005 ? strut_shadow(p) : 0.0;

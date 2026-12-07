@@ -57,7 +57,7 @@ public static class ChamberLook
     public static Color FloorAmbient => Current switch
     {
         Kind.Paper => new Color(.36f, .35f, .335f),
-        Kind.Dawn => new Color(.5f, .53f, .58f),
+        Kind.Dawn => new Color(.4f, .43f, .47f),   // 12-07 做深: lower, so the lit cells stand out; the sun tints it in the shader
         Kind.Feed => new Color(.27f, .29f, .33f),
         _ => new Color(.2f, .22f, .28f),
     };
@@ -65,14 +65,14 @@ public static class ChamberLook
     public static Color GlassLow => Current switch
     {
         Kind.Paper => new Color(.3f, .28f, .26f),
-        Kind.Dawn => new Color(.3f, .26f, .25f),
+        Kind.Dawn => new Color(.3f, .33f, .38f),
         _ => new Color(.035f, .05f, .085f),
     };
 
     public static Color GlassHigh => Current switch
     {
         Kind.Paper => new Color(.42f, .4f, .37f),
-        Kind.Dawn => new Color(.46f, .56f, .66f),
+        Kind.Dawn => new Color(.3f, .43f, .6f),   // a clear morning blue at the zenith, not white
         Kind.Feed => new Color(.12f, .15f, .2f),
         _ => new Color(.09f, .13f, .2f),
     };
@@ -92,6 +92,9 @@ public static class ChamberLook
         Kind.Dawn => new Color(.12f, .13f, .15f),
         _ => new Color(.07f, .075f, .085f),
     };
+
+    /// <summary>12-07 温室清晨做深: how much of the sunrise the glass and the floor show (0 for every other look).</summary>
+    public static float Sunrise => Current == Kind.Dawn ? 1f : 0f;
 
     public static float GlowIntensity => Current switch { Kind.Dawn => 1.15f, Kind.Paper => .55f, _ => .9f };
 
