@@ -116,7 +116,10 @@ func _run() -> void:
 	await _frames(2)
 	game.call("EndingForTest")
 	await _frames(2)
-	for i in 4:
+	# 追加版: the ending has more steps now (拉灯与环视): skip until the black screen, not a fixed count.
+	for i in 20:
+		if game.call("EndedForTest"):
+			break
 		game.call("SkipStoryForTest")
 		await _frames(2)
 	if not _check(game.call("EndedForTest"), "ending reached"):

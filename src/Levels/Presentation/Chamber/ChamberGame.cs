@@ -544,6 +544,7 @@ public partial class ChamberGame : Node
     private void ResetInterface()
     {
         _heavyToday = 0;
+        _resultBells++;
         _deathsToday.Clear();
         _wiltsToday = _fogDeathsToday = 0;
         _fogOn = false;
@@ -1813,9 +1814,15 @@ public partial class ChamberGame : Node
         _sound.Play(Sfx.E5);
         _sound.Settle();
         int met = _game.Level.Rewards?.Tasks.Count(t => Conditions.Holds(t, _game)) ?? 0;
+        // 追加版（测试收尾）: the bells belong to this result only. A jump, restart or next day within the 1.5 s used to let
+        // them ring on the next won result as well (sound_days heard day 3's bells on day 5).
+        int result = _resultBells;
         for (int i = 0; i < met; i++)
-            GetTree().CreateTimer(.7 + .28 * i).Timeout += () => { if (_game.Status == LevelRunStatus.Won) _sound.Play(Sfx.M3); };
+            GetTree().CreateTimer(.7 + .28 * i).Timeout += () => { if (_game.Status == LevelRunStatus.Won && result == _resultBells) _sound.Play(Sfx.M3); };
     }
+
+    /// <summary>Counts the days set up (ResetInterface): a result's pending bells check it is still theirs.</summary>
+    private int _resultBells;
 
     /// <summary>第 6 天 24:00：日志「实验成功」，然后正常结算。</summary>
     private void ExperimentDone()

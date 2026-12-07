@@ -34,7 +34,7 @@ func _run() -> void:
 	_check(game.call("ClockTextForTest") == "00:00" and hud.get_node("Pause").text == "开始", "day 7 waits for 「开始」 after the show")
 	var reference: String = game.call("RuleStateForTest")
 	var reference_score: String = game.call("ScoreTextForTest")
-	print("[day7] 跳天进来的规则层：\n" + reference)
+	print("[day7] 跳天进来的规则层（开局转灯死了 %d 株）：\n%s" % [game.call("OpeningDeathsForTest"), reference])
 
 	# ---- 整段：第 1 段 ------------------------------------------------------------------------------------
 	game.call("StartDay7ShowForTest", 3, 3)

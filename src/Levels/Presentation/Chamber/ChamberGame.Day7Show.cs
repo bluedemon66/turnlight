@@ -136,6 +136,7 @@ public partial class ChamberGame
         _ringsHeard = 0;
         _awakened = false;
         _showAim = null;
+        _turnPending = true;
         Asleep();
         if (full)
         {
@@ -164,6 +165,7 @@ public partial class ChamberGame
     /// <summary>The show is cut off (重来, a jump, the title, the next day): everything it laid over the day is lifted.</summary>
     private void CancelShow()
     {
+        _turnPending = false;
         if (_show == ShowPart.None) return;
         _story.Cancel();
         Lift();
@@ -228,6 +230,26 @@ public partial class ChamberGame
         Refresh();
     }
 
+    /// <summary>
+    /// 追加版（测试收尾）: the rules' opening of the lamp-stick day exactly as the final version ran it — the lamp fixed over the
+    /// sun flower, four times speed for at most ten seconds or until the first plant dies, then darkness cleared and the day
+    /// set up again — only all at once and unseen, on the first frame after the day is set up (after the day-start save, as
+    /// before). The show is drawn over it. Without it day 7 started without those 40 game seconds of growth and was harder
+    /// for the bot (campaign_days now and then 287 / 300).
+    /// </summary>
+    private void RunOpeningTurn()
+    {
+        _turnPending = false;
+        _game.StartTurning();
+        for (int i = 0; i < 100 && _game.TurningActive && !_game.TurningReady; i++) _game.AdvanceTurning(.1);
+        _game.FinishTurning();
+        _openingDeaths = _game.OpeningDeaths;
+    }
+
+    private bool _turnPending;
+    private int _openingDeaths;
+    public int OpeningDeathsForTest() => _openingDeaths;
+
     private void Asleep() { _asleepCalls++; PlantAwakening.Asleep(); }
 
     private void Awaken(float ringSeconds)
@@ -241,6 +263,7 @@ public partial class ChamberGame
 
     private void UpdateDay7Show(double delta)
     {
+        if (_turnPending) RunOpeningTurn();
         if (_show == ShowPart.None) return;
         _story.Held = ShellOpen;
         if (ShellOpen) return;
