@@ -28,6 +28,10 @@ func _run() -> void:
 	game.call("SetSpeciesAtForTest", slot, "pansy")
 	game.call("SetPlantForTest", slot + 1, 3, 0.0, 0.0, false, 0)
 	game.call("SetSpeciesAtForTest", slot + 1, "sunbloom")
+	game.call("SetBudsForTest", slot + 1, 2)
+	# 旁边放一颗刚种下的阳光花种子：场上应是变异种子的图。
+	game.call("SetPlantForTest", slot - 1, 0, 0.0, 0.0, false, 0)
+	game.call("SetSpeciesAtForTest", slot - 1, "sunbloom")
 	await _frames(90)
 	print("overlay %s slot %d" % [overlay, slot])
 	overlay.call("ShowMutantSeed", slot, Vector2(64, 667))

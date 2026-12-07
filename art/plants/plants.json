@@ -136,7 +136,7 @@
     "profile": "sunbloom/profile.json",
     "icon": "sunbloom/seed_sunbloom.png",
     "states": {
-      "seed": "sunbloom/sunbloom_0_seed.png",
+      "seed": "sunbloom/sunbloom_0_seed_mutant.png",
       "seedling": "sunbloom/sunbloom_1_seedling.png",
       "normal": "sunbloom/sunbloom_2_normal.png",
       "mother": "sunbloom/sunbloom_3_mother.png",

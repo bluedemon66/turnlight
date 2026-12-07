@@ -32,7 +32,7 @@ public partial class PlantSprite : Node2D
     private enum Motion { None, Emerge, Grow, Wilt, Recover, Die, Settle, Frames }
 
     /// <summary>A drawn frame sequence (sprouting, blooming into the mother, a pansy turning) plays this long.</summary>
-    private const float FramesMs = 700, TurnMs = 500, CalmMs = 600;
+    private const float FramesMs = 700, TurnMs = 500, CloseMs = 150, CalmMs = 600;
     private PlantFrames? _frames;
     private double _calmStart = -1e9;
 
@@ -170,7 +170,7 @@ public partial class PlantSprite : Node2D
         Motion.Grow => GrowMs,
         Motion.Die => DeathMs,
         Motion.Settle => SettleMs,
-        Motion.Frames => _frames is { First: > 0 } ? TurnMs : FramesMs,
+        Motion.Frames => _frames is { First: > 0 } ? CloseMs + TurnMs : FramesMs,
         _ => WiltMs
     })));
 
@@ -290,6 +290,16 @@ public partial class PlantSprite : Node2D
             } finally { PerfProbe.Stop("植物 _Draw", __probe); }
     }
 
+    /// <summary>The middle of every bud this plant carries, in canvas (screen) pixels, and the height of a bud.</summary>
+    public (Vector2[] Places, float Height) BudPlaces()
+    {
+        float stem = BodyHeight(Index), unit = SeedHeight / SeedCellFraction;
+        var places = new Vector2[Buds];
+        for (int i = 0; i < Buds; i++)
+            places[i] = GetGlobalTransformWithCanvas() * new Vector2((i - 1) * unit * .16f, -stem * .62f - unit * .09f);
+        return (places, unit * .18f);
+    }
+
     private float DrawPart(string name, Vector2 foot, float height)
     {
         var texture = PlantCatalog.Piece(name);
@@ -374,6 +384,19 @@ public partial class PlantSprite : Node2D
     {
         var images = _frames!.Images;
         int first = _frames.First;
+        if (first > 0)
+        {
+            // A pansy turning (植物设计 4.2): the flowers close for 0.15 s (lower, narrower), then the drawn opening.
+            float close = CloseMs / (CloseMs + TurnMs);
+            if (progress < close)
+            {
+                float u = PhaseOf(progress / close, 0, 1);
+                Frame(images[^1], 1 - PhaseOf(u, .75f, 1), 1 - .14f * u, 1 - .06f * u);
+                Frame(images[first], PhaseOf(u, .5f, 1), 1 - .14f * u * (1 - u), 1);
+                return;
+            }
+            progress = (progress - close) / (1 - close);
+        }
         float at = first + progress * (images.Length - 1 - first);
         int i = Mathf.Min((int)at, images.Length - 2);
         float t = at - i;
@@ -381,12 +404,12 @@ public partial class PlantSprite : Node2D
         Frame(images[i + 1], PhaseOf(t, .15f, .7f));
     }
 
-    private void Frame(Texture2D image, float alpha)
+    private void Frame(Texture2D image, float alpha, float wide = 1, float tall = 1)
     {
         if (alpha <= .004f) return;
         float s = PixelScale;
-        DrawTextureRect(image, new Rect2(-_frames!.Origin.X * s, -_frames.Origin.Y * s * Stretch,
-            image.GetWidth() * s, image.GetHeight() * s * Stretch), false, Colors.White with { A = alpha });
+        DrawTextureRect(image, new Rect2(-_frames!.Origin.X * s * wide, -_frames.Origin.Y * s * Stretch * tall,
+            image.GetWidth() * s * wide, image.GetHeight() * s * Stretch * tall), false, Colors.White with { A = alpha });
     }
 
     /// <summary>The wilted picture (or the earlier state) fades out while the remains fade in.</summary>

@@ -509,8 +509,10 @@ public partial class BambooRig : Node2D
 
         public Color Apply(Color c, float height = 0)
         {
-            float bright = Mathf.Lerp(.62f, 1.02f, Lit) + .12f * height * Lit;
-            c = new Color(c.R * bright, c.G * bright, c.B * bright);
+            // 12-07 观感把关: out of the light the stalk was nearly the colour of the dark floor (.62); a little
+            // brighter and a breath of the room's blue, so its outline still reads.
+            float bright = Mathf.Lerp(.76f, 1.02f, Lit) + .12f * height * Lit;
+            c = new Color(c.R * bright + .012f * (1 - Lit), c.G * bright + .018f * (1 - Lit), c.B * bright + .03f * (1 - Lit));
             float cool = (1 - Lit) * .35f;
             c = c.Lerp(new Color(c.R * .78f, c.G * .9f, c.B * 1.25f + .02f), cool);
             if (Lit > 0) c = c.Lerp(new Color(c.R * 1.12f + .02f, c.G * 1.02f, c.B * .82f), Lit * .35f);   // the lamp is warm

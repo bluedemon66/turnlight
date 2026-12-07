@@ -150,10 +150,16 @@ public partial class FieldOverlay : Control
                 if (_sim.Slots[i] is { Buds: > 0 }) slots.Add(i);
         foreach (int s in slots)
         {
-            if (!_plants.ContainsKey(s)) continue;
-            float height = PlantHeight(s);
-            Play(new SeedShow(SeedShow.Kind.Bud, PlantAnchor(s) - new Vector2(0, height * .22f), _view.CellPixels(s) * .3f,
-                PlantCatalog.Get("lantern").Icon, PlantCatalog.Piece("part_sunbloom_bud_flying")));
+            if (!_plants.TryGetValue(s, out var plant)) continue;
+            // Each bud opens where it hangs on the plant; a plant whose buds are already gone gets one above its middle.
+            var (places, size) = plant.BudPlaces();
+            if (places.Length == 0)
+            {
+                places = new[] { PlantAnchor(s) - new Vector2(0, PlantHeight(s) * .22f) };
+                size = _view.CellPixels(s) * .2f;
+            }
+            foreach (var place in places)
+                Play(new SeedShow(SeedShow.Kind.Bud, place, size, PlantCatalog.Get("lantern").Icon, PlantCatalog.Piece("part_sunbloom_bud")));
         }
     }
 
