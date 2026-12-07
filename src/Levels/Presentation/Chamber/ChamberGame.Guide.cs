@@ -115,13 +115,14 @@ public partial class ChamberGame
 
     private void Signal(string type, string? kind = null, string? species = null, int value = 0, bool won = false, bool seedsLeft = false, int slot = -1)
     {
-        if (!_guided) return;
+        if (!_guided || _titleMode) return;
         var signal = new GuideSignal(type, _game.Level.Number, kind, species, value, won, seedsLeft, slot);
         foreach (var entry in _texts.Codex)
-            if (signal.Fits(entry.When) && _progress.Mark("codex:" + entry.Id) && _texts.CodexPopup && entry.Popup)
+            if (signal.Fits(entry.When) && _progress.Mark("codex:" + entry.Id) && _texts.CodexPopup && _settings.CodexPopup && entry.Popup)
                 _codexCard.Offer(entry, entry.Species == null ? null : PlantCatalog.Get(PlantInfo.ArtOf(_game, entry.Species)).Icon);
         foreach (var hint in _tutorial.Hints)
         {
+            if (!_settings.Hints) break;   // 迭代 8: 设置里关掉首次提示（不记成看过，打开后照常出）
             if (!signal.Fits(hint.When) || (!_progress.Mark("hint:" + hint.Id) && !hint.Repeat)) continue;
             string text = hint.Text
                 .Replace("{格子}", slot >= 0 ? Plot(slot) : "")
@@ -170,7 +171,7 @@ public partial class ChamberGame
         _resultSignalled = false;
         _step = -1;
         _tutorialLayer.Dismiss();
-        if (_game.TurningActive) return;
+        if (_game.TurningActive || _titleMode) return;
         int day = _game.Level.Number;
         if (_guided) _progress.Mark("day:" + day);
         Signal("always");
@@ -178,7 +179,7 @@ public partial class ChamberGame
         if (day != _tutorial.Day) { _tutorialRan = _goalLine = false; return; }
         // 第 1 天引导过后没过关、重来：不再出引导，只留一行目标。
         _goalLine = _tutorialRan;
-        if (_guided && _tutorial.Enabled && _tutorial.Steps.Length > 0 && !_tutorialRan && (_tutorial.ForceAsk || !_progress.Has("tutorial")))
+        if (_guided && _tutorial.Enabled && _settings.Tutorial && _tutorial.Steps.Length > 0 && !_tutorialRan && (_tutorial.ForceAsk || !_progress.Has("tutorial")))
             StartTutorial();
     }
 

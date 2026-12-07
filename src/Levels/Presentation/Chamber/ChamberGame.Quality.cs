@@ -21,7 +21,7 @@ public partial class ChamberGame
     /// </summary>
     private void UpdateAutoQuality(double delta)
     {
-        if (!Ui.QualityAutoLower || _autoQualityOffForTest || GraphicsQuality.Current == GraphicsQuality.Level.Low || !TimeRuns || delta <= 0)
+        if (!AutoLowerOn || _autoQualityOffForTest || GraphicsQuality.Current == GraphicsQuality.Level.Low || !TimeRuns || delta <= 0)
         {
             _slowSeconds = 0;
             return;

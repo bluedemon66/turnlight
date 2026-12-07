@@ -97,20 +97,21 @@ public partial class SoundDirector : Node
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
+        ChamberAudio.EnsureBuses();   // 迭代 8: music and effects on their own buses (the settings' volumes)
         for (int i = 0; i < Voices; i++)
         {
-            var p = new AudioStreamPlayer { Name = $"Voice{i}" };
+            var p = new AudioStreamPlayer { Name = $"Voice{i}", Bus = ChamberAudio.Effects };
             AddChild(p);
             _voices.Add((p, 0, Sfx.A1));
         }
         foreach (var id in Loops)
         {
-            var p = new AudioStreamPlayer { Name = $"Loop{id}" };
+            var p = new AudioStreamPlayer { Name = $"Loop{id}", Bus = ChamberAudio.Effects };
             AddChild(p);
             _loops[id] = p;
         }
-        _musicA = new AudioStreamPlayer { Name = "MusicA", VolumeDb = -80 };
-        _musicB = new AudioStreamPlayer { Name = "MusicB", VolumeDb = -80 };
+        _musicA = new AudioStreamPlayer { Name = "MusicA", VolumeDb = -80, Bus = ChamberAudio.Music };
+        _musicB = new AudioStreamPlayer { Name = "MusicB", VolumeDb = -80, Bus = ChamberAudio.Music };
         AddChild(_musicA);
         AddChild(_musicB);
         _musicA.Finished += () => LoopAgain(_musicA);

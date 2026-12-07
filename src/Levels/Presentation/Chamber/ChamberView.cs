@@ -373,6 +373,9 @@ public partial class ChamberView : Node3D
         }
         _lightMap = null;
         _skyLandings.Clear();
+        // 迭代 8: the sunlight shafts go with the landings (they stayed lit when a smaller field came back: the
+        // title after day 9, day 1 again after the ending).
+        for (int i = 3; i < MaxShafts; i++) SetShaft(i, null);
         BakeFloor();
     }
 
@@ -821,6 +824,9 @@ public partial class ChamberView : Node3D
         get => _lampsFixed;
         set { if (_lampsFixed == value) return; _lampsFixed = value; PushShafts(); }
     }
+
+    /// <summary>Tests: which light shafts are on (0 the lamp, 1–2 auxiliary, 3… sunlight).</summary>
+    public string ShaftsForTest() => string.Join(",", System.Linq.Enumerable.Range(0, MaxShafts).Where(i => _shafts[i] != null));
 
     private void SetShaft(int slot, Shaft? shaft)
     {

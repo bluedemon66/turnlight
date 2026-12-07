@@ -172,6 +172,8 @@ public partial class FieldOverlay : Control
     public string? Species { get; set; }
     /// <summary>Show the glass panes and their nodes (from the breakthrough phase).</summary>
     public bool ShowPanes { get; set; }
+    /// <summary>迭代 8: the title shows the empty field without its row numbers and column letters.</summary>
+    public bool HideLabels { get; set; }
     /// <summary>The pane the day's bamboo must break (K1: it lights up as the day opens); 0 for none.</summary>
     public int TargetPane { get; set; }
     public int Hover { get; private set; } = -1;
@@ -761,7 +763,7 @@ public partial class FieldOverlay : Control
     {
         long __probe = PerfProbe.Start();
         try {
-        if (_sim is not { } sim) return;
+        if (_sim is not { } sim || HideLabels) return;
         int n = sim.GridSize;
         for (int i = 0; i < n; i++)
         {

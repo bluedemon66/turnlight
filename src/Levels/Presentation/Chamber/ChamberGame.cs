@@ -98,7 +98,7 @@ public partial class ChamberGame : Node
     private InterfaceSettings Ui => _config.Ui;
     private LevelDefinition[] Days => _config.Levels!;
     private int Selected => _pinned.Count > 0 ? _pinned[^1] : -1;
-    private bool TimeRuns => _game.Status == LevelRunStatus.Playing && !_readyToStart && !_paused && !_story.Running && !TutorialHolding;
+    private bool TimeRuns => _game.Status == LevelRunStatus.Playing && !_readyToStart && !_paused && !_story.Running && !TutorialHolding && !ShellHolds;
     private bool Experiment => _game.Level.Phase == LevelPhases.Experiment;
 
     // ---- For scripted checks (tests/*.gd) ------------------------------------------------------
@@ -254,8 +254,9 @@ public partial class ChamberGame : Node
         BambooPaint.On = Ui.BambooPainted;
         _overlay.SoilContactOn = Ui.SoilContact;
         SetQuality(GraphicsQuality.Parse(Ui.Quality));
+        LoadShellFiles();   // 迭代 8: settings (volumes, quality, full screen, guide switches) and the save
 
-        var hud = new CanvasLayer { Name = "Hud", Layer = 2 };
+        var hud = _hudLayer = new CanvasLayer { Name = "Hud", Layer = 2 };
         AddChild(hud);
         var root = new Control { Name = "Root", MouseFilter = Control.MouseFilterEnum.Ignore };
         root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -266,8 +267,12 @@ public partial class ChamberGame : Node
         ResetInterface();
         _sound.SetStage(SoundDirector.StageOf(_game.Level));
 
+        BuildShell();
+        bool direct = false;
         foreach (var arg in OS.GetCmdlineUserArgs())
-            if (arg.StartsWith("--day=") && int.TryParse(arg[6..], out int day)) JumpToDay(day);
+            if (arg.StartsWith("--day=") && int.TryParse(arg[6..], out int day)) { direct = true; JumpToDay(day); }
+        // 迭代 8: a normal start opens on the title; scripted runs and `-- --day=N` go straight into the day as before.
+        if (_guided && !direct) ShowTitle(firstTime: true);
     }
 
     private void BuildHud(Control root)
@@ -479,6 +484,7 @@ public partial class ChamberGame : Node
 
     private void UpdateBeam(float delta)
     {
+        if (_titleMode) { TitleBeam(); return; }
         int n = _game.GridSize;
         var (dx, dy) = FieldOverlay.Step(_game.Direction);
         float reach = (_game.Level.LightRange - 1) * .5f;
@@ -578,6 +584,7 @@ public partial class ChamberGame : Node
             Notify($"场地扩为 {_game.GridSize}×{_game.GridSize}");
         }
         ShowMarker();
+        SaveDayStart();
     }
 
     /// <summary>第 8、10、11 天开局: the day's marker appears (虚线框), with one heavy feedback.</summary>
@@ -597,9 +604,10 @@ public partial class ChamberGame : Node
     /// </summary>
     public void JumpToDay(int number, bool fresh = false) => LoadOpening(number, fresh, null);
 
-    internal void LoadOpening(int number, bool fresh, IReadOnlyList<AuxiliaryLamp>? lamps)
+    internal void LoadOpening(int number, bool fresh, IReadOnlyList<AuxiliaryLamp>? lamps, bool announce = true)
     {
         if (number < 1 || number > Days.Length) return;
+        LeaveTitle();
         if (fresh) _seenFeedback.Clear();
         if (fresh) _game = new LevelSimulation(_config.Rules, Days[number - 1], _config.GridSize, _config.Campaign);
         _game.TakeEvents();
@@ -609,8 +617,9 @@ public partial class ChamberGame : Node
         ResetInterface();
         _sound.Resume();
         _sound.SetStage(SoundDirector.StageOf(_game.Level));
-        if (_messageTime <= 0) Notify($"跳到第 {number} 天");
+        if (announce && _messageTime <= 0) Notify($"跳到第 {number} 天");
         ShowMarker();
+        SaveDayStart();
     }
 
     private void StuckOpening() { Notify("卡住了", Ui.StuckMessageSeconds); _sound.Play(Sfx.B3h); }
@@ -677,6 +686,7 @@ public partial class ChamberGame : Node
     public override void _Input(InputEvent input)
     {
         if (input is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true }) _idle = 0;
+        if (ShellOpen) return;
         if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) return;
         if (_story.Running || _game.Status != LevelRunStatus.Playing) return;
         GetViewport().SetInputAsHandled();
@@ -723,6 +733,7 @@ public partial class ChamberGame : Node
                 return;
             }
         }
+        if (ShellKey(control)) { GetViewport().SetInputAsHandled(); return; }
         if (_story.Running)
         {
             // 转折: the lamp has stopped; Q/E only make the stuck sound.
@@ -1692,6 +1703,7 @@ public partial class ChamberGame : Node
         bool last = day >= Days.Length;
         string nextPhase = last ? _game.Level.Phase : Days[day].Phase;
         if (!won) { _sound.Play(Sfx.E6); _sound.Settle(); return; }
+        RecordBest(day);
         if (last) { Ending(); return; }
         if (nextPhase == LevelPhases.Pull && _game.Level.Phase != LevelPhases.Pull) { FirstSightOfLamp(); return; }
         if (Days[day].TurningSpeed > 0) { ExperimentDone(); return; }
@@ -1791,13 +1803,21 @@ public partial class ChamberGame : Node
                 Animate: t => { if (_overlay.EndingRig is { } rig) rig.EndingPull(t); else _view.PullBack(t * .5f); }, FromCover: new Color(0, 0, 0, .12f)),
             new StoryScene.Step(3.5, "光铺满了整个穹顶。", new Color(1, .97f, .9f, .9f), Animate: t => _view.PullBack(.5f + t * .5f), FromCover: new Color(1, .95f, .82f, .55f)),
             new StoryScene.Step(4, "镜头拉高：这里是一间实验室。", new Color(.9f, .92f, .95f, .95f), Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
-            new StoryScene.Step(1e9, "一束光线\n\n完\n\n（点一下从第 1 天重新开始）", Colors.Black, Big: true, Enter: () => { _ended = true; _sound.Settle(); }),
+            // 迭代 8: a quiet close — black, two lines in the record's voice, the name, back to the title (no credits yet).
+            new StoryScene.Step(2.5, "", Colors.Black, FromCover: new Color(.9f, .92f, .95f, .95f), Enter: () => { _ended = true; _sound.Settle(); RecordFinished(); }),
+            new StoryScene.Step(5.5, EndingLines[0], Colors.Black, Centered: true),
+            new StoryScene.Step(4.5, EndingLines[1], Colors.Black, Centered: true),
+            new StoryScene.Step(1e9, "一束光线", Colors.Black, Big: true, Spaced: true, Note: _guided ? "点一下回到标题" : "点一下从第 1 天重新开始", NoteAfter: 2.5),
         }, () =>
         {
             _sound.SetLoop(Sfx.L5, false);
-            JumpToDay(1, fresh: true);
+            if (_guided) ShowTitle(firstTime: false);
+            else JumpToDay(1, fresh: true);
         });
     }
+
+    /// <summary>迭代 8: the two lines after the ending (文案定稿 第四节).</summary>
+    public static readonly string[] EndingLines = { "监控记录 · 第 12 天\n灯不在原来的位置了。", "这之后，没有新的记录。" };
 
     /// <summary>What the rules do not report: the lamp crossing a cell, the hovered pit while sowing.</summary>
     private void PlaySounds()

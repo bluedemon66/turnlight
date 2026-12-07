@@ -59,6 +59,25 @@ public static class ChamberStyle
         var button = new Button { Name = name, Text = text, FocusMode = Control.FocusModeEnum.None };
         button.AddThemeFontOverride("font", Serif);
         button.AddThemeFontSizeOverride("font_size", size);
+        SetPrimary(button, primary);
+        return button;
+    }
+
+    /// <summary>迭代 8: an option of a setting — the chosen one framed and lettered in gold, the others quieter.</summary>
+    public static void SetChosen(Button button, bool chosen)
+    {
+        var fill = chosen ? new Color(.13f, .11f, .07f, .92f) : Panel;
+        var line = chosen ? Gold : GoldDim;
+        button.AddThemeColorOverride("font_color", chosen ? Gold : Cream with { A = .7f });
+        button.AddThemeColorOverride("font_hover_color", chosen ? Gold : Colors.White);
+        button.AddThemeStyleboxOverride("normal", Box(fill, line));
+        button.AddThemeStyleboxOverride("hover", Box(chosen ? fill : new Color(.06f, .07f, .1f, .85f), Gold.Lightened(.2f)));
+        button.AddThemeStyleboxOverride("pressed", Box(new Color(.1f, .09f, .06f, .9f), Gold));
+    }
+
+    /// <summary>迭代 8: switch a button between the plain look and the gold one (the first choice of a menu).</summary>
+    public static void SetPrimary(Button button, bool primary)
+    {
         button.AddThemeColorOverride("font_color", primary ? new Color("1a140c") : Cream);
         button.AddThemeColorOverride("font_hover_color", primary ? new Color("1a140c") : Colors.White);
         button.AddThemeColorOverride("font_pressed_color", primary ? new Color("1a140c") : Gold);
@@ -68,7 +87,6 @@ public static class ChamberStyle
         button.AddThemeStyleboxOverride("pressed", Box(primary ? Gold.Darkened(.1f) : new Color(.1f, .09f, .06f, .9f), Gold));
         button.AddThemeStyleboxOverride("disabled", Box(Panel with { A = .4f }, GoldDim with { A = .25f }));
         button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-        return button;
     }
 
     public static StyleBoxFlat Box(Color fill, Color border, int width = 1) => new()

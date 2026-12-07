@@ -11,18 +11,23 @@ namespace OneBeam.Levels.Presentation.Chamber;
 /// </summary>
 public partial class StoryScene : Control
 {
-    public sealed record Step(double Seconds, string Caption, Color Cover, bool Noise = false, Action? Enter = null, bool Big = false, Action<float>? Animate = null, Color? FromCover = null);
+    public sealed record Step(double Seconds, string Caption, Color Cover, bool Noise = false, Action? Enter = null, bool Big = false, Action<float>? Animate = null, Color? FromCover = null,
+        bool Centered = false, string Note = "", double NoteAfter = 0, bool Spaced = false);
+    // 迭代 8: Centered puts an ordinary caption in the middle of the screen (the quiet lines after the ending);
+    // Note is a small grey line near the bottom, shown NoteAfter seconds into the step.
 
     private readonly ColorRect _cover;
     private readonly StaticNoise _noise;
-    private readonly Label _caption, _title;
+    private readonly Label _caption, _title, _middle, _note;
     private readonly List<Step> _steps = new();
     private int _index = -1;
     private double _time;
     private Action? _done;
 
+    private static readonly FontVariation Spaced = new() { BaseFont = ChamberStyle.Serif, SpacingGlyph = 14 };
+
     public bool Running => _index >= 0;
-    public string Caption => _index >= 0 ? (_steps[_index].Big ? _title.Text : _caption.Text) : "";
+    public string Caption => _index >= 0 ? (_steps[_index].Big ? _title.Text : _steps[_index].Centered ? _middle.Text : _caption.Text) : "";
     public int StepIndex => _index;
 
     public StoryScene()
@@ -48,6 +53,18 @@ public partial class StoryScene : Control
         _caption.OffsetTop = -150;
         _caption.OffsetBottom = -100;
         AddChild(_caption);
+        _middle = ChamberStyle.Text("StoryMiddle", "", 24, ChamberStyle.Cream);
+        _middle.HorizontalAlignment = HorizontalAlignment.Center;
+        _middle.VerticalAlignment = VerticalAlignment.Center;
+        _middle.AddThemeConstantOverride("line_spacing", 14);
+        _middle.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_middle);
+        _note = ChamberStyle.Text("StoryNote", "", ChamberStyle.SmallSize, ChamberStyle.Muted);
+        _note.HorizontalAlignment = HorizontalAlignment.Center;
+        _note.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        _note.OffsetTop = -96;
+        _note.OffsetBottom = -70;
+        AddChild(_note);
     }
 
     public void Play(IEnumerable<Step> steps, Action done)
@@ -88,7 +105,11 @@ public partial class StoryScene : Control
         _cover.Color = step.FromCover ?? step.Cover;
         _noise.Visible = step.Noise;
         _title.Text = step.Big ? step.Caption : "";
-        _caption.Text = step.Big ? "" : step.Caption;
+        _caption.Text = step.Big || step.Centered ? "" : step.Caption;
+        _middle.Text = step.Centered && !step.Big ? step.Caption : "";
+        _title.AddThemeFontOverride("font", step.Spaced ? Spaced : ChamberStyle.Serif);   // 迭代 8: the name as on the title
+        _note.Text = step.Note;
+        _note.Visible = step.NoteAfter <= 0;
         step.Enter?.Invoke();
         step.Animate?.Invoke(0);
     }
@@ -98,6 +119,7 @@ public partial class StoryScene : Control
         if (_index < 0) return;
         _time += delta;
         var step = _steps[_index];
+        if (!_note.Visible && _time >= step.NoteAfter) _note.Visible = true;
         if (_time >= step.Seconds) Next();
         else
         {
