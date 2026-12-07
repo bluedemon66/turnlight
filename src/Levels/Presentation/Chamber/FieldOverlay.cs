@@ -174,6 +174,8 @@ public partial class FieldOverlay : Control
     public bool ShowPanes { get; set; }
     /// <summary>迭代 8: the title shows the empty field without its row numbers and column letters.</summary>
     public bool HideLabels { get; set; }
+    /// <summary>迭代 9: the title — the ground's pools follow the drawn shaft, not the rules' lamp.</summary>
+    public bool SweepLight { get; set; }
     /// <summary>The pane the day's bamboo must break (K1: it lights up as the day opens); 0 for none.</summary>
     public int TargetPane { get; set; }
     public int Hover { get; private set; } = -1;
@@ -524,6 +526,21 @@ public partial class FieldOverlay : Control
         foreach (var cell in FernCells(sim))
             if (field.Tier[cell] < LightTier.Strong || !field.Sky[cell])
                 bytes[cell * 4 + 3] = B(LightFactor(field.Tier[cell]) * (field.Tier[cell] == LightTier.Strong ? .35f : 1));
+        if (SweepLight)
+        {
+            // 迭代 9: the title's light is only a picture sweeping over the empty field (the rules' lamp stays still);
+            // the pools on the ground follow the shaft instead, fading in and out at its edge.
+            float half = (n - 1) * .5f;
+            var axis = _view.BeamAxis;
+            var across = new Vector2(-axis.Y, axis.X);
+            var size = new Vector2(Mathf.Max(_view.BeamHalf.X, .1f), Mathf.Max(_view.BeamHalf.Y, .1f));
+            for (int c = 0; c < n * n; c++)
+            {
+                var p = new Vector2(c % n - half, c / n - half) - _view.BeamCenter;
+                float d = new Vector2(p.Dot(axis) / size.X, p.Dot(across) / size.Y).Length();
+                bytes[c * 4] = B(LightFactor(LightTier.Strong) * (1 - Mathf.SmoothStep(.75f, 1.25f, d)));
+            }
+        }
         if (!bytes.AsSpan().SequenceEqual(_lightBytes))
         {
             _lightBytes = bytes;

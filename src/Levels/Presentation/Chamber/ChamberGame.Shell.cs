@@ -57,13 +57,13 @@ public partial class ChamberGame
 
     private void LoadShellFiles()
     {
-        _settings = (_guided ? SaveFiles.Read<GameSettings>(SaveFiles.SettingsPath) : null)?.Checked() ?? new GameSettings();
-        _save = (_guided ? SaveFiles.Read<GameSave>(SaveFiles.SavePath) : null) ?? new GameSave();
+        _settings = (_keepFiles ? SaveFiles.Read<GameSettings>(SaveFiles.SettingsPath) : null)?.Checked() ?? new GameSettings();
+        _save = (_keepFiles ? SaveFiles.Read<GameSave>(SaveFiles.SavePath) : null) ?? new GameSave();
         _save.Best ??= new();
         ApplySettings(first: true);
     }
 
-    private void WriteSave() { if (_guided) SaveFiles.Write(SaveFiles.SavePath, _save); }
+    private void WriteSave() { if (_keepFiles) SaveFiles.Write(SaveFiles.SavePath, _save); }
 
     /// <summary>Each day's opening (a new day, a jump, 「继续」): the field as it stands now, before the clock runs.</summary>
     private void SaveDayStart()
@@ -101,7 +101,7 @@ public partial class ChamberGame
     {
         ChamberAudio.SetVolumes(_settings.Master, _settings.Music, _settings.Effects);
         SetQuality(GraphicsQuality.Parse(_settings.Quality == "auto" ? Ui.Quality : _settings.Quality));
-        if (_guided && DisplayServer.GetName() != "headless")
+        if (_keepFiles && DisplayServer.GetName() != "headless")
         {
             var mode = DisplayServer.WindowGetMode();
             bool full = mode is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
@@ -115,7 +115,7 @@ public partial class ChamberGame
     {
         _settings = settings.Checked();
         ApplySettings();
-        if (_guided) SaveFiles.Write(SaveFiles.SettingsPath, _settings);
+        if (_keepFiles) SaveFiles.Write(SaveFiles.SettingsPath, _settings);
         _sound.Play(Sfx.F2);
     }
 
@@ -175,6 +175,9 @@ public partial class ChamberGame
     /// <summary>The empty field the title shows: day 6's 5×5 with nothing planted, no fog, nothing running.</summary>
     private LevelDefinition TitleDay => Days[Math.Min(5, Days.Length - 1)] with { Opening = null, Fog = Array.Empty<FogDefinition>() };
 
+    /// <summary>迭代 9: where the title's camera looks, in cells from the field's middle (negative x = the field sits right).</summary>
+    private static readonly Vector2 TitleFieldShift = new(-1.6f, 0);
+
     private void ShowTitle(bool firstTime, float fadeSeconds = 0)
     {
         _pauseMenu.Visible = _settingsPanel.Visible = false;
@@ -189,6 +192,9 @@ public partial class ChamberGame
         _sound.Resume();
         _sound.SetStage(1);
         _hudLayer.Visible = false;
+        // 迭代 9: the field a little to the right, so the menu's dark third on the left does not cover its columns.
+        _overlay.SweepLight = true;
+        _view.TitleFocus(TitleFieldShift);
         int day = _save.DayStart?.Day ?? _save.Day;
         string? saved = day >= 1 && day <= Days.Length ? $"第 {day} 天　{Days[day - 1].Name}" : null;
         string status = _save.Finished ? $"12 天都已记录过。" : "";
@@ -202,6 +208,8 @@ public partial class ChamberGame
         if (!_titleMode) return;
         _titleMode = false;
         _overlay.HideLabels = false;
+        _overlay.SweepLight = false;
+        _view.TitleFocus(Vector2.Zero);
         _titleScreen.Visible = false;
         _hudLayer.Visible = true;
     }

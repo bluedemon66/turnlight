@@ -34,20 +34,20 @@ func _run() -> void:
 	_key(KEY_A)
 	_key(KEY_A)
 	await _frames(2)
-	if not _check(hint.text == "卡住了", "a refused turn says 卡住了"):
+	if not _check(hint.text == "光到边了", "a refused move says 光到边了 (迭代 7; 卡住了 is day 7's word)"):
 		return
 	await _wait(1.0)
-	if not _check(hint.text == "卡住了", "still shown after 1 s"):
+	if not _check(hint.text == "光到边了", "still shown after 1 s"):
 		return
 	await _wait(0.7)
-	if not _check(hint.text != "卡住了", "gone after 1.5 s"):
+	if not _check(hint.text != "光到边了", "gone after 1.5 s"):
 		return
 
 	# WASD into the edge gets the same answer (音效修改 1.3): A from A1 goes nowhere.
 	var b3_before: int = (game.call("SoundLog") as Array).count("B3")
 	_key(KEY_A)
 	await _frames(2)
-	if not _check(hint.text == "卡住了" and (game.call("SoundLog") as Array).count("B3") == b3_before + 1 and game.call("LampTargetSlot") == -1, "WASD into the edge says 卡住了 and plays B3"):
+	if not _check(hint.text == "光到边了" and (game.call("SoundLog") as Array).count("B3") == b3_before + 1 and game.call("LampTargetSlot") == -1, "WASD into the edge says 光到边了 and plays B3"):
 		return
 	await _wait(1.6)
 	_key(KEY_D) # return to A1

@@ -148,7 +148,8 @@ public partial class PlantSprite : Node2D
         _motion = _frames != null ? Motion.Frames
             : index == Remains || from == Remains ? Motion.Settle
             : from == Wilted && index != Seed ? Motion.Recover
-            : index == Wilted ? Motion.Wilt
+            // 迭代 9: a seed has no joints to bend (its profile is empty), so a seed that wilts comes up wilted instead.
+            : index == Wilted && from != Seed ? Motion.Wilt
             : from == Seed || index == Seed ? Motion.Emerge
             : Motion.Grow;
         _motionStart = Now;

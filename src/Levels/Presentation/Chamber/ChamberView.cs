@@ -164,6 +164,13 @@ public partial class ChamberView : Node3D
         if (angleToo) _yawGoal = _pitchGoal = 0;
     }
 
+    /// <summary>迭代 9: the title looks a little to one side of the field (at once, both now and as the goal).</summary>
+    public void TitleFocus(Vector2 focus)
+    {
+        _focus = _focusGoal = focus;
+        if (!_show) SetCamera(_normalCamera);
+    }
+
     /// <summary>Jump to the default view at once (tests, a new day in the fixed-camera part).</summary>
     public void ResetCamera()
     {
@@ -283,6 +290,8 @@ public partial class ChamberView : Node3D
     private readonly List<(Vector3 A, Vector3 B)> _struts = new();
 
     public Vector2 BeamCenter { get; private set; }
+    /// <summary>迭代 9: the main beam's long axis on the floor (unit vector).</summary>
+    public Vector2 BeamAxis { get; private set; } = Vector2.Right;
     /// <summary>Centres of the auxiliary beams on the floor (for plant shadows).</summary>
     public IEnumerable<Vector2> AuxCenters => _auxCenters.Take(Math.Max(0, _auxCount));
     public Vector3 EntryPoint { get; private set; }
@@ -653,6 +662,7 @@ public partial class ChamberView : Node3D
         BeamCenter = center;
         BeamHalf = half;
         var axis = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+        BeamAxis = axis;
         // The lamp hangs slightly behind the field, so the shaft leans a little toward the camera.
         var lamp = new Vector3(center.X * .45f, LampHeight * RoomScale, center.Y * .45f - 1.4f * RoomScale);
         var floorCenter = new Vector3(center.X, 0, center.Y);

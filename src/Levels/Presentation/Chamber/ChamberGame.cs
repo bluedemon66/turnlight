@@ -608,6 +608,8 @@ public partial class ChamberGame : Node
     {
         if (number < 1 || number > Days.Length) return;
         LeaveTitle();
+        // 迭代 9: a jump (Ctrl+数字) with the Esc menu open left the old day's menu over the new day, clock held.
+        _pauseMenu.Visible = _settingsPanel.Visible = false;
         if (fresh) _seenFeedback.Clear();
         if (fresh) _game = new LevelSimulation(_config.Rules, Days[number - 1], _config.GridSize, _config.Campaign);
         _game.TakeEvents();
@@ -1629,7 +1631,8 @@ public partial class ChamberGame : Node
                     // 迭代 1: on a crowded field a death was easy to miss; say where, in the hint line.
                     _deathsToday.Add((e.Slot, e.Species ?? ""));
                     if (_fogOn) _fogDeathsToday++;
-                    if (!_guided && e.Slot >= 0 && e.Species != null) Notify($"{Plot(e.Slot)} 的{PlantInfo.Name(_game, e.Species)}死了。");
+                    // 迭代 9: was `!_guided`, which hid it in every normal run; meant 「引导进行中不出」.
+                    if (_step < 0 && e.Slot >= 0 && e.Species != null) Notify($"{Plot(e.Slot)} 的{PlantInfo.Name(_game, e.Species)}死了。");
                     break;
                 case LevelEventKind.RemainsCleared: _sound.Play(Sfx.C6); break;
                 case LevelEventKind.SeedMade: _sound.Play(Sfx.D5); _sound.Play(Sfx.D6); break;

@@ -22,6 +22,9 @@ public partial class ChamberGame
     // Scripted runs (godot -s tests/…) start without the tutorial, the hints and the codex cards, and keep
     // nothing on disk; a test that wants them calls EnableGuideForTest.
     private bool _guided;
+    // 迭代 9: whether save.json / settings.json are read and written. Fixed at start (a normal run), so a test that
+    // calls EnableGuideForTest no longer writes a save into the player's user:// folder.
+    private bool _keepFiles;
     private int _step = -1;                 // the tutorial step, -1 when no tutorial runs
     private bool _stepShown, _asking, _released, _clicked, _lampMoved;
     private double _stepTime, _stepWait, _idle;
@@ -76,6 +79,7 @@ public partial class ChamberGame
         _tutorial = GuideFiles.Tutorial();
         _texts = GuideFiles.Texts();
         _guided = !OS.GetCmdlineArgs().Any(a => a is "-s" or "--script");
+        _keepFiles = _guided;
         _progress = new GuideProgress(_guided);
     }
 
