@@ -91,6 +91,7 @@ public partial class FieldOverlay : Control
         GetTree().CreateTimer(.4).Timeout += () =>
         {
             if (_plants.TryGetValue(slot, out var plant)) ActionFeedback.Bounce(plant, .09f);
+            PlantFaces.Cheer(slot);   // 追加版 拟人化
             if (_sim != null && slot >= 0 && slot < _sim.SlotCount) _feedback.Sparkle(PlantAnchor(slot), _view.CellPixels(slot), 6);
         };
     }
@@ -1092,6 +1093,7 @@ public partial class FieldOverlay : Control
                 _plantLayer.AddChild(view);
             }
             else view!.Name = $"Remains{slot}";
+            if (turning) PlantFaces.Mourn(slot, sim.GridSize);   // 追加版 拟人化: the neighbours turn toward it
             view!.Still = true;
             view.DarkSeed = false;
             view.Show(PlantSprite.Remains, animate: turning);
@@ -1178,6 +1180,8 @@ public partial class FieldOverlay : Control
             Light(sim, view, slot, plant.Column, Giving && !GiftTakes(sim, slot));
             view.Position = _view.Screen(FootCenter(sim, slot, -ChamberView.PitDepth * .55f));
             view.ZIndex = _view.DepthRow(slot);
+            // 追加版 拟人化: from day 7 the plant has a face (PlantFaces); it looks toward the main light.
+            PlantFaces.Tend(view, slot, sim.GridSize, sim.Level.Number, _view.Screen(new Vector3(_view.BeamCenter.X, 0, _view.BeamCenter.Y)));
             if (_pendingBounce.Remove(slot, out float bounce) && plant.Species != SpeciesIds.Bamboo) ActionFeedback.Bounce(view, bounce);
             if (Species == null && plant.Species == SpeciesIds.Bamboo) SyncRig(sim, slot, plant, view, fresh);
             if (sim.Vines[slot] == null) SyncBar(sim, slot, plant, view, lit, fresh);

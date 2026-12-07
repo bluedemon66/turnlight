@@ -142,6 +142,33 @@ public partial class BambooRig : Node2D
         VineReached = false;
     }
 
+    // ---- 追加版 拟人化: where the faces sit (PlantFace reads these; nothing here draws) -------------
+    private Vector2 _faceStalk, _faceVine;
+    private float _faceStalkWidth, _faceVineWidth;
+    private bool _faceStalkOk, _faceVineOk;
+
+    public bool IsColumn => _column;
+    public bool IsWilted => _wilted;
+    public bool VineIsWilted => _vineWilted;
+    /// <summary>A pane is breaking right now (every plant looks up).</summary>
+    public bool Breaking => Now - _breakAt < BreakSeconds;
+
+    /// <summary>The middle of the face in the host's drawing space and the width it may take: on the stalk (the second
+    /// internode from the ground) or on the vine's searching tip. False when that part is not drawn.</summary>
+    public bool FaceAnchor(bool vine, out Vector2 at, out float width)
+    {
+        at = vine ? _faceVine : _faceStalk;
+        width = vine ? _faceVineWidth : _faceStalkWidth;
+        if (!(vine ? _faceVineOk && HasVine : _faceStalkOk) || !Ok(at) || !float.IsFinite(width)) return false;
+        if (ShaderSway && float.IsFinite(_topPixelsPerUnit))
+        {
+            // The same sideways move bamboo_rig.gdshader gives the vertices at this height.
+            float k = Mathf.Clamp((_footScreenY - at.Y) / Mathf.Max(_footScreenY - _topScreenY, 1), 0, 1.3f);
+            at.X += SwayAt(Now) * _topPixelsPerUnit * Mathf.Pow(k, 1.6f);
+        }
+        return true;
+    }
+
     // ---- Ending shots ---------------------------------------------------------------------------
 
     /// <summary>藤缠住了灯: the camera follows the vine up to the lamp (t 0–1 over the story step).</summary>
@@ -470,6 +497,15 @@ public partial class BambooRig : Node2D
         else if (_strainNow > .01f) DrawCracks(new Vector3(_foot.X, GlassY, _foot.Z), _strainNow, 1.15f);
         _noSway = false;
 
+        // 追加版 拟人化: the stalk's face sits in the middle of the second internode from the ground.
+        {
+            float fy = Mathf.Min(Mathf.Min(node * 1.5f, g * .24f), _topY * .7f);
+            var fp = Axis(fy);
+            _faceStalk = S(fp);
+            _faceStalkWidth = Radius(fy, g) * 2 * PixelsPerUnit(fp);
+            _faceStalkOk = _topY > node * .9f && _nearFade > .6f && _sink < .05f;
+            _faceVineOk = false;
+        }
         _back.Clear();
         _front.Clear();
         long q = PerfProbe.Start();
@@ -1478,6 +1514,9 @@ public partial class BambooRig : Node2D
         // The searching tip: a hooked curl.
         var tipPoint = pts[^1].P;
         var tipOut = pts[^1].Out;
+        _faceVine = S(tipPoint + tipOut * VineWidth * .5f);   // 追加版 拟人化
+        _faceVineWidth = Mathf.Max(VineWidth * 3 * PixelsPerUnit(tipPoint), 13f);
+        _faceVineOk = _vineAlpha > .9f && _nearFade > .6f && _sink < .05f && _vine.Index != PlantSprite.Wilted;
         _front.Add((2, () => Tendril(tipPoint, tipOut + Vector3.Up, 1, env)));
     }
 

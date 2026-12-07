@@ -767,3 +767,29 @@
   - `ChamberGame.cs:743` `OS.IsDebugBuild()`：只包着调试键（Ctrl+数字跳天、F1 重开引导、F3 换美术）。`--export-release` 的打包版里这几个键**不能用**，正常流程不依赖它们。没有 `OS.HasFeature("editor")`。`-- --day=N` 是读命令行参数，不受影响。
   - user 目录名「一线光束」、窗口 1280×720、主场景 `scenes/ChamberLevels.tscn` 没改。
 - 测试（改后编译 0 错误）：smoke、ui_v2、campaign_days、tutorial、shell_iterate08（`--fixed-fps 60`）、field_species、sound_days 都过；real_flow 带窗口两段（同一个 `FLOW_OUT`）都 `RESULT OK`（125 秒 + 309 秒），跑后删了 user:// 里它写的 save / settings / guide，override.cfg 用完即删。
+
+## 追加版：植物拟人化（12-07 晚，美术方案对话）
+
+落雪追加：第二阶段之后植物要有简单的拟人化特征，参考《植物大战僵尸》。总策划看过方向稿后定：偏向「看得见」，眼睛放大，加身体语言，铺到六种。
+
+- 做了什么
+  - 第 7 天起每株植物有一张脸：两只墨色实心眼加高光，会眨眼、朝主光看、偶尔左右瞄。四种眼态：睁眼（平常）、垂眼（暗处或饿着）、弯眼笑加小嘴（收到花苞）、闭眼（枯萎；破顶后的竹柱平时打盹）。第 1–6 天没有脸。
+  - 脸是 PlantSprite 的子节点（`PlantFace.cs`），不动植物原图、不走植物着色器；位置标在 `art/plants/faces.json`（原图像素坐标，按阶段：normal / mother / wilted），跟着呼吸和摆动走。
+  - 阳光花、三色堇、灯笼草、蕨标了三个阶段；窜天竹的脸在离地第二节，菩提藤的脸在藤梢，位置由 `BambooRig.FaceAnchor` 给（只加了读位置的接口，没动结尾那几段）。
+  - 三色堇：只有最上面那朵有脸，眼睛在深色斑上方的浅色花瓣上，眼下垫一圈浅色；高兴时不另画嘴，深色斑上缘亮一道弯弧。三形共用一套位置。
+  - 远处看不清的问题：眼睛在屏幕上不小于 9.5 像素，镜头远时相对植物放大（最多 1.7 倍，竹上 1.25 倍）。
+  - 身体语言（`PlantSprite` 的 Droop / Hop / Unfurl / Nod / Mourn，只作用在静止画面的行映射上，幅度小）：收到花苞时整株往上弹一下再落回（0.3 秒）；暗处花头下垂、微缩；被光照到的那一刻舒展一下；说话时点头；邻格同伴死去时朝那边偏头再低下。竹和藤由骨架画，没有这些。
+  - 事件：`FieldOverlay.TookBud` → `PlantFaces.Cheer`；植株变成残骸 → `PlantFaces.Mourn`（周围八格）；玻璃破的那几秒和藤缠上灯的 4 秒，所有脸抬头（`PlantFaces.LookUp`）。`PlantFaces.Wide(秒)` 留给结尾用（竹柱也睁眼），还没人调。
+  - 第 7 天演出的接口 `PlantAwakening.cs`：`Asleep()` 藏起所有脸（120 秒后自动失效），`Awaken(起点格, 每圈秒数)` 一圈圈睁眼，`Speak(格, 秒数)` 张嘴加点头。
+- 开关和退回
+  - `data/camera-levels.json` 的 `interface.plantFaces`（false = 完全没有脸和身体语言）、`interface.plantFacesFromDay`（7）。
+  - 环境变量 `PLANT_FACES=0/1` 盖过开关；拍图用 `PLANT_FACES_FORCE=normal/dark/happy/shut/asleep`、`PLANT_FACES_WATCH=1`（每次同步重读）。
+  - 改某株脸的位置和大小只改 `faces.json`；删掉某个阶段的条目，那个阶段就没有脸。
+- 帧率（第 12 天，medium，`tests/perf_dawn.gd`，每遍 5 轮取中位；开和关交替各三遍，机器是 HD 5500）
+  - default：关 26.7 / 26.3 / 27.2，开 21.9 / 29.9 / 25.9。dawn：关 24.6 / 25.8 / 25.4，开 21.3 / 25.2 / 25.7。
+  - 关的第三遍跑的时候有别的 Godot 在跑（4 个进程），不算干净。开的三遍里有一遍低到 21–22，另两遍和关的持平或更高；改成隔帧重画之前也出现过一遍 21.7。结论：多数时候看不出差别，但不能排除有时掉 4 帧上下，原因没查清。
+- 检查
+  - 编译 0 错误；smoke、ui_v2（`--fixed-fps 60`）通过。别的测试没重跑。
+  - 看过的图：第 9 天四态（默认镜头原尺寸和局部放大）、第 9 / 12 天 default 和 dawn 默认镜头、推近的六种、弹跳连续 8 帧（第 2 帧花头抬高后落回）。
+  - 没验证：偏头低头（邻格死亡）、被照到时舒展、说话点头没有单独拍图，只读过代码；第 7 天演出里的睡 / 醒要等演出提交后一起看；三色堇绿色形（蒲公英头）没在实景里拍到；枯萎植株在暗处闭眼几乎看不见；藤梢的眼睛悬在卷须旁边，没有「头」。
+- 图：`docs/ui-mockup/iterate/final2/拟人化/`（`铺开_四态对比_默认镜头原尺寸.png`、`铺开_四态对比_默认镜头局部放大2倍.png`、`铺开_默认镜头原尺寸_第9天和第12天.png`、`铺开_六种一览_推近.png`，其余是原图）。拍图脚本 `tests/capture_faces.gd`（before / after / states / hop / final）。

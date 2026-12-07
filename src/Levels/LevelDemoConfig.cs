@@ -63,7 +63,10 @@ public sealed record InterfaceSettings(
     // glint of the chamber's light on the panes, a leaf drifting down the side now and then (DawnLeaves).
     bool DawnDrops = true,
     bool DawnGlint = true,
-    bool DawnLeaves = true)
+    bool DawnLeaves = true,
+    // 追加版 (12-07) 拟人化 (PlantFaces): from PlantFacesFromDay on the plants have faces; false = none at all.
+    bool PlantFaces = true,
+    int PlantFacesFromDay = 7)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).

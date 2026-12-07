@@ -261,9 +261,11 @@ public partial class PlantSprite : Node2D
         }
         // 迭代 5 (medium, low): a plant that is only breathing (period 3.8 s, a pixel or two) is redrawn every other
         // frame, the plants taking turns; any change of picture, size or stage motion still redraws at once.
+        bool body = BodyMoving;
+        _droopNow = Mathf.MoveToward(Lerp(_droopNow, Droop, 1 - Mathf.Exp(-3.5f * (float)delta)), Droop, .05f * (float)delta);
         var look = (Index, Buds, Nodes, AerialRoots, PixelScale, Stretch, Still, RigDraws);
         int every = GraphicsQuality.PlantBreathInterval;
-        if (_motion != Motion.None || every <= 1 || look != _drawnLook || (Engine.GetProcessFrames() + (ulong)_breathStagger) % (ulong)every == 0)
+        if (_motion != Motion.None || body || every <= 1 || look != _drawnLook || (Engine.GetProcessFrames() + (ulong)_breathStagger) % (ulong)every == 0)
         {
             _drawnLook = look;
             QueueRedraw();
@@ -302,6 +304,85 @@ public partial class PlantSprite : Node2D
         for (int i = 0; i < Buds; i++)
             places[i] = GetGlobalTransformWithCanvas() * new Vector2((i - 1) * unit * .16f, -stem * .62f - unit * .09f);
         return (places, unit * .18f);
+    }
+
+    // ---- 追加版 拟人化: body language (driven by PlantFace; all of it small, on top of the breathing) ----------
+    private float _droopNow, _mournSide;
+    private double _hopAt = -1e9, _unfurlAt = -1e9, _nodUntil = -1e9, _mournAt = -1e9;
+    private const float HopMs = 300, UnfurlMs = 650, MournMs = 2600;
+
+    /// <summary>In the dark: the head hangs a little and draws in (0–1, eased).</summary>
+    public float Droop { get; set; }
+    /// <summary>A small spring upward and back (a bud received): 0.3 s.</summary>
+    public void Hop() => _hopAt = Now;
+    /// <summary>The moment light reaches it: it opens out for a moment.</summary>
+    public void Unfurl() => _unfurlAt = Now;
+    /// <summary>It nods along while it talks.</summary>
+    public void Nod(float seconds) => _nodUntil = Now + seconds * 1000;
+    /// <summary>A neighbour died on that side (-1 left, 1 right): the head turns that way, then hangs.</summary>
+    public void Mourn(float side) { _mournSide = side; _mournAt = Now; }
+
+    public bool BodyMoving => Mathf.Abs(_droopNow - Droop) > .004f || Now - _hopAt < HopMs || Now - _unfurlAt < UnfurlMs
+        || Now < _nodUntil || Now - _mournAt < MournMs;
+
+    /// <summary>How the body language changes a row: taller / wider factors and a sideways lean in source pixels,
+    /// all growing toward the top (<paramref name="bend"/> 0 at the root, 1 at the top).</summary>
+    private (float Tall, float Wide, float Lean) Body(float bend)
+    {
+        if (Index < Normal || Index > Mother) return (1, 1, 0);
+        float top = bend * bend, tall = 1, wide = 1, lean = 0;
+        float droop = _droopNow;
+        float mourn = (float)((Now - _mournAt) / MournMs);
+        if (mourn is >= 0 and < 1)
+        {
+            float turn = Smooth(mourn / .18f) * (1 - Smooth((mourn - .45f) / .4f));
+            lean += _mournSide * turn * 16 * top;
+            droop = Mathf.Max(droop, Smooth((mourn - .2f) / .25f) * (1 - Smooth((mourn - .75f) / .25f)));
+        }
+        tall *= 1 - .075f * droop * bend;
+        wide *= 1 - .05f * droop * top;
+        float hop = (float)((Now - _hopAt) / HopMs);
+        if (hop is >= 0 and < 1)
+        {
+            float c = Mathf.Sin(hop * Mathf.Pi);
+            tall *= 1 + .085f * c;
+            wide *= 1 - .03f * c;
+        }
+        float unfurl = (float)((Now - _unfurlAt) / UnfurlMs);
+        if (unfurl is >= 0 and < 1)
+        {
+            float c = Mathf.Sin(unfurl * Mathf.Pi) * (1 - unfurl * .5f);
+            tall *= 1 + .05f * c * bend;
+            wide *= 1 + .06f * c * top;
+        }
+        if (Now < _nodUntil) tall *= 1 - .04f * (.5f + .5f * Mathf.Sin((float)(Now / 1000.0) * Mathf.Tau * 2.3f)) * top;
+        return (tall, wide, lean);
+    }
+
+    /// <summary>
+    /// 追加版 (PlantFaces): where a point of the resting picture (pixels of the stage's own image) sits now, in this
+    /// node's coordinates, with the breathing and the sway on it, and the size of one source pixel. False while the
+    /// plant is in a stage motion, is a seed, seedling or remains, or is drawn by a rig — then it has no face.
+    /// </summary>
+    public bool SourcePoint(Vector2 source, out Vector2 at, out float unit)
+    {
+        at = default;
+        unit = 0;
+        if (RigDraws || Finished || !Visible || Index < Normal || Index > Wilted || (_motion != Motion.None && Progress < 1)) return false;
+        var joints = Profiles[Index];
+        if (joints.Length == 0) return false;
+        float seconds = (float)(Now / 1000.0) + Phase, rootY = joints[0].Y;
+        var (cx, rise, rowScale) = SampleRow(joints, SpriteRows(Index, null), source.Y);
+        float sourceX = SampleRow(joints, SourceRows(Index), source.Y).X;
+        float response = Still ? 0 : Breathing[Index] * Smooth((float)((Now - _calmStart) / CalmMs));
+        float breath = Mathf.Sin(seconds * Mathf.Tau / BreathPeriod), sway = Mathf.Sin(seconds * Mathf.Tau / SwayPeriod - .72f);
+        float bend = Clamp(rise / rootY), wind = bend * bend * response;
+        float wobble = wind * (sway * 10 + Mathf.Sin(seconds * 2 - rise / rootY * 2) * 2.1f);
+        var body = Body(bend);
+        float widen = rowScale * (1 + breath * .012f * wind) * body.Wide;
+        unit = PixelScale * widen;
+        at = new Vector2((cx + wobble + body.Lean + (source.X - sourceX) * widen) * PixelScale, -rise * (1 + .025f * breath * bend * response) * body.Tall * PixelScale * Stretch);
+        return true;
     }
 
     private float DrawPart(string name, Vector2 foot, float height)
@@ -524,10 +605,11 @@ public partial class PlantSprite : Node2D
             float bend = Clamp(rise / rootY);
             float wind = bend * bend * response;
             float wobble = wind * (sway * 10 + Mathf.Sin(seconds * 2 - rise / rootY * 2) * 2.1f);
-            float widen = rowScale * (1 + breath * .012f * wind);
-            float y = -rise * (1 + .025f * breath * bend * response) * s * Stretch;
+            var body = pose == null ? Body(bend) : (Tall: 1f, Wide: 1f, Lean: 0f);   // 追加版 拟人化: only the resting picture
+            float widen = rowScale * (1 + breath * .012f * wind) * body.Wide;
+            float y = -rise * (1 + .025f * breath * bend * response) * body.Tall * s * Stretch;
             float fold = index == Mother && _species.SideFold ? branchFold * Smooth((rootY - row) / 145) : 0;
-            return ((cx + wobble - sourceX * widen) * s, s * widen, y, fold);
+            return ((cx + wobble + body.Lean - sourceX * widen) * s, s * widen, y, fold);
         }
 
         const float outer = 160;   // the mother's side lanterns live in the outer 160 columns
