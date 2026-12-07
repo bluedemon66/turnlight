@@ -143,6 +143,7 @@ public static class ChamberStyle
 
     public static Label Text(string name, string text, int size, Color color, Font? font = null)
     {
+        UiFinish.Ensure();
         var label = new Label { Name = name, Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
         label.AddThemeFontOverride("font", font ?? Serif);
         label.AddThemeFontSizeOverride("font_size", size);
@@ -156,6 +157,7 @@ public static class ChamberStyle
 
     public static Button Button(string name, string text, int size = BodySize, bool primary = false)
     {
+        UiFinish.Ensure();
         var button = new Button { Name = name, Text = text, FocusMode = Control.FocusModeEnum.None };
         button.AddThemeFontOverride("font", Serif);
         button.AddThemeFontSizeOverride("font_size", size);
@@ -182,26 +184,40 @@ public static class ChamberStyle
         button.AddThemeColorOverride("font_hover_color", primary ? Current.Ink : Godot.Colors.White);
         button.AddThemeColorOverride("font_pressed_color", primary ? Current.Ink : Gold);
         button.AddThemeColorOverride("font_disabled_color", Muted with { A = .5f });
-        button.AddThemeStyleboxOverride("normal", Box(primary ? Gold : Panel, Gold));
-        button.AddThemeStyleboxOverride("hover", Box(primary ? Gold.Lightened(.15f) : Current.HoverFill, Gold.Lightened(.2f)));
+        // UI 质感: the plain button's frame is quiet and its corners carry the gold (UiFinish draws them).
+        button.AddThemeStyleboxOverride("normal", Box(primary ? Gold : Panel, UiFinish.Enabled && !primary ? Gold with { A = .42f } : Gold));
+        button.AddThemeStyleboxOverride("hover", Box(primary ? Gold.Lightened(.15f) : Current.HoverFill, UiFinish.Enabled && !primary ? Gold with { A = .42f } : Gold.Lightened(.2f)));
         button.AddThemeStyleboxOverride("pressed", Box(primary ? Gold.Darkened(.1f) : Current.PressFill, Gold));
         button.AddThemeStyleboxOverride("disabled", Box(Panel with { A = .4f }, GoldDim with { A = .25f }));
         button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
     }
 
-    public static StyleBoxFlat Box(Color fill, Color border, int width = 1) => new()
+    public static StyleBoxFlat Box(Color fill, Color border, int width = 1)
     {
-        BgColor = fill,
-        BorderColor = border,
-        BorderWidthLeft = width, BorderWidthTop = width, BorderWidthRight = width, BorderWidthBottom = width,
-        CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2, CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2,
-        ContentMarginLeft = PadX, ContentMarginRight = PadX, ContentMarginTop = PadY, ContentMarginBottom = PadY,
-    };
+        UiFinish.Ensure();
+        var box = new StyleBoxFlat
+        {
+            BgColor = fill,
+            BorderColor = border,
+            BorderWidthLeft = width, BorderWidthTop = width, BorderWidthRight = width, BorderWidthBottom = width,
+            CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2, CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2,
+            ContentMarginLeft = PadX, ContentMarginRight = PadX, ContentMarginTop = PadY, ContentMarginBottom = PadY,
+        };
+        return box;
+    }
 
     /// <summary>迭代 6: the frame of a panel (info card, guide box, journal, codex card): Box with the panel padding.</summary>
     public static StyleBoxFlat PanelBox(Color fill, Color border, int width = 1)
     {
         var box = Box(fill, border, width);
+        if (UiFinish.Enabled && fill.A > .3f)
+        {
+            // UI 质感: a soft shadow under the panels, so they sit above the picture instead of in it. Buttons go
+            // without: several are restyled every frame, and on the HD 5500 their shadows cost about 2 frames a second.
+            box.ShadowColor = new Color(0, 0, 0, .36f * fill.A);
+            box.ShadowSize = 6;
+            box.ShadowOffset = new Vector2(0, 2);
+        }
         box.ContentMarginLeft = box.ContentMarginRight = PanelPadX;
         box.ContentMarginTop = box.ContentMarginBottom = PanelPadY;
         return box;
@@ -228,7 +244,17 @@ public partial class MeterBar : Control
     {
         var r = new Rect2(Vector2.Zero, Size);
         DrawRect(r, ChamberStyle.Track);
-        DrawRect(new Rect2(Vector2.Zero, new Vector2(Size.X * Mathf.Clamp(Value, 0, 1), Size.Y)), Fill ?? ChamberStyle.Gold);
+        float filled = Size.X * Mathf.Clamp(Value, 0, 1);
+        var fill = Fill ?? ChamberStyle.Gold;
+        DrawRect(new Rect2(Vector2.Zero, new Vector2(filled, Size.Y)), fill);
+        if (UiFinish.Enabled && Size.Y >= 3)
+        {
+            // UI 质感: the track is sunk (dark along its top), the fill is lit along its top and bright at its head.
+            DrawRect(new Rect2(filled, 0, Size.X - filled, Mathf.Max(1, Size.Y * .4f)), new Color(0, 0, 0, .35f));
+            DrawRect(new Rect2(0, 0, filled, Mathf.Max(1, Size.Y * .34f)), new Color(1, 1, 1, .28f));
+            DrawRect(new Rect2(0, Size.Y * .7f, filled, Size.Y * .3f), new Color(0, 0, 0, .2f));
+            if (filled > 3) DrawRect(new Rect2(filled - 2, -1, 2, Size.Y + 2), fill.Lightened(.45f));
+        }
         DrawRect(r, ChamberStyle.GoldDim, false, 1);
         if (Mark >= 0)
         {

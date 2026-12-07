@@ -55,7 +55,10 @@ public sealed record InterfaceSettings(
     // 迭代 10: 画面方案 (ChamberLook): default / paper / dawn / feed. Default is the picture as it was.
     string Look = "default",
     // 迭代 13: the day's optional tasks shown under the goal at the top right while the day is played (TaskLines).
-    bool TaskLine = true)
+    bool TaskLine = true,
+    // 12-07 UI 质感 (UiFinish): the finish over buttons and panels — sheen, corner ticks, eased hover and press,
+    // soft shadows. false gives the flat boxes back.
+    bool UiFinish = true)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).

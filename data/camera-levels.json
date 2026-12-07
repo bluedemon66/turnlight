@@ -36,6 +36,7 @@
     "budDarkRelief": 60
   },
   "interface": {
+    "uiFinish": true,
     "hoursPerDay": 24,
     "cardHoverGraceSeconds": 0.6,
     "autoCardsForLitPlants": false,
