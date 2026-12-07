@@ -47,7 +47,8 @@ public sealed class GameSettings
         Music = Math.Clamp(float.IsFinite(Music) ? Music : .8f, 0, 1);
         Effects = Math.Clamp(float.IsFinite(Effects) ? Effects : .9f, 0, 1);
         if (Quality is not ("auto" or "high" or "medium" or "low")) Quality = "auto";
-        if (Look is not ("" or "default" or "paper" or "dawn" or "feed")) Look = "";
+        if (Look is "paper" or "feed") Look = "default";   // 最终版: put away from the settings on 12-07; back to 默认
+        if (Look is not ("" or "default" or "dawn")) Look = "";
         return this;
     }
 }

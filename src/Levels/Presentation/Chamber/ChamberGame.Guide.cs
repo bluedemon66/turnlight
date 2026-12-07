@@ -26,7 +26,7 @@ public partial class ChamberGame
     // calls EnableGuideForTest no longer writes a save into the player's user:// folder.
     private bool _keepFiles;
     private int _step = -1;                 // the tutorial step, -1 when no tutorial runs
-    private bool _stepShown, _asking, _released, _clicked, _lampMoved;
+    private bool _stepShown, _asking, _released, _clicked, _lampMoved, _lampTurned;
     private double _stepTime, _stepWait, _idle;
     private int _tracked = -1, _planted, _harvests, _sownOwn;
     private bool _tutorialRan, _goalLine, _resultSignalled, _lampOfferSeen;
@@ -288,6 +288,14 @@ public partial class ChamberGame
         _lampMoved = _released = true;
     }
 
+    /// <summary>最终版 (引导 BQ): the main light turned (Q / E) while a step showed.</summary>
+    private void GuideLampTurned()
+    {
+        _idle = 0;
+        if (!TutorialBlocking) return;
+        _lampTurned = _released = true;
+    }
+
     private void NextStep(string? id)
     {
         int next = id == null ? _step + 1 : Array.FindIndex(_tutorial.Steps, s => s.Id == id);
@@ -324,7 +332,7 @@ public partial class ChamberGame
             if (!ready) return;
             _stepShown = true;
             _stepTime = _idle = 0;
-            _released = _clicked = _lampMoved = _asking = false;
+            _released = _clicked = _lampMoved = _lampTurned = _asking = false;
             if (step.ResetSpeed) _speedIndex = 1;
             if (step.Advance is not ("planted" or "sownOwn")) _sowing = false;
             _shoveling = _picking = false;
@@ -348,6 +356,7 @@ public partial class ChamberGame
             "sowing" => _sowing,
             "planted" => _planted >= step.Count || SowableSeeds == 0,
             "lamp" => _lampMoved,
+            "turn" => _lampTurned,
             "darkness" => (_tracked = Array.FindIndex(_game.Slots.ToArray(), p => p is { } plant && plant.Darkness >= step.Darkness)) >= 0,
             "lit" => gone || (_released && Lit(_tracked)),
             "card" => gone || _open.Contains(_tracked),
@@ -411,6 +420,16 @@ public partial class ChamberGame
             case "pause": yield return Quad(_pause.GetGlobalRect().Grow(5)); break;
             case "speed": yield return Quad(_speed.GetGlobalRect().Grow(5)); break;
             case "journalTab": yield return Quad(_journalTab.GetGlobalRect().Grow(5)); break;
+            case "tasks":   // 最终版 (引导 C4): the day's task lines at the top right, as wide as their longest line
+                if (_tasks.Visible && _tasks.GetChildCount() > 0)
+                {
+                    float w = _tasks.GetChildren().OfType<Label>().Max(l => ChamberStyle.Serif.GetStringSize(l.Text, HorizontalAlignment.Left, -1, ChamberStyle.SmallSize).X);
+                    var r = _tasks.GetGlobalRect();
+                    float h = _tasks.GetChildCount() * TaskLines.RowHeight;
+                    yield return Quad(new Rect2(r.End.X - w - 8, r.Position.Y - 3, w + 16, h + 6));
+                }
+                else yield return Quad(_journalTab.GetGlobalRect().Grow(5));
+                break;
             case "litEmpty":
                 for (int i = 0; i < _game.SlotCount; i++)
                     if (_game.IsPitEmpty(i) && _game.IsLit(i)) yield return _view.PitOutline(i, .04f);

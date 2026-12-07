@@ -101,6 +101,16 @@ public partial class ChamberGame : Node
     private int Selected => _pinned.Count > 0 ? _pinned[^1] : -1;
     private bool TimeRuns => _game.Status == LevelRunStatus.Playing && !_readyToStart && !_paused && !_story.Running && !TutorialHolding && !ShellHolds;
     private bool Experiment => _game.Level.Phase == LevelPhases.Experiment;
+    /// <summary>
+    /// 最终版 (12-07): what an optional reward line is called. 第 1～6 天 the researcher's 「任务」; from day 7 nobody hands out
+    /// tasks any more (落雪：第 6 天起不再发奖励点), so the plants' own 「约定」 (journal head, top-right line, result card).
+    /// </summary>
+    private string TaskLabel => Experiment ? "任务" : "约定";
+    /// <summary>
+    /// 最终版 (声音 12 天版): the music stage of the day. Day 7 opens with the lamp still turning: stage one keeps playing
+    /// through 「灯慢慢停住了」「信号中断」, falls silent on the black screen, and stage two comes in with day 7 itself.
+    /// </summary>
+    private int MusicStage => _game.TurningActive ? 1 : SoundDirector.StageOf(_game.Level);
 
     // ---- For scripted checks (tests/*.gd) ------------------------------------------------------
 
@@ -135,6 +145,10 @@ public partial class ChamberGame : Node
     public string StatusForTest() => _game.Status.ToString();
     public int PointsForTest() => _game.RewardPoints;
     public string[] EventLog() => _eventLog.ToArray();
+    public void ClearEventLogForTest() => _eventLog.Clear();
+    /// <summary>Tests only (sound_days): how many of the day's 任务 / 约定 hold now.</summary>
+    public int TasksMetForTest() => _game.Level.Rewards?.Tasks.Count(t => Conditions.Holds(t, _game)) ?? 0;
+    public string PauseTooltipForTest() => _pause.TooltipText;
     public string StoryCaptionForTest() => _story.Caption;
     public bool StoryRunningForTest() => _story.Running;
     public void SkipStoryForTest() { if (_story.Running) _story.Skip(); }
@@ -267,7 +281,7 @@ public partial class ChamberGame : Node
         _story = new StoryScene();
         root.AddChild(_story);
         ResetInterface();
-        _sound.SetStage(SoundDirector.StageOf(_game.Level));
+        _sound.SetStage(MusicStage);
 
         BuildShell();
         bool direct = false;
@@ -295,6 +309,7 @@ public partial class ChamberGame : Node
         _goal = Add(root, ChamberStyle.Text("Goal", "", 16, ChamberStyle.Cream with { A = .85f }), right - 420, 98, 420, 22);
         _goal.HorizontalAlignment = HorizontalAlignment.Right;
         _tasks = Add(root, new TaskLines(), right - 420, 120, 420, 0);
+        _tasks.LineLost += () => _sound.Play(Sfx.M2);   // 最终版: the very light pencil stroke of a lost 任务 / 约定
         _points = Add(root, ChamberStyle.Text("Points", "", 15, ChamberStyle.Muted), right - 420, 120, 420, 22);
         _points.HorizontalAlignment = HorizontalAlignment.Right;
 
@@ -541,6 +556,8 @@ public partial class ChamberGame : Node
         _journal.Visible = false;
         _beamPlaced = false;
         UpdateBeam(0);
+        // 最终版: out of the last result first, so the day's own sounds (K1 below) are not held back as result-only.
+        _sound.Resume();
         _sound.SetPaused(false);
         _sound.SetLoop(Sfx.G2, false);
         _sound.Experiment = Experiment;
@@ -580,7 +597,7 @@ public partial class ChamberGame : Node
         ResetInterface();
         _view.Arrive(Ui.CameraArriveSeconds, Ui.CameraArriveZoom);   // each new day opens near and eases out to the whole field
         _sound.Resume();
-        _sound.SetStage(SoundDirector.StageOf(_game.Level));
+        _sound.SetStage(MusicStage);
         if (size < _game.GridSize)
         {
             Feedback("扩建", 3, -1);
@@ -622,7 +639,7 @@ public partial class ChamberGame : Node
         _view.ResizeField(_game.GridSize);
         ResetInterface();
         _sound.Resume();
-        _sound.SetStage(SoundDirector.StageOf(_game.Level));
+        _sound.SetStage(MusicStage);
         if (announce && _messageTime <= 0) Notify($"跳到第 {number} 天");
         ShowMarker();
         SaveDayStart();
@@ -641,7 +658,7 @@ public partial class ChamberGame : Node
         }
         else if (!_game.Level.CanPause)
         {
-            Refuse("从这一天起不能暂停。");
+            Refuse(NoPauseLine);
             return;
         }
         else
@@ -754,7 +771,7 @@ public partial class ChamberGame : Node
         if (control is Key.Q or Key.E)
         {
             if (_selectedLamp != 0 && _game.Level.LampControl) { Notify("副光只能移动"); return; }
-            if (_game.TryRotateLamp(control == Key.E ? 1 : -1)) { _sound.Play(Sfx.B2); Feedback("转灯", 1, LampFeedbackSlot()); GuideLampMoved(); }
+            if (_game.TryRotateLamp(control == Key.E ? 1 : -1)) { _sound.Play(Sfx.B2); Feedback("转灯", 1, LampFeedbackSlot()); GuideLampTurned(); }
             else if (_game.Level.LampControl) LampRefused(0, 0, control == Key.E ? 1 : -1);
         }
         else
@@ -1234,6 +1251,8 @@ public partial class ChamberGame : Node
         _restart.Disabled = _game.TurningActive;
         _pause.Text = _game.TurningActive ? "暂停" : _readyToStart ? "开始" : _paused ? "继续" : "暂停";
         _pause.Disabled = over || _game.TurningActive || (!_readyToStart && !level.CanPause);
+        // 最终版: from day 7 the button is greyed while the clock runs; hovering it says what the Esc menu says.
+        _pause.TooltipText = !over && !_game.TurningActive && !_readyToStart && !level.CanPause ? NoPauseLine : "";
         _speed.Disabled = over || _game.TurningActive;
         _speed.Text = $"{(_game.TurningActive ? level.TurningSpeed : Speeds[_speedIndex]):0.#}×";
         _points.Text = Experiment || _game.RewardPoints > 0 ? $"奖励点 {_game.RewardPoints}" : "";
@@ -1324,7 +1343,7 @@ public partial class ChamberGame : Node
     private void RefreshTasks(bool over)
     {
         var tasks = Ui.TaskLine ? _game.Level.Rewards?.Tasks ?? Enumerable.Empty<ConditionDefinition>() : Enumerable.Empty<ConditionDefinition>();
-        var rows = tasks.Select(t => ($"任务　{t.Text ?? Conditions.Describe(t, _game)}　+{t.Points} 点", Conditions.Lost(t, _game))).ToList();
+        var rows = tasks.Select(t => ($"{TaskLabel}　{t.Text ?? Conditions.Describe(t, _game)}　+{t.Points} 点", Conditions.Lost(t, _game))).ToList();
         float height = _tasks.Show($"{_game.Level.Number}", rows, !over);
         // Right under the bar there is no goal line on a 生机 day: keep the tasks a little off the bar.
         float top = _goal.Text.Length > 0 ? _goal.Position.Y + _goal.Size.Y + 2 : _goal.Position.Y + 5;
@@ -1386,7 +1405,7 @@ public partial class ChamberGame : Node
         var carried = _game.Campaign.CarrySeeds.Where(id => _game.SeedCount(id) > 0).Select(id => $"{PlantInfo.SeedName(_game, id)} ×{_game.SeedCount(id)}").ToList();
         if (carried.Count > 0) lines.Add($"带来的种子　{string.Join("、", carried)}");
         foreach (var task in level.Rewards?.Tasks ?? Enumerable.Empty<ConditionDefinition>())
-            lines.Add($"任务　{task.Text}　+{task.Points} 点");
+            lines.Add($"{TaskLabel}　{task.Text}　+{task.Points} 点");
         if (level.Fog.Count > 0)
             lines.Add("雾气释放时间　" + string.Join(" / ", level.Fog.Select(f => f.Every is { } e ? $"{f.AtHour:00}:00 起每 {e:0} 秒一次" : $"{f.AtHour:00}:00")));
         lines.AddRange(text.Head);
@@ -1480,7 +1499,7 @@ public partial class ChamberGame : Node
             foreach (var t in _game.Level.Rewards?.Tasks ?? Enumerable.Empty<ConditionDefinition>())
             {
                 bool met = Conditions.Holds(t, _game);
-                LedgerRow(_resultLedger, (met ? "✓ " : "— ") + t.Text, met ? $"+{t.Points}" : "+0",
+                LedgerRow(_resultLedger, (met ? "✓ " : "— ") + (Experiment ? "" : TaskLabel + "　") + t.Text, met ? $"+{t.Points}" : "+0",
                     met ? ChamberStyle.Cream : ChamberStyle.Muted, met ? ChamberStyle.Gold : ChamberStyle.Muted);
             }
             var left = _game.Campaign.SeedsPerPoint.Where(rate => _game.SeedCount(rate.Key) > 0)
@@ -1706,12 +1725,14 @@ public partial class ChamberGame : Node
                     _sound.Play(Sfx.C6);
                     if (!_guided) Notify($"场地种满、标记格被占：{Plot(e.Slot)} 的{PlantInfo.Name(_game, e.Species!)}{(e.Value == 1 ? "残骸" : "")}被清走了，把标记格上的搬过去。");
                     break;
-                case LevelEventKind.FormTurned: PansyTurned?.Invoke(e.Slot, (PansyForm)e.Extra, (PansyForm)e.Value); break;
+                case LevelEventKind.FormTurned: _sound.Play(Sfx.M1); PansyTurned?.Invoke(e.Slot, (PansyForm)e.Extra, (PansyForm)e.Value); break;
                 case LevelEventKind.MutantSeedMade:
+                    _sound.Play(Sfx.M4);
                     _overlay.ShowMutantSeed(e.Slot, _seeds.GlobalPosition + new Vector2(24, _seeds.Size.Y * .5f));
                     MutantSeedMade?.Invoke(e.Slot, e.Value);
                     break;
                 case LevelEventKind.BudsBecameSeeds:
+                    _sound.Play(Sfx.M4);
                     _overlay.ShowBudSeeds(e.Slot);
                     BudsBecameSeeds?.Invoke(e.Slot, e.Extra, e.Value);
                     break;
@@ -1744,8 +1765,19 @@ public partial class ChamberGame : Node
         if (last) { Ending(); return; }
         if (nextPhase == LevelPhases.Pull && _game.Level.Phase != LevelPhases.Pull) { FirstSightOfLamp(); return; }
         if (Days[day].TurningSpeed > 0) { ExperimentDone(); return; }
+        WonSound();
+    }
+
+    /// <summary>
+    /// The result of a won day: E5, then (最终版) one small bell for each 任务 / 约定 met, on the card itself.
+    /// </summary>
+    private void WonSound()
+    {
         _sound.Play(Sfx.E5);
         _sound.Settle();
+        int met = _game.Level.Rewards?.Tasks.Count(t => Conditions.Holds(t, _game)) ?? 0;
+        for (int i = 0; i < met; i++)
+            GetTree().CreateTimer(.7 + .28 * i).Timeout += () => { if (_game.Status == LevelRunStatus.Won) _sound.Play(Sfx.M3); };
     }
 
     /// <summary>第 6 天 24:00：日志「实验成功」，然后正常结算。</summary>
@@ -1760,8 +1792,7 @@ public partial class ChamberGame : Node
         }, () =>
         {
             _resultHeld = false;
-            _sound.Play(Sfx.E5);
-            _sound.Settle();
+            WonSound();
         });
     }
 
@@ -1786,7 +1817,7 @@ public partial class ChamberGame : Node
             _game.FinishTurning();
             ResetInterface();
             _sound.Resume();
-            _sound.SetStage(SoundDirector.StageOf(_game.Level));
+            _sound.SetStage(MusicStage);
             PhaseShift();
         });
     }
@@ -1804,6 +1835,7 @@ public partial class ChamberGame : Node
             _view.Stance = Smooth(t);
             _overlay.SetFeedLive(Smooth(t) * Ui.BreakthroughLive);
         }
+        _sound.Play(Sfx.M5);   // 最终版: one drop in the plant-sized room as the picture comes back
         if (Ui.PhaseShiftSeconds <= 0) { At(1); Signal("turningDone"); return; }
         _story.Play(new[] { new StoryScene.Step(Ui.PhaseShiftSeconds, "", new Color(0, 0, 0, 0), Animate: At, FromCover: Colors.Black) },
             () => Signal("turningDone"));
@@ -1821,8 +1853,7 @@ public partial class ChamberGame : Node
         }, () =>
         {
             _resultHeld = false;
-            _sound.Play(Sfx.E5);
-            _sound.Settle();
+            WonSound();
         });
     }
 

@@ -79,6 +79,13 @@ internal sealed class PlayBot
     /// otherwise not make it in time.
     /// </summary>
     public bool Keep { get; init; }
+
+    /// <summary>
+    /// 最终版 (stats only, STATS_GROW=1): on a pane / vine day the spare buds raise the field's vitality — a bud to an
+    /// unlit plant about to die, else to the growing plant closest to its next stage — until the day's vitality 约定
+    /// (if any) is met; the bamboo still comes first once it would otherwise not make it in time. Nothing is harvested.
+    /// </summary>
+    public bool Grow { get; init; }
     private double _nextMove;
 
     /// <summary>Keep (迭代 12): a mother about to die in the dark that no bud reached in time is harvested instead (收走不算死亡).</summary>
@@ -461,6 +468,21 @@ internal sealed class PlayBot
         }
 
         int target = -1;
+        if (Grow && todayPlant != null)
+        {
+            var floor = sim.Level.Rewards?.Tasks.FirstOrDefault(c => c.Type == Conditions.Vitality);
+            bool enough = floor != null && sim.Vitality >= floor.Min + 5;
+            int dying = Enumerable.Range(0, sim.SlotCount).Where(i => i != sun && i != today && sim.Slots[i] is { Column: false } p &&
+                    (sim.LightAt(i) == LightTier.None || sim.IsFogged(i)) && p.Darkness >= 70)
+                .OrderByDescending(i => sim.Slots[i]!.Darkness).FirstOrDefault(-1);
+            int growing = Enumerable.Range(0, sim.SlotCount).Where(i => i != sun && i != today && sim.Slots[i] is { Column: false } p &&
+                    p.Species is not (SpeciesIds.Bamboo or SpeciesIds.Sun) && p.Stage < sim.Campaign.Get(p.Species).TopStage)
+                .OrderByDescending(i => sim.Slots[i]!.Growth / Math.Max(1, sim.Campaign.Get(sim.Slots[i]!.Species).Growth(rules, sim.Slots[i]!.Stage)))
+                .FirstOrDefault(-1);
+            target = todayPlant.Darkness >= 60 || late || enough ? today : dying >= 0 ? dying : growing >= 0 ? growing : today;
+            if (target >= 0 && sim.TryGiveBud(sun, target)) _nextBud = t + 1;
+            return;
+        }
         if (Keep && todayPlant != null)
         {
             int dying = Enumerable.Range(0, sim.SlotCount).Where(i => i != sun && i != today && sim.Slots[i] is { Column: false } p &&

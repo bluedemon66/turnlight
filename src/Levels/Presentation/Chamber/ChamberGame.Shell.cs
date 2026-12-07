@@ -57,7 +57,12 @@ public partial class ChamberGame
 
     private void LoadShellFiles()
     {
-        _settings = (_keepFiles ? SaveFiles.Read<GameSettings>(SaveFiles.SettingsPath) : null)?.Checked() ?? new GameSettings();
+        var read = _keepFiles ? SaveFiles.Read<GameSettings>(SaveFiles.SettingsPath) : null;
+        string? readLook = read?.Look;
+        _settings = read?.Checked() ?? new GameSettings();
+        // 最终版: a 画面方案 the settings no longer offer (paper / feed, put away 12-07) is read as 默认 and written back,
+        // so the row has its choice and the picture matches it.
+        if (_keepFiles && read != null && readLook != _settings.Look) SaveFiles.Write(SaveFiles.SettingsPath, _settings);
         _save = (_keepFiles ? SaveFiles.Read<GameSave>(SaveFiles.SavePath) : null) ?? new GameSave();
         _save.Best ??= new();
         ApplySettings(first: true);
@@ -117,7 +122,7 @@ public partial class ChamberGame
         _settings = settings.Checked();
         ApplySettings();
         if (_keepFiles) SaveFiles.Write(SaveFiles.SettingsPath, _settings);
-        _sound.Play(Sfx.F2);
+        _sound.Play(Sfx.F1);   // 最终版: a key, not a page (F2 is opening the settings)
     }
 
     private void OpenSettings()
@@ -142,6 +147,8 @@ public partial class ChamberGame
         _titleScreen.StartPressed += () => { _sound.Play(Sfx.F1); _titleScreen.FadeOut(.7f, () => { StartNew(); LiftCover(); }); };
         _titleScreen.SettingsPressed += OpenSettings;
         _titleScreen.QuitPressed += () => GetTree().Quit();
+        // 最终版: 「从第 1 天开始」 with a save asks a second click; that first click gets the key sound too.
+        if (_titleScreen.FindChild("Start", true, false) is Button start) start.Pressed += () => _sound.Play(Sfx.F1);
 
         _pauseMenu = new PauseMenu();
         root.AddChild(_pauseMenu);
@@ -256,7 +263,7 @@ public partial class ChamberGame
                 _view.ResizeField(_game.GridSize);
                 ResetInterface();
                 _sound.Resume();
-                _sound.SetStage(SoundDirector.StageOf(_game.Level));
+                _sound.SetStage(MusicStage);
                 _view.Arrive(Ui.CameraArriveSeconds, Ui.CameraArriveZoom);
                 ShowMarker();
                 SaveDayStart();
@@ -283,11 +290,14 @@ public partial class ChamberGame
         return true;
     }
 
+    /// <summary>From day 7 (no pause): the Esc menu's line, also the greyed pause button's tooltip and its refusal (最终版).</summary>
+    private const string NoPauseLine = "没有人会来按下暂停，时间照常在走。";
+
     private void OpenMenu()
     {
         int day = _game.Level.Number;
         bool canPause = _game.Level.CanPause;
-        string state = !canPause ? "没有人会来按下暂停，时间照常在走。"
+        string state = !canPause ? NoPauseLine
             : _game.Status != LevelRunStatus.Playing ? "这一天已经结束。"
             : _readyToStart ? "时间还没开始走。"
             : "已暂停。";

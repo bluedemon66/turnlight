@@ -552,10 +552,19 @@ internal static class CampaignChecks
             "day 3: no fern yet; lantern, sun and alfalfa seeds are never sold");
         shop = Start(D[3] with { Opening = D[3].Opening! with { Points = 10 } });
         Check(shop.IsSold(SpeciesIds.Fern) && shop.TryBuySeed(SpeciesIds.Fern) && shop.RewardPoints == 7 && shop.SeedCount(SpeciesIds.Fern) == 2, "from day 4 a fern seed costs 3 points");
-        // 迭代 12 (iteration branch only, not in 飞书): days 10 and 11 carry one optional task, 「破顶前没有植株死亡」.
-        Check(D.Skip(5).All(d => d.Rewards == null || (d.Number is 10 or 11 && d.Rewards.Pass == 0 &&
-                d.Rewards.Tasks.All(t => t.Type == Conditions.NoDeaths))),
-            "no pass rewards from day 6 on; the only tasks are days 10 and 11's no-death task");
+        // 迭代 12 / 最终版 (iteration branch only, not in 飞书): from day 6 no pass points (落雪：第 6 天起不再发奖励点); the only
+        // rewards are the plants' optional 约定 of the breakthrough days 8, 10 and 11, behind days.json "laterPacts".
+        Check(D.Skip(5).All(d => d.Rewards == null || (d.Number is 8 or 10 or 11 && d.Rewards.Pass == 0 && d.Rewards.Tasks.Count == 1)),
+            "no pass rewards from day 6 on; the only rewards are one 约定 on days 8, 10 and 11");
+        var day8 = Start(D[7]);
+        Check(D[7].Rewards!.Tasks[0] is { Type: Conditions.DarkAtEnd, Max: 4 } && D[9].Rewards!.Tasks[0] is { Type: Conditions.DarkAtEnd, Max: 3 } &&
+              D[10].Rewards!.Tasks[0].Type == Conditions.NoDeaths && !Conditions.Lost(D[7].Rewards!.Tasks[0], day8) &&
+              Conditions.Holds(D[7].Rewards!.Tasks[0], day8) == (Conditions.InTheDark(day8) <= 4),
+            "days 8 and 10: at most 4 / 3 plants left in the dark at the break, never lost before the result; day 11: no deaths");
+        string daysJson = File.ReadAllText(Path.Combine(TestData.Dir, "days.json"));
+        var (_, off) = CampaignData.Parse(File.ReadAllText(Path.Combine(TestData.Dir, "species.json")), daysJson.Replace("\"laterPacts\": true", "\"laterPacts\": false"));
+        Check(off.Skip(6).All(d => d.Rewards == null) && off.Take(5).All(d => d.Rewards != null) && C.LaterPacts,
+            "laterPacts false takes every reward from day 7 away (落雪's rule); on by default");
     }
 
     private static void PlantLightChecks()

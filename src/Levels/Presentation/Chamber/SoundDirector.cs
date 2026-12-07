@@ -20,6 +20,8 @@ public enum Sfx
     J1, J2, J3, J4, J5,                  // sun flower: bud, pick, flies, lands, plant leans
     K1, K2, K3, K4,                      // dome: glass highlight, bamboo grows, glass breaks, sunlight
     L1, L2, L3, L4, L5,                  // ending: vine climbs, climbs towards the lamp, wraps it, pulls it, lab room
+    // 最终版 (12-07, 12 天版): events added after 音效案 1.4, each on a file already in audio/sfx (see Aliases).
+    M1, M2, M3, M4, M5,                  // pansy turns form, a task / pact lost, met at the result, seeds of the result show, phase shift
 }
 
 /// <summary>
@@ -65,7 +67,21 @@ public partial class SoundDirector : Node
         [Sfx.L2] = (Sfx.L1, 1.1f, 2),
         // The lamp will not move at all (转折, from day 7): the light B3, lower and louder.
         [Sfx.B3h] = (Sfx.B3, .75f, 6),
+        // 最终版 (12-07): the sounds of the 12-day events that came after 音效案 1.4. No new files.
+        [Sfx.M1] = (Sfx.F5, 1.15f, -9),   // 三色堇换型: old petals falling (F5 Falling on tree leaves, unused since the plant lines went)
+        [Sfx.M2] = (Sfx.F4, 1, -10),      // 任务 / 约定丢了: a pencil stroke, very light (F4 Short pencil writing)
+        [Sfx.M3] = (Sfx.J1, 1.25f, -6),   // 任务 / 约定达成, on the result card: a small high bell (J1 Relaxing bell chime)
+        [Sfx.M4] = (Sfx.D5, .85f, -3),    // 结籽演出 (变异种子、花苞变种子): a lower pod pop (D5 Hard pop click)
+        [Sfx.M5] = (Sfx.A3b, .9f, -2),    // 阶段切换演出: one drop in the plant-sized room as the picture comes back (A3b)
     };
+    /// <summary>
+    /// 最终版: at most this many one-shots start within BurstWindow; past it only sounds above operation priority get
+    /// a voice (a swap, a field of pansies turning, seeds and buds at once never stack up into a burst).
+    /// </summary>
+    private const int BurstMax = 4;
+    private const double BurstWindow = .05;
+    private double _burstStart = -1;
+    private int _burstCount;
     private static readonly Sfx[] Ambience = { Sfx.A1, Sfx.A3, Sfx.L5 };   // kept, quieter, while paused
 
     private readonly Dictionary<Sfx, AudioStream?> _sfx = new();
@@ -144,7 +160,8 @@ public partial class SoundDirector : Node
     {
         // 3.3: after the result only the result sounds (and the ambience) play.
         // K4 is the sunlight of a broken pane, 0.6 s after the glass, and may land after the day is won.
-        if (_settled && id is not (Sfx.E5 or Sfx.E6 or Sfx.K4)) return;
+        // M3 (a task met) rings on the result card itself.
+        if (_settled && id is not (Sfx.E5 or Sfx.E6 or Sfx.K4 or Sfx.M3)) return;
         double now = Now;
         if (_lastPlayed.TryGetValue(id, out double last) && now - last < SameSoundWindow) return;
         _lastPlayed[id] = now;
@@ -159,6 +176,9 @@ public partial class SoundDirector : Node
             foreach (var v in _voices.Where(v => v.Id == id && v.Player.Playing)) v.Player.Stop();
 
         int priority = Priority(id);
+        if (now - _burstStart > BurstWindow) { _burstStart = now; _burstCount = 0; }
+        if (_burstCount >= BurstMax && priority < 2) return;
+        _burstCount++;
         int free = _voices.FindIndex(v => !v.Player.Playing);
         if (free < 0)
         {

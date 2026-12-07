@@ -29,11 +29,13 @@ public sealed record FogDefinition
 /// A condition for winning, losing or a reward task. New conditions only add a type in
 /// <see cref="Conditions"/>.
 /// Types: vitality (min), bambooNodes (min), firstBud, breakPane (pane), vineReachesLamp,
-/// speciesDies (species, plantedToday), noWiltedAtEnd, noDeaths.
+/// speciesDies (species, plantedToday), noWiltedAtEnd, noDeaths, darkAtEnd (max).
 /// </summary>
 public sealed record ConditionDefinition(string Type)
 {
     public double Min { get; init; }
+    /// <summary>最终版: darkAtEnd — at most this many plants left in the dark.</summary>
+    public double Max { get; init; }
     public string? Species { get; init; }
     public int Pane { get; init; }
     public double BeforeHour { get; init; }

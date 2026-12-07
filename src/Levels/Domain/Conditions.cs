@@ -9,7 +9,15 @@ public static class Conditions
 {
     public const string Vitality = "vitality", BambooNodes = "bambooNodes", FirstBud = "firstBud",
         BreakPane = "breakPane", VineReachesLamp = "vineReachesLamp", SpeciesDies = "speciesDies",
-        NoWiltedAtEnd = "noWiltedAtEnd", NoDeaths = "noDeaths", FernBand = "fernBand";
+        NoWiltedAtEnd = "noWiltedAtEnd", NoDeaths = "noDeaths", FernBand = "fernBand", DarkAtEnd = "darkAtEnd";
+
+    /// <summary>
+    /// 最终版 (第 8、10 天的约定): plants still in an unlit cell (no light at all) — every living plant but the sun flower and
+    /// the bamboo columns. On a pane day the reward tasks are judged the moment the pane breaks (Finish), so this is the
+    /// field at the break.
+    /// </summary>
+    public static int InTheDark(LevelSimulation sim) =>
+        Enumerable.Range(0, sim.SlotCount).Count(i => sim.Slots[i] is { Column: false } p && p.Species != SpeciesIds.Sun && sim.LightAt(i) == LightTier.None);
 
     public static bool Holds(ConditionDefinition c, LevelSimulation sim) => c.Type switch
     {
@@ -28,6 +36,7 @@ public static class Conditions
         "earlyNodes" => sim.NodesBefore((int)c.Min, c.BeforeHour),
         FernBand => sim.FernBandMost >= System.Math.Max(1, c.Min),
         NoDeaths => sim.DeathsToday.Count == 0,
+        DarkAtEnd => InTheDark(sim) <= c.Max,
         _ => false,
     };
 
@@ -56,6 +65,7 @@ public static class Conditions
         SpeciesDies => $"{sim.Campaign.Get(c.Species).NameIn(sim.Level.Phase)}{(c.PlantedToday ? "（当天种的）" : "")}死亡",
         NoWiltedAtEnd => "结算时没有蔫着的植株",
         NoDeaths => "当天没有植株死亡",
+        DarkAtEnd => $"暗处的植株不超过 {c.Max:0} 株",
         _ => c.Type,
     };
 }

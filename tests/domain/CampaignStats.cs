@@ -46,7 +46,7 @@ internal static class CampaignStats
     private static List<DayStat> Campaign(GrowthRules rules, CampaignRules campaign, LevelDefinition[] days, int grid, BotStyle style, int seed)
     {
         var sim = new LevelSimulation(rules, days[0], grid, campaign, campaignSeed: seed);
-        var bot = new PlayBot(style) { Relocations = Environment.GetEnvironmentVariable("STATS_MOVES") != "0", Rush = Environment.GetEnvironmentVariable("STATS_RUSH") == "1", Keep = Environment.GetEnvironmentVariable("STATS_KEEP") == "1" };
+        var bot = new PlayBot(style) { Relocations = Environment.GetEnvironmentVariable("STATS_MOVES") != "0", Rush = Environment.GetEnvironmentVariable("STATS_RUSH") == "1", Keep = Environment.GetEnvironmentVariable("STATS_KEEP") == "1", Grow = Environment.GetEnvironmentVariable("STATS_GROW") == "1" };
         var list = new List<DayStat>();
         int maxDay = int.TryParse(Environment.GetEnvironmentVariable("STATS_MAXDAY"), out int m) && m > 0 ? m : 12;
         foreach (var day in days.Where(d => d.Number <= maxDay))
@@ -94,6 +94,9 @@ internal static class CampaignStats
                 s.Why = CampaignChecks.Why(sim) + (col < 0 ? "" : $"；藤在 {col}（上限 {sim.VineCap(col)} 节，光 {sim.LightAt(col)}）") + "；花苞送 " + string.Join(" ", s.BudTo.Select(p => $"{Name(p.Key)} {p.Value}"));
             }
             list.Add(s);
+            // 最终版: one line per game and day for working out the breakthrough days' 约定 offline (STATS_DUMP=file).
+            if (Environment.GetEnvironmentVariable("STATS_DUMP") is { Length: > 0 } dump)
+                System.IO.File.AppendAllText(dump, $"{(bot.Rush ? "rush" : bot.Keep ? "keep" : bot.Grow ? "grow" : "base")}\t{style.Name}\t{seed}\t{day.Number}\t{(s.Won ? 1 : 0)}\t{s.Seconds:0.0}\t{s.VitalityStart:0.0}\t{s.Vitality:0.0}\t{s.DeathsIn}\t{s.WiltedAtEnd}\t{s.DarkAtEnd}\t{s.Harvest}\t{s.TaskPoints}\n");
             if (!s.Won) break;
         }
         return list;
@@ -285,6 +288,13 @@ internal static class CampaignStats
                 if (r.Count == 0) continue;
                 double Med(Func<DayStat, double> f) { var v = r.Select(f).OrderBy(x => x).ToList(); return v[v.Count / 2]; }
                 o.AppendLine($"  - {style.Name}：{Med(x => x.Seconds):0} 秒；0 死 {r.Count(x => x.DeathsIn == 0)}/{r.Count}；死 {r.Average(x => x.DeathsIn):0.0} / {r.Max(x => x.DeathsIn)}；蔫 {r.Average(x => x.WiltedAtEnd):0.0}，暗处 {r.Average(x => x.DarkAtEnd):0.0}；生机 {Med(x => x.VitalityStart):0} → {Med(x => x.Vitality):0}；任务点 {r.Average(x => x.TaskPoints):0.0}（{r.Count(x => x.TaskPoints > 0)}/{r.Count}）");
+            }
+            // 最终版: the field's vitality at the break (won games, four styles together), lowest first — to set 「破顶时生机不低于 X」.
+            var all4 = BotStyle.All.Where(s => !s.Park).SelectMany(s => Of(all[s], day.Number)).Where(x => x.Won).ToList();
+            if (all4.Count > 0)
+            {
+                o.AppendLine($"  - 四种合起来 {all4.Count} 局，结束时生机从低到高：" + string.Join(" ", all4.Select(x => x.Vitality).OrderBy(x => x).Select(v => v.ToString("0"))));
+                o.AppendLine($"  - 同上，0 死的局 {all4.Count(x => x.DeathsIn == 0)}/{all4.Count}；任务点 > 0 的局 {all4.Count(x => x.TaskPoints > 0)}/{all4.Count}");
             }
         }
         o.AppendLine();

@@ -70,6 +70,12 @@ func _run() -> void:
 	game.call("TutorialClickForTest")
 	if not await _at("B1", "then the lamp"):
 		return
+	# 最终版：B1 只教 W A S D，Q / E 留到 BQ。
+	var lit_b1 := _lit_all()
+	game.call("PressKeyForTest", "E")
+	await _frames(3)
+	if not _check(game.call("TutorialStepForTest") == "B1" and _lit_all() == lit_b1, "B1 takes no Q / E"):
+		return
 	game.call("PressKeyForTest", "S")
 	await _frames(3)
 	if not _check(game.call("TutorialStepForTest") == "B2" and not game.call("TutorialShownForTest") and not (hud.get_node("Tutorial") as Control).visible,
@@ -88,7 +94,24 @@ func _run() -> void:
 	game.call("TutorialChooseForTest", 0)
 	await _frames(2)
 	game.call("PressKeyForTest", "W")
-	if not await _at("B4", "the light back on it goes on", 5.0):
+	# 最终版：教完 W A S D，再教 Q / E 转光（椭圆光的朝向）。转一次就过，转了亮的格子确实变了。
+	if not await _at("BQ", "the light back on it, then Q / E", 5.0):
+		return
+	if not _check(game.call("TutorialTextForTest").contains("Q 或 E") and game.call("TutorialHoldingForTest"), "BQ asks for Q / E and holds the time"):
+		return
+	await _shot("BQ")
+	var lit_before := _lit_all()
+	game.call("PressKeyForTest", "E")
+	await _frames(3)
+	if game.call("TutorialStepForTest") == "BQ":   # 到边转不动：换另一边
+		game.call("PressKeyForTest", "Q")
+		await _frames(3)
+	if not _check(game.call("TutorialStepForTest") != "BQ", "one turn of the light goes on"):
+		return
+	await _frames(40)
+	if not _check(_lit_all() != lit_before, "turning the light lights other cells (%s → %s)" % [lit_before, _lit_all()]):
+		return
+	if not await _at("B4", "then the card of the plant", 5.0):
 		return
 	game.call("PressPitForTest", game.call("TrackedSlotForTest"))
 	await _frames(3)
@@ -115,6 +138,9 @@ func _run() -> void:
 	game.call("PressPitForTest", slot)
 	if not await _at("C4", "sowing the harvested seed goes on"):
 		return
+	if not _check(game.call("TutorialTextForTest").contains("右上角"), "C4 points at the task lines at the top right"):
+		return
+	await _shot("C4-tasks")
 	game.call("TutorialClickForTest")
 	await _frames(3)
 	if not _check(game.call("TutorialStepForTest") == "" and not (hud.get_node("Tutorial") as Control).visible, "the tutorial ends"):
@@ -246,6 +272,14 @@ func _seconds(limit: float) -> void:
 	while waited < limit:
 		await process_frame
 		waited += game.get_process_delta_time()
+
+
+func _lit_all() -> Array:
+	var cells := []
+	for i in 9:
+		if game.call("IsSlotLit", i):
+			cells.append(i)
+	return cells
 
 
 func _frames(count: int) -> void:

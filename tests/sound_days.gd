@@ -1,14 +1,13 @@
 extends SceneTree
 
-## 【过时，不用跑】迭代 14 注：这是 11-29 按 10 天版写的（第 9 天最后一块玻璃、第 10 天爬藤，第 7 天一开局就有 K1）。
-## 现在是 12 天版：第 7 天开局先演「灯慢慢停住了」，破顶是第 8、10、11 天，藤在第 12 天；飞书《音效》1.4 里的天数也还是
-## 10 天版。要用得先定 12 天版每天该出哪些音，再重写；不是改几行等待能修好的。
-## Sounds of days 6-10 (代码会话指令_音效修改, 第二部分): K1 and the A3 room from day 7, A2 only in
-## the experiment, K3 before K4, the silent black screen of the turning point, one K4 on day 9,
-## one L3 on day 10, and the wind (E7b) when restarting from day 7.
+## 最终版（12-07）：声音按 12 天版（docs/ui-mockup/iterate/final/声音12天版.md）。替换 11-29 的 10 天版。
+## 实验期第 1～6 天、破顶期第 7～11 天、缠灯和结局第 12 天。查的是 SoundDirector.Log（请求，已过 0.1 秒同名限流），
+## 不是听感——声音没有人听过。
+## 用法：godot --headless --path . --script res://tests/sound_days.gd
 
 var game: Node
 var hud: Control
+var shell: Control
 var bot: Node
 
 
@@ -22,90 +21,208 @@ func _run() -> void:
 	await _frames(3)
 	game = current_scene
 	hud = game.get_node("Hud/Root")
+	shell = game.get_node("Shell/Root")
 	bot = load("res://tests/godot/CampaignBot.cs").new()
 	root.add_child(bot)
+	var log: Array
 
-	# Day 7 opens: K1 with the target pane, the A3 room loop, no experiment-only A2.
-	game.call("ClearSoundLogForTest")
-	game.call("JumpToDayForTest", 7)
+	# ---- 实验期：第 1 天 ----
+	game.call("JumpToDayForTest", 1)
 	await _frames(2)
-	var log: Array = game.call("SoundLog")
-	if not _check(log.has("K1") and log.has("loop+A3") and not game.call("SoundExperimentForTest"), "day 7: K1, the A3 loop, and A2 is off"):
+	if not _check(game.call("SoundExperimentForTest") and not game.call("SoundLog").has("loop+A3"), "day 1: experiment sounds (A2 on), no A3 room"):
 		return
-	# The fixed lamp: WASD and Q/E give the heavier stuck sound.
+	# Esc 菜单翻页（F2），设置里点一项是按键（F1），返回 F3。
 	game.call("ClearSoundLogForTest")
-	_click_control(hud.get_node("Pause"))
-	_key(KEY_E)
+	game.call("PressKeyForTest", "Escape")
 	await _frames(2)
-	log = game.call("SoundLog")
-	if not _check(log.has("B3h") and not log.has("B3"), "day 7: a stuck lamp plays B3h"):
-		return
-	# Restart from day 7 blows the field back: E7b, not E7.
-	game.call("ClearSoundLogForTest")
-	_click_control(hud.get_node("Restart"))
+	(shell.find_children("Settings", "Button", true, false)[0] as Button).pressed.emit()
+	await _frames(2)
+	(shell.find_child("Option_auto", true, false) as Button).pressed.emit()
+	await _frames(2)
+	(shell.find_children("Back", "Button", true, false)[0] as Button).pressed.emit()
+	await _frames(2)
+	game.call("PressKeyForTest", "Escape")
 	await _frames(2)
 	log = game.call("SoundLog")
-	if not _check(log.has("E7b") and not log.has("E7"), "restart on day 7 plays E7b"):
+	if not _check(log.has("F2") and log.has("F1") and log.has("F3"), "menu: F2 opening, F1 on a settings key, F3 closing (%s)" % [log]):
 		return
-	# The pane breaks: K3 first, K4 0.6 s later.
+	# 重来（实验期）是录像带倒回 E7。
+	game.call("ClearSoundLogForTest")
+	hud.get_node("Restart").pressed.emit()
+	await _frames(2)
+	log = game.call("SoundLog")
+	if not _check(log.has("E7") and not log.has("E7b"), "restart on day 1 plays E7"):
+		return
+
+	# ---- 第 2 天：任务丢了，很轻的一声 M2 ----
+	game.call("JumpToDayForTest", 2)
+	await _frames(2)
+	hud.get_node("Pause").pressed.emit()   # 开始
+	await _frames(2)
+	var dark := -1
+	for i in 9:   # 第 2 天是 3×3
+		if game.call("IsPitEmptyForTest", i) and not game.call("IsSlotLit", i):
+			dark = i
+			break
+	if not _check(dark >= 0, "day 2 has a dark empty pit"):
+		return
+	game.call("SetPlantForTest", dark, 1, 0.0, 89.5, true, 0)
+	game.call("ClearSoundLogForTest")
+	game.call("AdvanceForTest", 1.0)
+	await _frames(3)
+	log = game.call("SoundLog")
+	if not _check(log.has("C5") and log.has("M2"), "day 2: a death plays C5 and the lost task its pencil stroke M2 (%s)" % [log]):
+		return
+
+	# ---- 第 3 天：三色堇换型 M1，同一种声音不叠 ----
+	game.call("JumpToDayForTest", 3)
+	await _frames(2)
 	game.call("ClearSoundLogForTest")
 	bot.call("Begin")
-	bot.call("Play", game, 200.0)
-	await _frames(2)
-	log = game.call("SoundLog")
-	if not _check(log.has("K3") and not log.has("K4"), "the glass (K3) comes first"):
-		return
-	await _wait(0.8)
-	log = game.call("SoundLog")
-	if not _check(log.find("K3") < log.find("K4") and log.count("K4") == 1, "then the sunlight (K4)"):
+	var heard_turn := false
+	var most_turn := 0
+	for k in 120:
+		bot.call("Play", game, 1.0)
+		await process_frame
+		most_turn = max(most_turn, int(game.call("SoundsPlayingForTest", "M1")))
+		if game.call("SoundLog").has("M1"):
+			heard_turn = true
+		if game.call("StatusForTest") != "Playing":
+			break
+	if not _check(heard_turn and most_turn <= 1, "day 3: pansies turning play M1, never two at once (most %d)" % most_turn):
 		return
 
-	# Day 6's turning point: silence on the black screen; stage two's music only on day 7.
+	# ---- 第 5 天过关：变异种子 M4；赢了的结算有 E5，达成的任务每条一声 M3 ----
+	game.call("JumpToDayForTest", 5)
+	await _frames(2)
+	game.call("ClearSoundLogForTest")
+	bot.call("Begin")
+	bot.call("Play", game, 400.0)
+	await _frames(3)
+	var met: int = game.call("TasksMetForTest")
+	await _wait(0.7 + 0.28 * met + 0.4)
+	log = game.call("SoundLog")
+	if not _check(game.call("StatusForTest") == "Won" and log.has("M4") and log.has("E5"), "day 5 won: the mutant seed (M4) and E5"):
+		return
+	if not _check(log.count("M3") == met and log.find("E5") < log.find("M3") if met > 0 else not log.has("M3"), "day 5: one M3 per task met after E5 (%d met, %s)" % [met, log]):
+		return
+
+	# ---- 第 6 天 → 第 7 天：实验成功 H1、转灯 H2、信号中断 H3、黑屏静音、第 7 天阶段二配乐、阶段切换 M5、A3 ----
 	game.call("JumpToDayForTest", 6)
 	await _frames(2)
 	bot.call("Begin")
-	bot.call("Play", game, 200.0)
+	game.call("ClearSoundLogForTest")
+	bot.call("Play", game, 400.0)
+	await _frames(3)
+	var seed_show := Time.get_ticks_msec()
+	while game.call("SeedShowRunningForTest") and Time.get_ticks_msec() - seed_show < 8000:
+		await process_frame
 	await _frames(2)
-	for i in 3:
-		game.call("SkipStoryForTest")
-		await _frames(2)
 	log = game.call("SoundLog")
-	if not _check(game.call("StoryCaptionForTest") == "现在，轮到你了" and log.has("music off") and log.rfind("music off") > log.rfind("music 1"), "the black screen silences the music"):
+	if not _check(game.call("StoryCaptionForTest") == "实验日志：实验成功。" and log.has("H1") and not log.has("E5"), "day 6: H1 with 「实验成功」, E5 after it"):
+		return
+	game.call("SkipStoryForTest")
+	await _frames(2)
+	if not _check(game.call("SoundLog").has("E5"), "day 6: E5 once the story is over"):
 		return
 	game.call("ClearSoundLogForTest")
+	hud.get_node("Result").find_child("Next", true, false).pressed.emit()
+	await _frames(2)
+	var started := Time.get_ticks_msec()
+	while not game.call("StoryRunningForTest") and Time.get_ticks_msec() - started < 15000:
+		await process_frame
+	await _frames(2)
+	if not _check(game.call("StoryCaptionForTest") == "灯慢慢停住了。" and game.call("SoundLog").has("H2"), "day 7 opens with the lamp stopping (H2)"):
+		return
+	game.call("PressKeyForTest", "Q")   # 转折里按 Q/E：加重的卡住声
+	game.call("SkipStoryForTest")
+	await _frames(2)
+	if not _check(game.call("SoundLog").has("H3") and game.call("SoundLog").has("B3h"), "signal lost (H3); Q in the scene plays B3h"):
+		return
+	game.call("SkipStoryForTest")
+	await _frames(2)
+	log = game.call("SoundLog")
+	if not _check(game.call("StoryCaptionForTest") == "现在，轮到你了" and log.has("music off") and not log.has("music 2"), "the black screen silences the music"):
+		return
 	game.call("SkipStoryForTest")
 	await _frames(3)
 	log = game.call("SoundLog")
-	if not _check(game.call("DayForTest") == 7 and log.has("music 2"), "stage two's music comes in with day 7"):
+	if not _check(game.call("DayForTest") == 7 and log.has("music 2") and log.has("M5") and log.has("loop+A3") and not game.call("SoundExperimentForTest"), "day 7: stage two's music, the phase shift's drop (M5), the A3 room, no A2 (%s)" % [log]):
+		return
+	for i in 3:
+		game.call("SkipStoryForTest")
+		await _frames(2)
+	# 第 7 天起不能暂停：开始以后按钮灰掉，悬停那句和 Esc 菜单一样。
+	hud.get_node("Pause").pressed.emit()
+	await _frames(2)
+	if not _check((hud.get_node("Pause") as Button).disabled and game.call("PauseTooltipForTest") == "没有人会来按下暂停，时间照常在走。", "day 7: pause greyed while the clock runs, with the Esc menu's line"):
+		return
+	game.call("ClearSoundLogForTest")
+	game.call("PressKeyForTest", "E")
+	await _frames(2)
+	if not _check(game.call("SoundLog").has("B3h"), "day 7: the fixed lamp plays B3h"):
+		return
+	game.call("ClearSoundLogForTest")
+	hud.get_node("Restart").pressed.emit()
+	await _frames(2)
+	log = game.call("SoundLog")
+	if not _check(log.has("E7b") and not log.has("E7"), "restart from day 7 plays E7b"):
 		return
 
-	# Day 9's last pane: K4 once (not again in the scene).
-	game.call("JumpToDayForTest", 9)
+	# ---- 第 7 天赢 → 第 8 天开局 K1（标记的玻璃亮起；上一天结算后也要响）、破顶 K3 再 K4 ----
+	bot.call("Begin")
+	bot.call("Play", game, 400.0)
+	await _wait(1.0)
+	if not _check(game.call("StatusForTest") == "Won", "day 7 won by the bot"):
+		return
+	game.call("ClearSoundLogForTest")
+	hud.get_node("Result").find_child("Next", true, false).pressed.emit()
+	await _frames(3)
+	log = game.call("SoundLog")
+	if not _check(game.call("DayForTest") == 8 and log.has("K1"), "day 8 opens with K1 (%s)" % [log]):
+		return
+	game.call("ClearSoundLogForTest")
+	bot.call("Begin")
+	bot.call("Play", game, 200.0)
+	await _frames(2)
+	log = game.call("SoundLog")
+	if not _check(log.has("K3") and not log.has("K4"), "day 8: the glass (K3) comes first"):
+		return
+	await _wait(0.9)
+	log = game.call("SoundLog")
+	if not _check(log.find("K3") < log.find("K4") and log.count("K4") == 1, "then the sunlight (K4), once"):
+		return
+
+	# ---- 第 11 天：最后一块玻璃，K4 一次，看见灯的演出之后才 E5 ----
+	bot.call("LoadLateOpening", game, 11)
 	await _frames(2)
 	game.call("ClearSoundLogForTest")
 	bot.call("Begin")
 	bot.call("Play", game, 200.0)
-	await _wait(0.8)
+	await _wait(0.9)
 	game.call("SkipStoryForTest")
 	await _frames(2)
 	game.call("SkipStoryForTest")
 	await _frames(2)
 	log = game.call("SoundLog")
-	if not _check(log.count("K4") == 1, "day 9: K4 once (got %d)" % log.count("K4")):
+	if not _check(log.count("K4") == 1 and log.has("E5"), "day 11: K4 once, E5 after the lamp is seen"):
 		return
 
-	# Day 10: L2 once the vine grows past its column, L3 once, A3 stops for L5.
-	game.call("JumpToDayForTest", 10)
+	# ---- 第 12 天：阶段三配乐；藤 L1 / L2，缠住灯 L3 一次，拉灯 L4，A3 停了 L5 才起 ----
+	game.call("ClearSoundLogForTest")
+	bot.call("LoadLateOpening", game, 12)
 	await _frames(2)
+	if not _check(game.call("SoundLog").has("music 3"), "day 12 brings stage three's music"):
+		return
 	game.call("ClearSoundLogForTest")
 	bot.call("Begin")
-	bot.call("Play", game, 200.0)
+	bot.call("Play", game, 300.0)
 	await _frames(2)
 	for i in 4:
 		game.call("SkipStoryForTest")
 		await _frames(2)
 	log = game.call("SoundLog")
-	if not _check(log.count("L3") == 1 and log.has("L2") and log.has("L1"), "day 10: L1 then L2 while climbing, L3 once"):
+	if not _check(log.count("L3") == 1 and log.has("L2") and log.has("L1") and log.has("L4"), "day 12: L1 then L2 while climbing, L3 once, L4"):
 		return
 	if not _check(log.find("loop-A3") >= 0 and log.find("loop-A3") < log.find("loop+L5"), "A3 stops when L5 begins"):
 		return
@@ -120,27 +237,6 @@ func _frames(count: int) -> void:
 
 func _wait(seconds: float) -> void:
 	await create_timer(seconds).timeout
-
-
-func _key(code: Key) -> void:
-	var press := InputEventKey.new()
-	press.physical_keycode = code
-	press.pressed = true
-	root.push_input(press, true)
-	var release := InputEventKey.new()
-	release.physical_keycode = code
-	root.push_input(release, true)
-
-
-func _click_control(control: Control) -> void:
-	var point := control.get_global_rect().get_center()
-	for down in [true, false]:
-		var e := InputEventMouseButton.new()
-		e.position = point
-		e.global_position = point
-		e.button_index = MOUSE_BUTTON_LEFT
-		e.pressed = down
-		root.push_input(e, true)
 
 
 func _check(ok: bool, what: String) -> bool:

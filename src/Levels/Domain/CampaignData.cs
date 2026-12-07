@@ -25,7 +25,7 @@ public static class CampaignData
     private sealed record DaysFile(List<PaneDefinition>? Panes, Dictionary<string, double[]>? Vents,
         Dictionary<string, int>? Shop, List<LevelDefinition> Days, Dictionary<string,int>? SeedsPerPoint, int SeedPointLimit, int LampMargin, LampOffer[]? AuxiliaryOffers,
         RelocationRules? Relocation, bool BambooOnlyOnMarker,
-        Dictionary<string,int>? ShopFromDay, string[]? CarrySeeds);
+        Dictionary<string,int>? ShopFromDay, string[]? CarrySeeds, bool? LaterPacts);
 
     public static (CampaignRules Campaign, LevelDefinition[] Days) Parse(string speciesJson, string daysJson)
     {
@@ -47,8 +47,14 @@ public static class CampaignData
             Shop = days.Shop ?? new Dictionary<string, int>(),
             ShopFromDay = days.ShopFromDay ?? new Dictionary<string, int>(),
             CarrySeeds = days.CarrySeeds ?? Array.Empty<string>(),
+            LaterPacts = days.LaterPacts ?? true,
         };
         var list = days.Days.ToArray();
+        // 最终版 (12-07): 落雪定过「第 6 天起不再发奖励点」. The optional 约定 of the breakthrough days (第 8、10、11 天) are a
+        // switch on top of that rule: laterPacts false takes every reward of day 7 on away (back to 落雪's rule).
+        if (!campaign.LaterPacts)
+            for (int i = 0; i < list.Length; i++)
+                if (list[i].Phase != LevelPhases.Experiment) list[i] = list[i] with { Rewards = null };
         for (int i = 0; i < list.Length; i++)
             if (list[i].Number != i + 1) throw new InvalidOperationException("Days must be numbered from 1.");
         foreach (var day in list)

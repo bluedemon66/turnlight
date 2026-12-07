@@ -18,6 +18,8 @@ public partial class TaskLines : Control
     private readonly List<bool> _lost = new();
     private readonly List<float> _since = new();   // seconds since the line was lost (large: settled)
     private string _key = "";
+    /// <summary>最终版: a line was lost just now, during play (the sound cue; not on a restart or a new day).</summary>
+    public event System.Action? LineLost;
 
     public TaskLines()
     {
@@ -54,6 +56,7 @@ public partial class TaskLines : Control
             if (tasks[i].Lost == _lost[i]) continue;
             _lost[i] = tasks[i].Lost;
             _since[i] = tasks[i].Lost && live ? 0 : SettleSeconds;   // 重开这一天: back to a plain line, no cue
+            if (tasks[i].Lost && live) LineLost?.Invoke();
         }
         Visible = _rows.Count > 0;
         Paint();

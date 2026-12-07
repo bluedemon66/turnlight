@@ -1,6 +1,6 @@
 {
   "// 来源": "落雪/文案定稿_一束光线.md 第二、三节（0.6，2026-12-07；第 6 天的两条提示按星彤的命名改叫光源母体）。改文字只改这里；步骤的条件见下面「字段」。",
-  "// 字段": "steps 按顺序走。when：这一步什么时候出（after 上一步做完就出；delay 再等 delay 秒；stage 等第一株植物长到 stage：2 常规、3 母体）。highlight：高亮什么（vitality 生机、seeds 种子栏、litEmpty 受光的空格、bars 植株头顶的条、plant 记住的那一株、beam 光斑、card 那一株的信息卡、harvest 信息卡上的收割、pause、speed、journalTab），第一个是提示框贴着的对象。pause：时间停住（需要动灯的步骤，按下方向键后时间恢复）。advance：做什么往下走（choice 选一项；click 点任意处；sowing 拿起种子；planted 种下第 count 颗；lamp 光动了一格；darkness 有植株的黑暗值到 darkness；lit 那一株重新被照到；card 打开那一株的信息卡；speed 倍速调到 speed；harvested 收割；sownOwn 收割后种下一颗）。autoSeconds：到时间自动往下走，timeoutGo 指定跳到哪一步。keys：这一步放行的按键。",
+  "// 字段": "steps 按顺序走。when：这一步什么时候出（after 上一步做完就出；delay 再等 delay 秒；stage 等第一株植物长到 stage：2 常规、3 母体）。highlight：高亮什么（vitality 生机、seeds 种子栏、litEmpty 受光的空格、bars 植株头顶的条、plant 记住的那一株、beam 光斑、card 那一株的信息卡、harvest 信息卡上的收割、pause、speed、journalTab、tasks 右上角的任务行），第一个是提示框贴着的对象。pause：时间停住（需要动灯的步骤，按下方向键后时间恢复）。advance：做什么往下走（choice 选一项；click 点任意处；sowing 拿起种子；planted 种下第 count 颗；lamp 光动了一格；turn 光转了一次朝向（Q / E，最终版）；darkness 有植株的黑暗值到 darkness；lit 那一株重新被照到；card 打开那一株的信息卡；speed 倍速调到 speed；harvested 收割；sownOwn 收割后种下一颗）。autoSeconds：到时间自动往下走，timeoutGo 指定跳到哪一步。keys：这一步放行的按键。",
   "enabled": true,
   "day": 1,
   "idleSeconds": 15,
@@ -14,6 +14,7 @@
   "forceAsk": false,
   "// goalLine": "第 1 天引导过后没过关、重来时顶部留的一行；{target} 是当天的生机目标。",
   "goalLine": "目标：生机到 {target}",
+  "// 最终版": "12-07：第 1 天在 B3（把光挪回来）之后加 BQ 教 Q / E 转光（椭圆光的朝向），B1 只放行 W A S D，B2 超时跳到 BQ；引导 9 步变 10 步。C4 改成指向右上角的任务行。第 6 天「它死了，这一天就失败」拆出来，光源母体种下时就出（sunPlanted）。文案定稿 0.8。",
   "// 迭代 7": "16 步并成 9 步（文案定稿 0.4）：A1 和 A2、A3 和 A4、A5 和 A6、C1 和 C2 合并，B5（信息卡说明）、B6（倍速）删掉；B2 改成不出字的等待（text 为空：不出框、不锁操作，玩家自己看条暗下来）。B4、C3 晚一点出（delay），让玩家先看到光回来、种子飞进种子栏。",
   "steps": [
     {
@@ -54,7 +55,7 @@
       "pause": true,
       "text": "灯归你管。按 W A S D，把光往旁边挪一格。",
       "advance": "lamp",
-      "keys": [ "W", "A", "S", "D", "Q", "E" ]
+      "keys": [ "W", "A", "S", "D" ]
     },
     {
       "id": "B2",
@@ -62,7 +63,7 @@
       "advance": "darkness",
       "darkness": 14,
       "autoSeconds": 9,
-      "timeoutGo": "B4"
+      "timeoutGo": "BQ"
     },
     {
       "id": "B3",
@@ -71,6 +72,14 @@
       "text": "它照不到光，头顶的条从右边暗下来了。\n暗久了会蔫，再久会死。把光挪回来。",
       "advance": "lit",
       "keys": [ "W", "A", "S", "D", "Q", "E" ]
+    },
+    {
+      "id": "BQ",
+      "highlight": [ "beam" ],
+      "pause": true,
+      "text": "光斑是椭圆的。按 Q 或 E，转一下它的朝向。",
+      "advance": "turn",
+      "keys": [ "Q", "E" ]
     },
     {
       "id": "B4",
@@ -101,8 +110,8 @@
     },
     {
       "id": "C4",
-      "highlight": [ "journalTab" ],
-      "text": "引导到这里。今天还有两件可做可不做的事，写在实验日志里。\n滚轮拉近拉远，按住左键拖动可以转镜头。",
+      "highlight": [ "tasks" ],
+      "text": "引导到这里。右上角那两条任务可做可不做，做到了多给奖励点。\n滚轮拉近拉远，按住左键拖动可以转镜头。",
       "advance": "click"
     }
   ],
@@ -120,7 +129,8 @@
     { "id": "fern", "when": { "type": "event", "kind": "StageUp", "species": "fern", "value": 2 }, "text": "折光蕨长好了。点它选一个方向，照到它的光会顺着那个方向传出去。" },
     { "id": "day5", "when": { "type": "dayStart", "day": 5 }, "text": "窜天竹只管往上长。今天结束前长到 4 节。" },
     { "id": "mutant", "when": { "type": "event", "kind": "MutantSeedMade" }, "text": "年头最久的那株三色堇结出了一颗不一样的种子。明天种下它。" },
-    { "id": "sun", "when": { "type": "event", "kind": "StageUp", "species": "sun", "value": 3 }, "text": "光源母体长成了，它会结花苞。它死了，这一天就失败。" },
+    { "id": "sunPlanted", "when": { "type": "event", "kind": "Planted", "species": "sun", "day": 6 }, "text": "光源母体种下了。它死了，这一天就失败。" },
+    { "id": "sun", "when": { "type": "event", "kind": "StageUp", "species": "sun", "value": 3 }, "text": "光源母体长成了，它会结花苞。" },
     { "id": "bud", "when": { "type": "event", "kind": "BudMade" }, "text": "光源母体结了花苞。点它，再点「送出花苞」，然后点一株植物，能救它一次。" },
     { "id": "stuck", "when": { "type": "turningDone" }, "text": "灯不听使唤了。能动的只剩田里的东西。" },
     { "id": "move", "when": { "type": "moveTool" }, "text": "铲子没了，换成搬家：先点要搬的，再点空格；点另一株就是两株对调。当天越搬越贵。" },

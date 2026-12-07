@@ -196,7 +196,7 @@
       ], "note": "" },
     { "id": "points", "category": "mechanics", "name": "奖励点和商店", "popup": false, "when": { "type": "result", "day": 1 },
       "line": "过关、完成当天的任务都给奖励点。",
-      "points": [ "商店一直开着，可以换种子和副光。第 1～6 天用铲子也要 1 点。", { "text": "第 7 天起还用来搬家。", "fromDay": 7 } ], "note": "" },
+      "points": [ "商店一直开着，可以换种子和副光。第 1～6 天用铲子也要 1 点。", { "text": "第 7 天起还用来搬家。", "fromDay": 7 }, { "text": "第 7 天起过关不再给点，可做可不做的「约定」还给。", "fromDay": 7 } ], "note": "" },
     { "id": "shovel", "category": "mechanics", "name": "铲子", "popup": false, "when": { "type": "dayStart", "fromDay": 2 },
       "line": "第 1～6 天。",
       "points": [ "清掉一株植物或一处残骸，1 点。" ], "note": "" },

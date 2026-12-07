@@ -1,0 +1,698 @@
+第 0 天 |  | 0.0 |  | music 1
+启动 | 
+第 1 天 | 游玩 | 0.5 | Planted, Planted | D3, B1
+第 1 天 | 游玩 | 5.5 | StageUp, StageUp | C1
+第 1 天 | 游玩 | 15.4 | StageUp, StageUp | C1
+第 1 天 | 游玩 | 30.3 | StageUp | C2
+第 1 天 | 游玩 | 30.8 | StageUp | 
+第 1 天 | 游玩 | 35.2 | SeedMade | D5, D6
+第 1 天 | 游玩 | 35.8 | Planted, SeedMade | D3
+第 1 天 | 游玩 | 45.1 |  | E4
+第 1 天 | 游玩 | 45.6 | FormTurned, SeedMade, FormTurned | M1, D5, D6
+第 1 天 | 游玩 | 47.3 | StageUp | C1
+第 1 天 | 游玩 | 51.7 |  | B1
+第 1 天 | 游玩 | 53.3 | SeedMade | 
+第 1 天 | 游玩 | 55.0 |  | E4
+第 1 天 | 游玩 | 57.2 | StageUp | C1
+第 1 天 | 游玩 | 60.0 | RewardEarned, RewardEarned, RewardEarned, DayWon | E5, settle
+第 1 天 | 游玩 | 60.0 |  | M3
+第 1 天 | 重开 | 0.0 |  | resume-after-result, E7
+第 1 天 | 不动到输 | 60.0 | RewardEarned, DayLost | E6, settle
+第 2 天 | 开局 | 0.0 |  | resume-after-result
+第 2 天 | 游玩 | 0.5 | Planted, Planted, Planted | D3, B1
+第 2 天 | 游玩 | 5.5 | StageUp, StageUp | C1
+第 2 天 | 游玩 | 15.4 | StageUp, StageUp | C1
+第 2 天 | 游玩 | 23.7 | StageUp | C1
+第 2 天 | 游玩 | 30.3 | StageUp | C2
+第 2 天 | 游玩 | 32.5 |  | B1
+第 2 天 | 游玩 | 33.6 | StageUp | C1
+第 2 天 | 游玩 | 38.5 | SeedMade, Planted | D5, D6, D3
+第 2 天 | 游玩 | 44.5 | StageUp | C2
+第 2 天 | 游玩 | 45.6 | FormTurned | M1
+第 2 天 | 游玩 | 46.7 |  | B1
+第 2 天 | 游玩 | 48.9 | StageUp | 
+第 2 天 | 游玩 | 51.7 | StageUp | C1
+第 2 天 | 游玩 | 52.8 | SeedMade, Planted | D5, D6, D3
+第 2 天 | 游玩 | 56.1 | SeedMade | 
+第 2 天 | 游玩 | 57.2 | SeedMade | 
+第 2 天 | 游玩 | 59.9 | FormTurned | M1
+第 2 天 | 游玩 | 61.6 |  | B1
+第 2 天 | 游玩 | 66.0 | StageUp | C1
+第 2 天 | 游玩 | 67.6 | FormTurned | 
+第 2 天 | 游玩 | 69.8 |  | B1
+第 2 天 | 游玩 | 72.0 | SeedMade | D5, D6
+第 2 天 | 游玩 | 73.7 | FormTurned | M1
+第 2 天 | 游玩 | 74.2 | StageUp | 
+第 2 天 | 游玩 | 79.2 | SeedMade | B1
+第 2 天 | 游玩 | 86.3 | SeedMade | D5, D6
+第 2 天 | 游玩 | 89.6 | FormTurned | M1
+第 2 天 | 游玩 | 90.2 |  | B1
+第 2 天 | 游玩 | 101.2 |  | B1
+第 2 天 | 游玩 | 102.8 | StageUp | C1
+第 2 天 | 游玩 | 104.5 | StageUp, FormTurned | C2, M1
+第 2 天 | 游玩 | 105.0 |  | E4
+第 2 天 | 游玩 | 108.3 | FormTurned | 
+第 2 天 | 游玩 | 111.1 | SeedMade | D5, D6, B1
+第 2 天 | 游玩 | 114.9 | SeedMade | 
+第 2 天 | 游玩 | 115.5 | SeedMade | E4
+第 2 天 | 游玩 | 119.9 | FormTurned | M1
+第 2 天 | 游玩 | 120.0 | RewardEarned, RewardEarned, RewardEarned, RewardEarned, DayWon | E5, settle
+第 2 天 | 游玩 | 120.0 |  | M3
+第 2 天 | 结算 | 120.0 |  | M3
+第 2 天 | 重开 | 0.0 |  | resume-after-result, E7
+第 2 天 | 不动到输 | 120.0 | RewardEarned, DayLost | E6, settle
+第 3 天 | 开局 | 0.0 |  | resume-after-result
+第 3 天 | 游玩 | 0.5 | Planted, Planted | D3
+第 3 天 | 游玩 | 3.8 |  | B1
+第 3 天 | 游玩 | 5.5 | StageUp | C1
+第 3 天 | 游玩 | 7.1 | SeedMade | D5, D6
+第 3 天 | 游玩 | 8.2 | SeedMade, FormTurned | M1
+第 3 天 | 游玩 | 8.8 | StageUp, SeedMade | C1
+第 3 天 | 游玩 | 9.9 | SeedMade | D5, D6
+第 3 天 | 游玩 | 12.1 | FormTurned | M1
+第 3 天 | 游玩 | 15.4 | FormTurned | M1
+第 3 天 | 游玩 | 18.7 | SeedMade, StageUp | D5, D6, C1
+第 3 天 | 游玩 | 20.4 |  | B1
+第 3 天 | 游玩 | 22.6 | FormTurned | M1
+第 3 天 | 游玩 | 23.7 | FormTurned | 
+第 3 天 | 游玩 | 25.9 |  | B1
+第 3 天 | 游玩 | 27.0 | StageUp | C1
+第 3 天 | 游玩 | 29.7 | SeedMade | D5, D6
+第 3 天 | 游玩 | 30.3 | FogWarning, SeedMade | G1
+第 3 天 | 游玩 | 30.8 |  | B1
+第 3 天 | 游玩 | 31.9 | SeedMade | 
+第 3 天 | 游玩 | 35.2 | FogStarted | loop+G2
+第 3 天 | 游玩 | 39.0 |  | B1
+第 3 天 | 游玩 | 41.8 | FormTurned, FogCleared | M1, loop-G2, G3
+第 3 天 | 游玩 | 44.5 |  | B1
+第 3 天 | 游玩 | 48.4 | StageUp, SeedMade | C2, D5, D6
+第 3 天 | 游玩 | 51.7 | FormTurned | M1
+第 3 天 | 游玩 | 52.2 | StageUp | 
+第 3 天 | 游玩 | 53.9 | SeedMade | B1
+第 3 天 | 游玩 | 55.0 | FormTurned | 
+第 3 天 | 游玩 | 57.2 | FormTurned | 
+第 3 天 | 游玩 | 59.4 | SeedMade | D5, D6
+第 3 天 | 游玩 | 59.9 | SeedMade | 
+第 3 天 | 游玩 | 61.6 | SeedMade | 
+第 3 天 | 游玩 | 62.1 | SeedMade | 
+第 3 天 | 游玩 | 66.0 | FormTurned | M1
+第 3 天 | 游玩 | 68.2 | FormTurned | 
+第 3 天 | 游玩 | 69.8 | FormTurned | 
+第 3 天 | 游玩 | 70.4 | FogWarning | G1
+第 3 天 | 游玩 | 71.5 | FormTurned | 
+第 3 天 | 游玩 | 72.0 | SeedMade | D5, D6
+第 3 天 | 游玩 | 75.3 | FogStarted | loop+G2, B1
+第 3 天 | 游玩 | 77.5 | FormTurned | M1
+第 3 天 | 游玩 | 80.8 | FormTurned | 
+第 3 天 | 游玩 | 82.5 | FogCleared | loop-G2, G3
+第 3 天 | 游玩 | 83.0 |  | B1
+第 3 天 | 游玩 | 84.7 | SeedMade | D5, D6
+第 3 天 | 游玩 | 85.2 | SeedMade | 
+第 3 天 | 游玩 | 89.1 | FormTurned | M1, B1
+第 3 天 | 游玩 | 90.2 | SeedMade | D5, D6
+第 3 天 | 游玩 | 91.8 | FormTurned | 
+第 3 天 | 游玩 | 93.5 | FormTurned | 
+第 3 天 | 游玩 | 95.7 | SeedMade | 
+第 3 天 | 游玩 | 97.3 | SeedMade | 
+第 3 天 | 游玩 | 97.9 | FormTurned | M1
+第 3 天 | 游玩 | 101.2 |  | B1
+第 3 天 | 游玩 | 102.3 | SeedMade | D5, D6
+第 3 天 | 游玩 | 103.4 | FormTurned | 
+第 3 天 | 游玩 | 105.0 |  | E4
+第 3 天 | 游玩 | 106.1 | FormTurned | M1
+第 3 天 | 游玩 | 107.8 | SeedMade | 
+第 3 天 | 游玩 | 109.4 | FormTurned | 
+第 3 天 | 游玩 | 112.2 |  | B1
+第 3 天 | 游玩 | 114.4 | FormTurned | M1
+第 3 天 | 游玩 | 115.5 |  | E4
+第 3 天 | 游玩 | 120.0 | RewardEarned, RewardEarned, RewardEarned, RewardEarned, DayWon | E5, settle
+第 3 天 | 游玩 | 120.0 |  | M3
+第 3 天 | 结算 | 120.0 |  | M3
+第 3 天 | 重开 | 0.0 |  | resume-after-result, E7
+第 3 天 | 不动到输 | 120.0 | SeedMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, Wilted, Died, FormTurned, Wilted, FogWarning, SeedMade, FormTurned, SeedMade, Died, FogStarted, FormTurned, FogCleared, SeedMade, FormTurned, FormTurned, SeedMade, FormTurned, FormTurned, FogWarning, SeedMade, FogStarted, SeedMade, FormTurned, FogCleared, FormTurned, FormTurned, FormTurned, SeedMade, SeedMade, FormTurned, FormTurned, RewardEarned, DayLost | D5, D6, M1, C3, C5, G1, loop+G2, loop-G2, G3, loop+G2, loop-G2, E6, settle
+第 4 天 | 开局 | 0.0 |  | resume-after-result
+第 4 天 | 游玩 | 0.5 | Planted, Planted, Planted | D3, B1
+第 4 天 | 游玩 | 5.5 | SeedMade, StageUp | D5, D6, C1
+第 4 天 | 游玩 | 9.9 | SeedMade, SeedMade | 
+第 4 天 | 游玩 | 10.5 | FormTurned | M1
+第 4 天 | 游玩 | 12.1 | FormTurned | 
+第 4 天 | 游玩 | 15.4 | FormTurned, SeedMade | D5, D6, B1
+第 4 天 | 游玩 | 16.0 | StageUp | C1
+第 4 天 | 游玩 | 17.1 | FormTurned, StageUp | 
+第 4 天 | 游玩 | 17.6 | SeedMade | 
+第 4 天 | 游玩 | 18.2 | SeedMade | 
+第 4 天 | 游玩 | 19.3 | StageUp | 
+第 4 天 | 游玩 | 24.2 | SeedMade | D5, D6
+第 4 天 | 游玩 | 25.3 | FogWarning | G1
+第 4 天 | 游玩 | 27.5 | SeedMade, FormTurned | M1
+第 4 天 | 游玩 | 30.3 | FogStarted | loop+G2
+第 4 天 | 游玩 | 30.8 | FormTurned, StageUp | C2
+第 4 天 | 游玩 | 31.4 |  | B1
+第 4 天 | 游玩 | 31.9 | FormTurned | 
+第 4 天 | 游玩 | 37.9 | SeedMade | D5, D6
+第 4 天 | 游玩 | 38.5 | FogCleared | loop-G2, G3
+第 4 天 | 游玩 | 39.6 | SeedMade | 
+第 4 天 | 游玩 | 40.7 | SeedMade | 
+第 4 天 | 游玩 | 41.2 | Planted | D3, B1
+第 4 天 | 游玩 | 43.4 | SeedMade | 
+第 4 天 | 游玩 | 46.2 | FormTurned | M1
+第 4 天 | 游玩 | 47.8 | FormTurned | 
+第 4 天 | 游玩 | 48.9 | FormTurned | 
+第 4 天 | 游玩 | 50.0 |  | B1
+第 4 天 | 游玩 | 50.6 | StageUp | C1
+第 4 天 | 游玩 | 51.7 | StageUp | 
+第 4 天 | 游玩 | 55.5 | FogWarning | G1
+第 4 天 | 游玩 | 56.1 | SeedMade | D5, D6
+第 4 天 | 游玩 | 58.8 |  | B1
+第 4 天 | 游玩 | 60.5 | FogStarted | loop+G2
+第 4 天 | 游玩 | 62.1 | SeedMade | 
+第 4 天 | 游玩 | 62.7 | FormTurned | M1
+第 4 天 | 游玩 | 63.8 | FormTurned, FormTurned | 
+第 4 天 | 游玩 | 66.0 | SeedMade, Planted, SeedMade, FormTurned | D5, D6, D3
+第 4 天 | 游玩 | 66.5 | FormTurned | 
+第 4 天 | 游玩 | 68.2 | FogCleared | loop-G2, G3
+第 4 天 | 游玩 | 70.9 |  | B1
+第 4 天 | 游玩 | 71.5 | SeedMade | 
+第 4 天 | 游玩 | 72.6 | StageUp | C1
+第 4 天 | 游玩 | 78.1 | FormTurned | M1
+第 4 天 | 游玩 | 81.4 | FormTurned | B1
+第 4 天 | 游玩 | 82.5 | SeedMade, FormTurned | D5, D6
+第 4 天 | 游玩 | 85.2 | FogWarning | G1
+第 4 天 | 游玩 | 88.0 | StageUp | C2
+第 4 天 | 游玩 | 89.6 | SeedMade | 
+第 4 天 | 游玩 | 90.2 | FogStarted | loop+G2
+第 4 天 | 游玩 | 91.8 | StageUp | 
+第 4 天 | 游玩 | 92.4 |  | B1
+第 4 天 | 游玩 | 95.1 | FormTurned | M1
+第 4 天 | 游玩 | 97.9 | SeedMade, FogCleared | D5, D6, loop-G2, G3
+第 4 天 | 游玩 | 100.1 | FormTurned, SeedMade | B1
+第 4 天 | 游玩 | 101.2 | SeedMade | 
+第 4 天 | 游玩 | 102.3 | FormTurned | 
+第 4 天 | 游玩 | 103.4 | FormTurned | M1
+第 4 天 | 游玩 | 105.0 |  | E4
+第 4 天 | 游玩 | 106.7 | FormTurned, FormTurned | 
+第 4 天 | 游玩 | 108.3 | SeedMade | D5, D6
+第 4 天 | 游玩 | 108.9 |  | B1
+第 4 天 | 游玩 | 110.0 | FormTurned | 
+第 4 天 | 游玩 | 110.5 | StageUp | C1
+第 4 天 | 游玩 | 111.6 | SeedMade | 
+第 4 天 | 游玩 | 115.5 |  | E4
+第 4 天 | 游玩 | 116.0 |  | B1
+第 4 天 | 游玩 | 116.6 | FormTurned | M1
+第 4 天 | 游玩 | 119.9 | SeedMade | D5, D6
+第 4 天 | 游玩 | 120.0 | RewardEarned, RewardEarned, RewardEarned, RewardEarned, DayWon | E5, settle
+第 4 天 | 游玩 | 120.0 |  | M3
+第 4 天 | 结算 | 120.0 |  | M3
+第 4 天 | 重开 | 0.0 |  | resume-after-result, E7
+第 4 天 | 不动到输 | 120.0 | SeedMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, Wilted, Wilted, Died, Died, FogWarning, FormTurned, Wilted, FogStarted, SeedMade, FormTurned, SeedMade, Died, FogCleared, FormTurned, SeedMade, FormTurned, FormTurned, FogWarning, SeedMade, FogStarted, FogCleared, FormTurned, FormTurned, SeedMade, SeedMade, FormTurned, FormTurned, FogWarning, FogStarted, FogCleared, FormTurned, FormTurned, SeedMade, SeedMade, FormTurned, FormTurned, RewardEarned, DayLost | D5, D6, M1, C3, C5, G1, loop+G2, loop-G2, G3, loop+G2, loop-G2, loop+G2, loop-G2, E6, settle
+第 5 天 | 开局 | 0.0 |  | resume-after-result
+第 5 天 | 游玩 | 0.5 | Planted, Planted | D3, B1
+第 5 天 | 游玩 | 5.5 | FormTurned, SeedMade, SeedMade | M1, D5, D6
+第 5 天 | 游玩 | 6.0 | StageUp | C1
+第 5 天 | 游玩 | 9.9 | SeedMade | 
+第 5 天 | 游玩 | 10.5 | SeedMade, FormTurned, SeedMade | 
+第 5 天 | 游玩 | 11.0 | FormTurned, SeedMade, Planted | D3
+第 5 天 | 游玩 | 12.7 | FormTurned | 
+第 5 天 | 游玩 | 15.4 | FormTurned, SeedMade, SeedMade | M1, D5, D6
+第 5 天 | 游玩 | 16.0 | StageUp | C1
+第 5 天 | 游玩 | 17.6 | StageUp | C2
+第 5 天 | 游玩 | 20.4 | FogWarning | G1
+第 5 天 | 游玩 | 21.5 | FormTurned | M1
+第 5 天 | 游玩 | 22.6 | NodeGrown | K2
+第 5 天 | 游玩 | 23.1 | SeedMade | D5, D6
+第 5 天 | 游玩 | 25.3 | FogStarted, FormTurned | loop+G2
+第 5 天 | 游玩 | 26.4 | StageUp | C2
+第 5 天 | 游玩 | 29.2 | NodeGrown | 
+第 5 天 | 游玩 | 30.3 | StageUp | C1
+第 5 天 | 游玩 | 31.9 | FogCleared | loop-G2, G3
+第 5 天 | 游玩 | 32.5 | FormTurned | M1
+第 5 天 | 游玩 | 33.0 | FormTurned | 
+第 5 天 | 游玩 | 34.1 | SeedMade | D5, D6
+第 5 天 | 游玩 | 34.7 | SeedMade | 
+第 5 天 | 游玩 | 35.8 | NodeGrown | K2
+第 5 天 | 游玩 | 36.3 | SeedMade | 
+第 5 天 | 游玩 | 41.2 | SeedMade, Planted | D5, D6, D3
+第 5 天 | 游玩 | 42.3 | NodeGrown | K2
+第 5 天 | 游玩 | 43.4 |  | B1
+第 5 天 | 游玩 | 44.5 | SeedMade, FormTurned, SeedMade | M1
+第 5 天 | 游玩 | 45.1 | FormTurned, FogWarning | G1
+第 5 天 | 游玩 | 46.2 | SeedMade | 
+第 5 天 | 游玩 | 48.4 | FormTurned | B1
+第 5 天 | 游玩 | 50.0 | FormTurned, FogStarted | M1, loop+G2
+第 5 天 | 游玩 | 50.6 | SeedMade, FormTurned | D5, D6
+第 5 天 | 游玩 | 52.2 | StageUp | C1
+第 5 天 | 游玩 | 53.3 |  | B1
+第 5 天 | 游玩 | 56.6 | SeedMade | D5, D6
+第 5 天 | 游玩 | 58.3 | SeedMade | B1
+第 5 天 | 游玩 | 59.9 | FogCleared, FormTurned | loop-G2, G3, M1
+第 5 天 | 游玩 | 62.1 | StageUp | C1
+第 5 天 | 游玩 | 63.2 | FormTurned | 
+第 5 天 | 游玩 | 64.9 |  | B1
+第 5 天 | 游玩 | 68.2 | SeedMade | D5, D6
+第 5 天 | 游玩 | 69.3 | FormTurned | M1
+第 5 天 | 游玩 | 70.4 | FogWarning | G1
+第 5 天 | 游玩 | 70.9 | SeedMade, FormTurned | B1
+第 5 天 | 游玩 | 73.1 | SeedMade | 
+第 5 天 | 游玩 | 75.3 | FogStarted, FormTurned | loop+G2
+第 5 天 | 游玩 | 77.0 |  | B1
+第 5 天 | 游玩 | 79.7 | FormTurned | M1
+第 5 天 | 游玩 | 80.3 | SeedMade | D5, D6
+第 5 天 | 游玩 | 83.0 | FormTurned | 
+第 5 天 | 游玩 | 83.6 | FogCleared, SeedMade | loop-G2, G3
+第 5 天 | 游玩 | 84.1 | SeedMade | 
+第 5 天 | 游玩 | 86.9 |  | B1
+第 5 天 | 游玩 | 87.4 | SeedMade | D5, D6
+第 5 天 | 游玩 | 88.0 | SeedMade | 
+第 5 天 | 游玩 | 88.5 | FormTurned | M1
+第 5 天 | 游玩 | 89.1 | SeedMade | 
+第 5 天 | 游玩 | 89.6 | FormTurned | 
+第 5 天 | 游玩 | 91.8 |  | B1
+第 5 天 | 游玩 | 95.1 | FogWarning, FormTurned | G1, M1, B1
+第 5 天 | 游玩 | 96.2 | StageUp | C1
+第 5 天 | 游玩 | 96.8 | FormTurned | 
+第 5 天 | 游玩 | 99.5 |  | B1
+第 5 天 | 游玩 | 100.1 | FogStarted | loop+G2
+第 5 天 | 游玩 | 100.6 | StageUp | C2
+第 5 天 | 游玩 | 103.9 |  | B1
+第 5 天 | 游玩 | 105.0 |  | E4
+第 5 天 | 游玩 | 106.7 | FormTurned, FormTurned | M1
+第 5 天 | 游玩 | 107.2 | StageUp | C1
+第 5 天 | 游玩 | 107.8 | FogCleared | loop-G2, G3
+第 5 天 | 游玩 | 110.5 |  | B1
+第 5 天 | 游玩 | 111.6 | SeedMade | D5, D6
+第 5 天 | 游玩 | 113.3 | FormTurned | M1
+第 5 天 | 游玩 | 114.9 | FormTurned | 
+第 5 天 | 游玩 | 115.5 |  | E4
+第 5 天 | 游玩 | 116.0 | SeedMade, FormTurned | 
+第 5 天 | 游玩 | 117.1 |  | B1
+第 5 天 | 游玩 | 118.2 | FormTurned | 
+第 5 天 | 游玩 | 120.0 | MutantSeedMade, RewardEarned, RewardEarned, RewardEarned, RewardEarned, DayWon | M4, E5, settle
+第 5 天 | 游玩 | 120.0 |  | M3
+第 5 天 | 结籽演出 | 120.0 |  | M3
+第 5 天 | 重开 | 0.0 |  | resume-after-result, E7
+第 5 天 | 不动到输 | 120.0 | SeedMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, Wilted, Wilted, Wilted, FogWarning, FogStarted, FormTurned, Died, Died, Died, Wilted, Wilted, SeedMade, FormTurned, SeedMade, Died, FogCleared, Died, Wilted, Wilted, FormTurned, FormTurned, FogWarning, SeedMade, SeedMade, FogStarted, Died, Died, FormTurned, FogCleared, FormTurned, FormTurned, FogWarning, SeedMade, FormTurned, SeedMade, FogStarted, FogCleared, FormTurned, FormTurned, FogWarning, FormTurned, FogStarted, SeedMade, FormTurned, FogCleared, SeedMade, FormTurned, FormTurned, RewardEarned, DayLost | D5, D6, M1, C3, G1, loop+G2, C5, loop-G2, G3, loop+G2, loop-G2, loop+G2, loop-G2, loop+G2, loop-G2, E6, settle
+第 6 天 | 开局 | 0.0 |  | resume-after-result
+第 6 天 | 游玩 | 0.5 | Planted | D3, B1
+第 6 天 | 游玩 | 5.5 | SeedMade, FormTurned, StageUp, FormTurned, SeedMade | D5, D6, M1, C1
+第 6 天 | 游玩 | 6.6 | SeedMade | 
+第 6 天 | 游玩 | 10.5 | SeedMade, SeedMade, Planted, SeedMade | D3
+第 6 天 | 游玩 | 11.6 | SeedMade, FormTurned | 
+第 6 天 | 游玩 | 12.7 | FormTurned | 
+第 6 天 | 游玩 | 15.4 | FormTurned, SeedMade, StageUp, SeedMade | M1, D5, D6, C1
+第 6 天 | 游玩 | 17.1 | FormTurned, SeedMade, StageUp | C2
+第 6 天 | 游玩 | 19.8 | SeedMade, StageUp | 
+第 6 天 | 游玩 | 20.4 | FogWarning, FormTurned | G1
+第 6 天 | 游玩 | 24.8 | FormTurned | M1
+第 6 天 | 游玩 | 25.3 | FogStarted | loop+G2
+第 6 天 | 游玩 | 30.3 | FormTurned, StageUp | C2
+第 6 天 | 游玩 | 31.4 | SeedMade | D5, D6
+第 6 天 | 游玩 | 33.6 | FormTurned, SeedMade | M1
+第 6 天 | 游玩 | 34.7 | FogCleared, SeedMade, SeedMade, SeedMade | loop-G2, G3, B1
+第 6 天 | 游玩 | 35.8 | BudMade | J1
+第 6 天 | 游玩 | 37.9 | FormTurned | 
+第 6 天 | 游玩 | 38.5 | FormTurned | 
+第 6 天 | 游玩 | 39.0 | FormTurned | 
+第 6 天 | 游玩 | 40.1 | SeedMade, SeedMade, SeedMade | D5, D6
+第 6 天 | 游玩 | 41.2 | SeedMade | 
+第 6 天 | 游玩 | 42.3 | SeedMade | 
+第 6 天 | 游玩 | 44.0 | SeedMade | 
+第 6 天 | 游玩 | 44.5 | BudMade | J1
+第 6 天 | 游玩 | 45.1 | FogWarning | G1
+第 6 天 | 游玩 | 45.6 | FormTurned, FormTurned | M1
+第 6 天 | 游玩 | 46.7 |  | B1
+第 6 天 | 游玩 | 50.0 | FogStarted | loop+G2
+第 6 天 | 游玩 | 51.1 | FormTurned | 
+第 6 天 | 游玩 | 52.8 | FormTurned, FormTurned | M1
+第 6 天 | 游玩 | 53.9 | BudMade, BudGiven | J1, J3, J4
+第 6 天 | 游玩 | 55.0 | FormTurned | 
+第 6 天 | 游玩 | 57.7 | SeedMade | D5, D6
+第 6 天 | 游玩 | 58.3 | FogCleared | loop-G2, G3
+第 6 天 | 游玩 | 58.8 | BudMade, StageUp, BudGiven | C1
+第 6 天 | 游玩 | 59.9 | FormTurned | 
+第 6 天 | 游玩 | 60.5 | FormTurned | M1
+第 6 天 | 游玩 | 61.6 | SeedMade | 
+第 6 天 | 游玩 | 62.1 | SeedMade | 
+第 6 天 | 游玩 | 62.7 | SeedMade | 
+第 6 天 | 游玩 | 63.8 | BudMade, BudGiven | J1, J3, J4
+第 6 天 | 游玩 | 64.3 | SeedMade | 
+第 6 天 | 游玩 | 66.0 | SeedMade | D5, D6
+第 6 天 | 游玩 | 66.5 | SeedMade, FormTurned | 
+第 6 天 | 游玩 | 68.7 | BudMade, StageUp, BudGiven, FormTurned | C1, M1
+第 6 天 | 游玩 | 69.3 | FormTurned | 
+第 6 天 | 游玩 | 69.8 | FormTurned | 
+第 6 天 | 游玩 | 70.4 | FormTurned, FogWarning | G1
+第 6 天 | 游玩 | 73.7 | BudMade, BudGiven | J1, J3, J4
+第 6 天 | 游玩 | 75.3 | FogStarted, FormTurned, SeedMade | loop+G2, D5, D6
+第 6 天 | 游玩 | 78.6 | BudMade, BudGiven | 
+第 6 天 | 游玩 | 79.2 | SeedMade, SeedMade | 
+第 6 天 | 游玩 | 79.7 | FormTurned | M1
+第 6 天 | 游玩 | 81.9 | FormTurned, SeedMade | 
+第 6 天 | 游玩 | 82.5 | FogCleared | loop-G2, G3
+第 6 天 | 游玩 | 83.6 | BudMade | J1
+第 6 天 | 游玩 | 84.1 | SeedMade, FormTurned, BudGiven | D5, D6, J3, J4
+第 6 天 | 游玩 | 85.8 | FormTurned | 
+第 6 天 | 游玩 | 88.5 | FormTurned | M1
+第 6 天 | 游玩 | 89.1 | BudMade, BudGiven, FormTurned | 
+第 6 天 | 游玩 | 91.8 | SeedMade | 
+第 6 天 | 游玩 | 94.0 | BudMade, StageUp, BudGiven | J1, C2, J3, J4
+第 6 天 | 游玩 | 94.6 | SeedMade, FormTurned, SeedMade | D5, D6
+第 6 天 | 游玩 | 95.1 | FogWarning | G1
+第 6 天 | 游玩 | 96.2 | FormTurned, SeedMade | 
+第 6 天 | 游玩 | 97.3 | FormTurned | M1
+第 6 天 | 游玩 | 99.0 | SeedMade, BudMade, BudGiven | 
+第 6 天 | 游玩 | 99.5 | FormTurned | 
+第 6 天 | 游玩 | 100.1 | FogStarted | loop+G2
+第 6 天 | 游玩 | 100.6 | FormTurned | 
+第 6 天 | 游玩 | 103.9 | BudMade, SeedMade, BudGiven | J1, D5, D6, J3, J4
+第 6 天 | 游玩 | 104.5 | FormTurned | 
+第 6 天 | 游玩 | 105.0 |  | E4
+第 6 天 | 游玩 | 106.7 | FogCleared | loop-G2, G3
+第 6 天 | 游玩 | 107.2 | SeedMade | 
+第 6 天 | 游玩 | 108.9 | BudMade, BudGiven | 
+第 6 天 | 游玩 | 110.0 | FormTurned | M1
+第 6 天 | 游玩 | 111.1 | FormTurned | 
+第 6 天 | 游玩 | 113.8 | BudMade, SeedMade, FormTurned, BudGiven | J1, D5, D6, J3, J4
+第 6 天 | 游玩 | 114.4 | FormTurned | 
+第 6 天 | 游玩 | 115.5 |  | E4
+第 6 天 | 游玩 | 118.2 | FormTurned | M1
+第 6 天 | 游玩 | 118.8 | BudMade, BudGiven | 
+第 6 天 | 游玩 | 119.3 | FormTurned | 
+第 6 天 | 游玩 | 120.0 | RewardEarned, DayWon | H1
+第 6 天 | 演出「实验日志：实验成功。」 | 120.0 |  | E5, settle
+第 6 天 | 重开 | 0.0 |  | resume-after-result, E7
+第 6 天 | 不动到输 | 120.0 | Wilted, Wilted, Wilted, Wilted, Wilted, Wilted, FogWarning, Wilted, Wilted, FogStarted, Died, Died, Died, Died, Died, Died, Died, Died, Wilted, Died, FogCleared, Wilted, Wilted, Wilted, Wilted, FogWarning, Died, FogStarted, Died, Died, Died, FogCleared, FogWarning, FogStarted, FogCleared, FogWarning, FogStarted, FogCleared, RewardEarned, DayLost | C3, G1, loop+G2, C5, loop-G2, G3, loop+G2, loop-G2, loop+G2, loop-G2, loop+G2, loop-G2, E6, settle
+第 7 天 | 开局 | 0.1 |  | resume-after-result, loop+A3
+第 7 天 | 转灯 | 5.0 | BudMade, SeedMade, FormTurned, SeedMade, FormTurned | J1, D5, D6, M1
+第 7 天 | 转灯 | 10.0 | SeedMade, BudMade, SeedMade, SeedMade, FormTurned | D5, D6, J1, M1
+第 7 天 | 转灯 | 15.0 | BudMade, SeedMade, FormTurned, SeedMade, StageUp | J1, D5, D6, M1, C2
+第 7 天 | 转灯 | 20.0 | Wilted, FormTurned, Wilted, Wilted, FormTurned | C3, M1
+第 7 天 | 转灯 | 25.0 | FormTurned, SeedMade | M1, D5, D6
+第 7 天 | 转灯 | 28.5 |  | A3b
+第 7 天 | 转灯 | 28.6 | Died | H2, C5
+第 7 天 | 演出「灯慢慢停住了。」 | 28.6 |  | H3
+第 7 天 | 演出「信号中断」 | 28.6 |  | music off
+第 7 天 | 演出「现在，轮到你了」 | 0.0 |  | music 2, M5
+第 7 天 | 按键 | 0.0 | LampStuck | B3h
+第 7 天 | 游玩 | 0.6 | Planted, SeedMade, FormTurned, BudGiven, BudMade | D3, D5, D6, M1, J3, J4, J1
+第 7 天 | 游玩 | 1.1 | SeedMade, FormTurned, BudGiven | 
+第 7 天 | 游玩 | 1.7 | SeedMade, SeedMade, FormTurned, SeedMade, SeedMade, SeedMade | 
+第 7 天 | 游玩 | 5.1 | BudMade, StageUp | C1
+第 7 天 | 游玩 | 5.6 | FormTurned, BudGiven | 
+第 7 天 | 游玩 | 6.7 | FormTurned, FormTurned | 
+第 7 天 | 游玩 | 10.1 | BudMade | J1
+第 7 天 | 游玩 | 10.6 | FormTurned, BudGiven | M1, J3, J4
+第 7 天 | 游玩 | 11.7 | FormTurned | 
+第 7 天 | 游玩 | 13.4 | SeedMade | D5, D6
+第 7 天 | 游玩 | 15.1 | BudMade, StageUp, SeedMade, FormTurned, BudGiven | C1
+第 7 天 | 游玩 | 16.8 | FormTurned, SeedMade | 
+第 7 天 | 游玩 | 20.1 | BudMade, BudGiven | J1, J3, J4
+第 7 天 | 游玩 | 21.8 | SeedMade, FormTurned, SeedMade, FormTurned | D5, D6, M1
+第 7 天 | 游玩 | 22.3 | FormTurned | 
+第 7 天 | 游玩 | 25.1 | BudMade, BudGiven | 
+第 7 天 | 游玩 | 25.7 | SeedMade | 
+第 7 天 | 游玩 | 26.8 | FormTurned | 
+第 7 天 | 游玩 | 27.3 | FormTurned | 
+第 7 天 | 游玩 | 29.6 | SeedMade | D5, D6
+第 7 天 | 游玩 | 30.1 | BudMade, StageUp, BudGiven | J1, C2, J3, J4
+第 7 天 | 游玩 | 31.8 | SeedMade, FormTurned, SeedMade, SeedMade | M1
+第 7 天 | 游玩 | 35.1 | BudMade, SeedMade, FormTurned, BudGiven | 
+第 7 天 | 游玩 | 36.8 | FormTurned, FormTurned | 
+第 7 天 | 游玩 | 37.4 | FormTurned | 
+第 7 天 | 游玩 | 40.2 | BudMade, SeedMade, BudGiven | J1, D5, D6, J3, J4
+第 7 天 | 游玩 | 41.8 | FormTurned | M1
+第 7 天 | 游玩 | 45.2 | BudMade, FormTurned, BudGiven | 
+第 7 天 | 游玩 | 45.7 | SeedMade | 
+第 7 天 | 游玩 | 46.8 | SeedMade, FormTurned, SeedMade, SeedMade | 
+第 7 天 | 游玩 | 49.6 | SeedMade | D5, D6
+第 7 天 | 游玩 | 50.2 | BudMade, BudGiven | J1, J3, J4
+第 7 天 | 游玩 | 51.9 | FormTurned, FormTurned | M1
+第 7 天 | 游玩 | 52.4 | FormTurned | 
+第 7 天 | 游玩 | 55.2 | BudMade, StageUp, BudGiven | C2
+第 7 天 | 游玩 | 56.9 | FormTurned | 
+第 7 天 | 游玩 | 60.2 | FogWarning, BudMade, SeedMade, BudGiven, FormTurned | G1, J1, D5, D6, J3, J4, M1
+第 7 天 | 游玩 | 61.9 | FormTurned | 
+第 7 天 | 游玩 | 65.2 | FogStarted, BudMade, SeedMade, BudGiven | loop+G2
+第 7 天 | 游玩 | 66.9 | FormTurned | 
+第 7 天 | 游玩 | 67.5 | FormTurned | 
+第 7 天 | 游玩 | 70.2 | BudMade, FormTurned, BudGiven | J1, M1, J3, J4
+第 7 天 | 游玩 | 71.9 | SeedMade, FormTurned, FormTurned | D5, D6
+第 7 天 | 游玩 | 74.1 | FogCleared | loop-G2, G3
+第 7 天 | 游玩 | 74.7 | SeedMade | 
+第 7 天 | 游玩 | 75.2 | SeedMade, BudMade, SeedMade, FormTurned, BudGiven | 
+第 7 天 | 游玩 | 75.8 | SeedMade | 
+第 7 天 | 游玩 | 76.9 | SeedMade, SeedMade, SeedMade | 
+第 7 天 | 游玩 | 80.3 | BudMade, BudGiven | J1, J3, J4
+第 7 天 | 游玩 | 81.9 | FormTurned, FormTurned | M1
+第 7 天 | 游玩 | 82.5 | FormTurned | 
+第 7 天 | 游玩 | 85.3 | BudMade, BudGiven | 
+第 7 天 | 游玩 | 86.9 | FormTurned, SeedMade, FormTurned | D5, D6
+第 7 天 | 游玩 | 90.3 | BudMade, SeedMade, FormTurned, BudGiven | J1, M1, J3, J4
+第 7 天 | 游玩 | 95.3 | BudMade, BudGiven | 
+第 7 天 | 游玩 | 97.0 | FormTurned, FormTurned | 
+第 7 天 | 游玩 | 97.5 | FormTurned | 
+第 7 天 | 游玩 | 100.3 | BudMade, BudGiven | J1, J3, J4
+第 7 天 | 游玩 | 102.0 | FormTurned, FormTurned | M1
+第 7 天 | 游玩 | 104.8 | SeedMade | D5, D6
+第 7 天 | 游玩 | 105.3 | BudMade, FormTurned, BudGiven | E4
+第 7 天 | 游玩 | 110.3 | SeedMade, BudMade, SeedMade, BudGiven | J1, J3, J4
+第 7 天 | 游玩 | 111.5 | SeedMade, FormTurned | M1
+第 7 天 | 游玩 | 112.0 | FormTurned | 
+第 7 天 | 游玩 | 112.6 | FormTurned | 
+第 7 天 | 游玩 | 115.4 | BudMade, FormTurned, BudGiven, SeedMade | D5, D6, E4
+第 7 天 | 游玩 | 116.5 | FormTurned | 
+第 7 天 | 游玩 | 117.0 | FormTurned | 
+第 7 天 | 游玩 | 120.0 | RewardEarned, DayWon | E5, settle
+第 7 天 | 重开 | 0.0 |  | resume-after-result, E7b
+第 7 天 | 不动到输 | 120.0 | SeedMade, SeedMade, FormTurned, SeedMade, SeedMade, SeedMade, FormTurned, FormTurned, FormTurned, FormTurned, SeedMade, Wilted, Wilted, SeedMade, FormTurned, SeedMade, FormTurned, FormTurned, Died, Died, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, FormTurned, Wilted, FormTurned, Wilted, Wilted, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, FormTurned, FormTurned, Died, Died, Died, FogWarning, FormTurned, FogStarted, FormTurned, SeedMade, FormTurned, FogCleared, FormTurned, SeedMade, SeedMade, SeedMade, FormTurned, SeedMade, FormTurned, FormTurned, SeedMade, FormTurned, FormTurned, FormTurned, FormTurned, FormTurned, SeedMade, FormTurned, FormTurned, FormTurned, RewardEarned, DayWon | D5, D6, M1, C3, C5, G1, loop+G2, loop-G2, G3, E5, settle
+第 8 天 | 开局 | 0.0 |  | resume-after-result, K1
+第 8 天 | 按键 | 0.0 | LampStuck | B3h
+第 8 天 | 游玩 | 0.6 | Planted | D3
+第 8 天 | 游玩 | 5.0 | BudMade, SeedMade, FormTurned, SeedMade, FormTurned | J1, D5, D6, M1
+第 8 天 | 游玩 | 5.6 | Planted, StageUp, BudGiven | C1, J3, J4
+第 8 天 | 游玩 | 10.1 | FogWarning, SeedMade, BudMade, StageUp, SeedMade, SeedMade, FormTurned | G1
+第 8 天 | 游玩 | 10.6 | BudGiven | 
+第 8 天 | 游玩 | 15.1 | FogStarted, BudMade, SeedMade, FormTurned, SeedMade, StageUp, StageUp, BudGiven | loop+G2, J1, D5, D6, M1, C2, C1, J3, J4
+第 8 天 | 游玩 | 20.1 | BudMade, Wilted, FormTurned, Wilted, Wilted, FormTurned, NodeGrown, BudGiven, StageUp | C3, K2
+第 8 天 | 游玩 | 24.5 | FogCleared | loop-G2, G3
+第 8 天 | 游玩 | 25.1 | BudMade, FormTurned, SeedMade, Recovered, SeedMade, FormTurned, BudGiven | J1, M1, D5, D6, C4, J3, J4
+第 8 天 | 游玩 | 29.0 | Died, Died | C5
+第 8 天 | 游玩 | 30.1 | SeedMade, BudMade, SeedMade, FormTurned, SeedMade, SeedMade, SeedMade, NodeGrown, BudGiven | K2
+第 8 天 | 游玩 | 35.1 | BudMade, FormTurned, FormTurned, NodeGrown, BudGiven, StageUp | J1, M1, J3, J4, C2
+第 8 天 | 游玩 | 39.5 | Wilted | C3
+第 8 天 | 游玩 | 40.1 | BudMade, SeedMade, Wilted, FormTurned, NodeGrown, BudGiven | D5, D6, K2
+第 8 天 | 游玩 | 42.3 | Wilted, Wilted | 
+第 8 天 | 游玩 | 45.1 | BudMade, FormTurned, SeedMade, Recovered, FormTurned, BudGiven | J1, M1, C4, J3, J4
+第 8 天 | 游玩 | 48.5 | SeedMade | D5, D6
+第 8 天 | 游玩 | 50.2 | BudMade, SeedMade, FormTurned, SeedMade, FormTurned, Recovered, BudGiven, SeedMade, FormTurned | 
+第 8 天 | 游玩 | 55.2 | BudMade, FormTurned, FormTurned, Recovered, BudGiven | J1, M1, C4, J3, J4
+第 8 天 | 游玩 | 60.2 | Died, SeedMade, BudMade, FormTurned, SeedMade, SeedMade, NodeGrown, BudGiven | C5, D5, D6, K2
+第 8 天 | 游玩 | 65.0 | BudMade, FormTurned, FormTurned, NodeGrown, BudGiven, PaneBroken, BudsBecameSeeds, RewardEarned, RewardEarned, DayWon | J1, M1, J3, J4, K3, M4, E5, settle
+第 8 天 | 游玩 | 65.0 |  | K4, M3
+第 8 天 | 重开 | 0.0 |  | resume-after-result, K1, E7b
+第 8 天 | 不动到输 | 120.0 | BudMade, SeedMade, FormTurned, SeedMade, FormTurned, FogWarning, SeedMade, BudMade, SeedMade, SeedMade, FormTurned, FogStarted, BudMade, SeedMade, FormTurned, SeedMade, StageUp, Wilted, FormTurned, Wilted, Wilted, FormTurned, Wilted, FogCleared, FormTurned, SeedMade, Died, Died, Died, SeedMade, SeedMade, FormTurned, SeedMade, SeedMade, SeedMade, FormTurned, FormTurned, Wilted, FormTurned, Died, Wilted, FormTurned, SeedMade, SeedMade, FormTurned, SeedMade, FormTurned, FormTurned, Died, SeedMade, FormTurned, SeedMade, Died, SeedMade, FormTurned, FormTurned, FormTurned, FogWarning, SeedMade, FormTurned, SeedMade, SeedMade, FogStarted, FormTurned, FogCleared, FormTurned, FormTurned, FormTurned, FormTurned, SeedMade, FormTurned, FormTurned, SeedMade, SeedMade, SeedMade, FormTurned, SeedMade, FormTurned, FormTurned, SeedMade, FormTurned, RewardEarned, DayLost | J1, D5, D6, M1, G1, loop+G2, C2, C3, loop-G2, G3, C5, loop+G2, loop-G2, E6, settle
+第 9 天 | 开局 | 0.0 |  | resume-after-result
+第 9 天 | 按键 | 0.0 | LampStuck | B3h
+第 9 天 | 游玩 | 0.6 | Planted | D3
+第 9 天 | 游玩 | 5.0 | BudMade, SeedMade, FormTurned, SeedMade, FormTurned | J1, D5, D6, M1
+第 9 天 | 游玩 | 5.6 | Planted, Planted, StageUp, BudGiven | C1, J3, J4
+第 9 天 | 游玩 | 10.1 | StageUp, SeedMade, SeedMade, BudMade, StageUp, SeedMade, SeedMade, FormTurned | 
+第 9 天 | 游玩 | 10.6 | BudGiven | 
+第 9 天 | 游玩 | 15.1 | FormTurned, BudMade, SeedMade, FormTurned, SeedMade, StageUp, StageUp, BudGiven | M1, J1, D5, D6, C2, C1, J3, J4
+第 9 天 | 游玩 | 15.6 | Wilted | C3
+第 9 天 | 游玩 | 20.1 | StageUp, BudMade, StageUp, Wilted, FormTurned, Wilted, Wilted, FormTurned, BudGiven | 
+第 9 天 | 游玩 | 20.7 | Planted | D3
+第 9 天 | 游玩 | 25.1 | BudMade, FormTurned, SeedMade, Recovered, SeedMade, FormTurned, BudGiven | J1, M1, D5, D6, C4, J3, J4
+第 9 天 | 游玩 | 26.8 | Recovered | 
+第 9 天 | 游玩 | 29.1 | Died, Died | C5
+第 9 天 | 游玩 | 30.2 | SeedMade, BudMade, SeedMade, FormTurned, SeedMade, SeedMade, SeedMade, FormTurned, BudGiven, StageUp | D5, D6, J1, M1, J3, J4, C1
+第 9 天 | 游玩 | 35.2 | BudMade, FormTurned, FormTurned, BudGiven, StageUp, StageUp | C2
+第 9 天 | 游玩 | 36.9 | SeedMade, FormTurned | 
+第 9 天 | 游玩 | 39.1 | Wilted | C3
+第 9 天 | 游玩 | 40.2 | SeedMade, BudMade, SeedMade, Wilted, FormTurned, Recovered, FormTurned, BudGiven, StageUp | D5, D6, J1, M1, C4, J3, J4
+第 9 天 | 游玩 | 43.6 | SeedMade | 
+第 9 天 | 游玩 | 45.3 | BudMade, FormTurned, SeedMade, Recovered, BudGiven | 
+第 9 天 | 游玩 | 45.8 | Wilted | 
+第 9 天 | 游玩 | 48.0 | Wilted | C3
+第 9 天 | 游玩 | 50.3 | BudMade, SeedMade, FormTurned, SeedMade, FormTurned, BudGiven, SeedMade, FormTurned, SeedMade, FormTurned, FormTurned, StageUp | J1, D5, D6, M1, J3, J4, C1
+第 9 天 | 游玩 | 51.9 | FormTurned | 
+第 9 天 | 游玩 | 52.5 | Died | C5
+第 9 天 | 游玩 | 55.3 | BudMade, FormTurned, Recovered, BudGiven | C4
+第 9 天 | 游玩 | 57.0 | SeedMade | 
+第 9 天 | 游玩 | 60.3 | FogWarning, SeedMade, BudMade, FormTurned, SeedMade, SeedMade | G1, D5, D6, J1, M1
+第 9 天 | 游玩 | 64.2 | BudGiven | J3, J4
+第 9 天 | 游玩 | 65.3 | FogStarted, BudMade, FormTurned, FormTurned, SeedMade, FormTurned, SeedMade, FormTurned | loop+G2
+第 9 天 | 游玩 | 67.0 | FormTurned | 
+第 9 天 | 游玩 | 68.1 | FormTurned, BudGiven | 
+第 9 天 | 游玩 | 70.3 | BudMade, FormTurned | J1, M1
+第 9 天 | 游玩 | 71.4 | FogCleared | loop-G2, G3
+第 9 天 | 游玩 | 73.1 | SeedMade, BudGiven | D5, D6, J3, J4
+第 9 天 | 游玩 | 75.3 | BudMade, SeedMade, FormTurned, SeedMade, SeedMade | 
+第 9 天 | 游玩 | 79.2 | BudGiven | 
+第 9 天 | 游玩 | 80.4 | FormTurned, BudMade, FormTurned, FormTurned, FormTurned, StageUp | M1, J1, C2
+第 9 天 | 游玩 | 82.0 | FormTurned | 
+第 9 天 | 游玩 | 85.4 | BudMade, FormTurned, SeedMade, FormTurned, BudGiven, SeedMade, SeedMade | D5, D6, J3, J4
+第 9 天 | 游玩 | 87.0 | SeedMade | 
+第 9 天 | 游玩 | 88.2 | BudGiven | 
+第 9 天 | 游玩 | 90.4 | BudMade, FormTurned | J1, M1
+第 9 天 | 游玩 | 94.3 | BudGiven | J3, J4
+第 9 天 | 游玩 | 95.4 | FormTurned, BudMade, FormTurned, FormTurned, FormTurned | 
+第 9 天 | 游玩 | 96.5 | FormTurned | 
+第 9 天 | 游玩 | 100.4 | SeedMade, BudMade, FormTurned, SeedMade, SeedMade, FormTurned, SeedMade | D5, D6, J1, M1
+第 9 天 | 游玩 | 105.4 | BudMade, SeedMade, FormTurned, SeedMade, BudGiven | J3, J4, E4
+第 9 天 | 游玩 | 109.3 | BudGiven | 
+第 9 天 | 游玩 | 110.4 | FormTurned, BudMade, FormTurned, FormTurned, FormTurned, SeedMade, SeedMade | M1, J1, D5, D6
+第 9 天 | 游玩 | 111.6 | FormTurned | 
+第 9 天 | 游玩 | 115.5 | BudMade, FormTurned, SeedMade, FormTurned, BudGiven | J3, J4, E4
+第 9 天 | 游玩 | 120.0 | BudMade, FormTurned, BudsBecameSeeds, RewardEarned, DayWon | J1, M1, M4, E5, settle
+第 9 天 | 重开 | 0.0 |  | resume-after-result, E7b
+第 9 天 | 不动到输 | 120.0 | BudMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, SeedMade, BudMade, SeedMade, SeedMade, FormTurned, FormTurned, BudMade, SeedMade, FormTurned, SeedMade, StageUp, Wilted, Wilted, FormTurned, Wilted, Wilted, FormTurned, Died, FormTurned, SeedMade, Died, Died, Died, SeedMade, SeedMade, FormTurned, SeedMade, SeedMade, SeedMade, Wilted, FormTurned, FormTurned, Died, Wilted, FormTurned, FormTurned, SeedMade, Wilted, Wilted, SeedMade, FormTurned, SeedMade, FormTurned, FormTurned, Died, SeedMade, FormTurned, SeedMade, SeedMade, FogWarning, FormTurned, FormTurned, FogStarted, Died, Died, FormTurned, FogCleared, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, FormTurned, FormTurned, FormTurned, FormTurned, FormTurned, SeedMade, SeedMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, FormTurned, FormTurned, FormTurned, SeedMade, FormTurned, BudsBecameSeeds, RewardEarned, DayWon | J1, D5, D6, M1, C2, C3, C5, G1, loop+G2, loop-G2, G3, M4, E5, settle
+第 10 天 | 开局 | 0.0 |  | resume-after-result, K1
+第 10 天 | 按键 | 0.0 | LampStuck | B3h
+第 10 天 | 游玩 | 0.6 | Planted, Planted | D3
+第 10 天 | 游玩 | 5.0 | BudMade, SeedMade, FormTurned, SeedMade, FormTurned | J1, D5, D6, M1
+第 10 天 | 游玩 | 5.6 | Planted, Planted, BudGiven | J3, J4
+第 10 天 | 游玩 | 10.1 | FogWarning, SeedMade, SeedMade, BudMade, SeedMade, SeedMade, FormTurned, Planted, StageUp, BudGiven, StageUp, StageUp | G1, D3, C1
+第 10 天 | 游玩 | 15.1 | FogStarted, FormTurned, BudMade, SeedMade, FormTurned, SeedMade, StageUp, BudGiven, SeedMade, FormTurned | loop+G2, M1, J1, D5, D6, C2, J3, J4
+第 10 天 | 游玩 | 20.2 | BudMade, StageUp, Wilted, FormTurned, Wilted, Wilted, FormTurned, BudGiven, StageUp, StageUp | J1, C1, C3, M1, J3, J4
+第 10 天 | 游玩 | 21.9 | FogCleared | loop-G2, G3
+第 10 天 | 游玩 | 25.2 | BudMade, FormTurned, SeedMade, StageUp, BudGiven | D5, D6
+第 10 天 | 游玩 | 29.1 | Died, Died, Died | C5
+第 10 天 | 游玩 | 30.2 | SeedMade, BudMade, SeedMade, FormTurned, SeedMade, SeedMade, SeedMade, StageUp, BudGiven, FormTurned | J1, M1, C1, J3, J4
+第 10 天 | 游玩 | 33.0 | Wilted | C3
+第 10 天 | 游玩 | 35.2 | BudMade, FormTurned, FormTurned, BudGiven, StageUp, StageUp, StageUp, SeedMade | C2, D5, D6
+第 10 天 | 游玩 | 40.3 | SeedMade, Died, BudMade, SeedMade, StageUp, Wilted, FormTurned, BudGiven | C5, J1, C1, M1, J3, J4
+第 10 天 | 游玩 | 45.3 | BudMade, FormTurned, SeedMade, FormTurned | D5, D6
+第 10 天 | 游玩 | 48.1 | Wilted | C3
+第 10 天 | 游玩 | 49.2 | BudGiven | J3, J4
+第 10 天 | 游玩 | 50.3 | FormTurned, BudMade, FormTurned, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, SeedMade, Recovered, BudGiven | M1, J1, C4
+第 10 天 | 游玩 | 55.3 | BudMade, FormTurned, BudGiven | 
+第 10 天 | 游玩 | 57.0 | StageUp | C1
+第 10 天 | 游玩 | 60.3 | SeedMade, BudMade, FormTurned, SeedMade, SeedMade, Recovered, BudGiven, StageUp, FormTurned | D5, D6, J1, M1, C4, J3, J4, C2
+第 10 天 | 游玩 | 65.4 | FormTurned, BudMade, FormTurned, FormTurned, FormTurned, BudGiven, SeedMade, SeedMade, SeedMade | 
+第 10 天 | 游玩 | 70.4 | FogWarning, BudMade, StageUp, FormTurned, BudGiven, NodeGrown | G1, J1, C2, M1, J3, J4, K2
+第 10 天 | 游玩 | 75.4 | FogStarted, BudMade, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned | loop+G2, D5, D6
+第 10 天 | 游玩 | 78.2 | Wilted | C3
+第 10 天 | 游玩 | 80.4 | BudMade, FormTurned, FormTurned, BudGiven, FormTurned, FormTurned | J1, M1, J3, J4
+第 10 天 | 游玩 | 83.8 | NodeGrown | K2
+第 10 天 | 游玩 | 85.4 | FogCleared, BudMade, FormTurned, SeedMade, SeedMade, NodeGrown, BudGiven | loop-G2, G3, D5, D6
+第 10 天 | 游玩 | 86.5 | NodeGrown, BudGiven | 
+第 10 天 | 游玩 | 90.4 | BudMade, SeedMade, FormTurned, Recovered, SeedMade, BudGiven, FormTurned | J1, M1, C4, J3, J4
+第 10 天 | 游玩 | 93.8 | Wilted | C3
+第 10 天 | 游玩 | 95.5 | FormTurned, BudMade, FormTurned, FormTurned, FormTurned, NodeGrown, BudGiven | M1, J1, K2, J3, J4
+第 10 天 | 游玩 | 100.0 | SeedMade, BudMade, SeedMade, SeedMade, FormTurned | D5, D6
+第 10 天 | 游玩 | 100.6 | NodeGrown, BudGiven | K2, J3, J4
+第 10 天 | 游玩 | 105.0 | BudMade, SeedMade, FormTurned, SeedMade | J1, M1, E4
+第 10 天 | 游玩 | 105.6 | NodeGrown, BudGiven | 
+第 10 天 | 游玩 | 110.1 | BudMade, FormTurned, FormTurned, Recovered, BudGiven, SeedMade, FormTurned, SeedMade, FormTurned | C4, J3, J4, D5, D6
+第 10 天 | 游玩 | 112.9 | Wilted | C3
+第 10 天 | 游玩 | 113.4 | Wilted | 
+第 10 天 | 游玩 | 115.0 | BudMade, FormTurned, SeedMade, NodeGrown, BudGiven, PaneBroken, BudsBecameSeeds, RewardEarned, DayWon | J1, M1, K2, K3, M4, E5, settle
+第 10 天 | 游玩 | 115.0 |  | K4
+第 10 天 | 重开 | 0.0 |  | resume-after-result, K1, E7b
+第 10 天 | 不动到输 | 120.0 | BudMade, SeedMade, FormTurned, SeedMade, FormTurned, FogWarning, SeedMade, SeedMade, BudMade, SeedMade, SeedMade, FormTurned, FogStarted, FormTurned, BudMade, SeedMade, FormTurned, SeedMade, StageUp, Wilted, Wilted, FormTurned, Wilted, Wilted, FormTurned, FogCleared, Died, FormTurned, SeedMade, Died, Died, Died, SeedMade, SeedMade, FormTurned, SeedMade, SeedMade, SeedMade, Wilted, FormTurned, FormTurned, Wilted, Died, Wilted, FormTurned, FormTurned, SeedMade, Wilted, Wilted, SeedMade, FormTurned, SeedMade, FormTurned, Died, FormTurned, Died, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, FormTurned, Died, Died, FormTurned, FogWarning, SeedMade, FormTurned, SeedMade, SeedMade, FogStarted, FormTurned, FogCleared, FormTurned, FormTurned, FormTurned, FormTurned, SeedMade, FormTurned, FormTurned, SeedMade, SeedMade, SeedMade, FormTurned, SeedMade, FormTurned, FormTurned, SeedMade, FormTurned, RewardEarned, DayLost | J1, D5, D6, M1, G1, loop+G2, C2, C3, loop-G2, G3, C5, loop+G2, loop-G2, E6, settle
+第 11 天 | 开局 | 0.0 |  | resume-after-result, K1
+第 11 天 | 按键 | 0.0 | LampStuck | B3h
+第 11 天 | 游玩 | 0.6 | Planted | D3
+第 11 天 | 游玩 | 5.0 | BudMade, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned | J1, D5, D6, M1
+第 11 天 | 游玩 | 5.6 | Planted, Planted, BudGiven | J3, J4
+第 11 天 | 游玩 | 10.1 | FogWarning, SeedMade, SeedMade, BudMade, SeedMade, SeedMade, FormTurned, SeedMade, BudGiven, StageUp, StageUp | G1, C1
+第 11 天 | 游玩 | 10.7 | Planted | D3
+第 11 天 | 游玩 | 15.1 | FogStarted, FormTurned, BudMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, StageUp, FormTurned, FormTurned, StageUp, BudGiven, SeedMade, FormTurned, SeedMade, FormTurned | loop+G2, M1, J1, D5, D6, C2, J3, J4
+第 11 天 | 游玩 | 20.2 | BudMade, Wilted, FormTurned, Wilted, Wilted, FormTurned, BudGiven, StageUp, StageUp, SeedMade, StageUp | C3, C1
+第 11 天 | 游玩 | 24.7 | FogCleared | loop-G2, G3
+第 11 天 | 游玩 | 25.2 | BudMade, FormTurned, SeedMade, BudGiven | J1, M1, D5, D6, J3, J4
+第 11 天 | 游玩 | 29.1 | Died, Died, Died | C5, M2
+第 11 天 | 游玩 | 30.2 | SeedMade, BudMade, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, SeedMade, SeedMade, SeedMade, FormTurned, BudGiven, FormTurned | 
+第 11 天 | 游玩 | 33.0 | FormTurned, FormTurned | M1
+第 11 天 | 游玩 | 34.7 | Wilted | C3
+第 11 天 | 游玩 | 35.2 | BudMade, FormTurned, FormTurned, Recovered, BudGiven, StageUp, Wilted, StageUp | J1, C4, J3, J4, C2
+第 11 天 | 游玩 | 38.0 | StageUp, SeedMade, SeedMade | D5, D6
+第 11 天 | 游玩 | 40.3 | BudMade, Wilted, FormTurned, BudGiven, SeedMade, SeedMade, SeedMade, StageUp, StageUp | M1, C1
+第 11 天 | 游玩 | 40.8 | Planted | D3
+第 11 天 | 游玩 | 43.6 | Died | C5
+第 11 天 | 游玩 | 45.4 | BudMade, FormTurned, FormTurned, SeedMade, FormTurned, FormTurned, StageUp, BudGiven | J1, M1, D5, D6, C1, J3, J4
+第 11 天 | 游玩 | 48.2 | Wilted | C3
+第 11 天 | 游玩 | 50.4 | BudMade, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, Recovered, BudGiven, SeedMade, FormTurned, SeedMade, FormTurned | C4
+第 11 天 | 游玩 | 51.0 | StageUp | C1
+第 11 天 | 游玩 | 55.5 | BudMade, FormTurned, NodeGrown, BudGiven | J1, M1, K2, J3, J4
+第 11 天 | 游玩 | 60.5 | SeedMade, BudMade, FormTurned, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, Recovered, BudGiven | D5, D6, J1, M1, C4, J3, J4
+第 11 天 | 游玩 | 61.6 | Wilted | C3
+第 11 天 | 游玩 | 65.0 | BudMade, FormTurned, FormTurned | 
+第 11 天 | 游玩 | 65.6 | NodeGrown, BudGiven, SeedMade, FormTurned, SeedMade, FormTurned | K2
+第 11 天 | 游玩 | 66.1 | Wilted | 
+第 11 天 | 游玩 | 68.4 | Died | C5
+第 11 天 | 游玩 | 70.0 | FogWarning, BudMade, FormTurned | G1, J1, M1
+第 11 天 | 游玩 | 70.6 | NodeGrown, BudGiven | J3, J4
+第 11 天 | 游玩 | 71.2 | Wilted | C3
+第 11 天 | 游玩 | 74.5 | Died | 
+第 11 天 | 游玩 | 75.1 | FogStarted, BudMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, SeedMade, Recovered, FormTurned, BudGiven | loop+G2, D5, D6, C4
+第 11 天 | 游玩 | 75.6 | Wilted | 
+第 11 天 | 游玩 | 78.4 | Wilted | C3
+第 11 天 | 游玩 | 80.1 | BudMade, FormTurned, FormTurned, Recovered, FormTurned, BudGiven, FormTurned, FormTurned | J1, M1, J3, J4
+第 11 天 | 游玩 | 81.2 | Wilted | 
+第 11 天 | 游玩 | 84.0 | FogCleared | loop-G2, G3
+第 11 天 | 游玩 | 85.1 | BudMade, FormTurned, NodeGrown, BudGiven, SeedMade, SeedMade | K2, D5, D6
+第 11 天 | 游玩 | 85.7 | Wilted | C3
+第 11 天 | 游玩 | 86.2 | Wilted | 
+第 11 天 | 游玩 | 89.0 | Wilted | 
+第 11 天 | 游玩 | 90.1 | BudMade, FormTurned, FormTurned, NodeGrown, BudGiven | J1, M1, J3, J4
+第 11 天 | 游玩 | 90.7 | Wilted | 
+第 11 天 | 游玩 | 92.4 | Died | C5
+第 11 天 | 游玩 | 94.1 | Wilted, Wilted | C3
+第 11 天 | 游玩 | 94.6 | Wilted | 
+第 11 天 | 游玩 | 95.2 | BudMade, FormTurned, FormTurned, NodeGrown, BudGiven, FormTurned, FormTurned | K2
+第 11 天 | 游玩 | 95.7 | Died | 
+第 11 天 | 游玩 | 96.3 | Died | 
+第 11 天 | 游玩 | 97.4 | Died | 
+第 11 天 | 游玩 | 99.7 | Died | C5
+第 11 天 | 游玩 | 100.2 | SeedMade, BudMade, SeedMade, SeedMade, FormTurned, NodeGrown, BudGiven | D5, D6, J1, M1, J3, J4
+第 11 天 | 游玩 | 103.6 | Died | 
+第 11 天 | 游玩 | 105.3 | BudMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, NodeGrown, BudGiven | K2, E4
+第 11 天 | 游玩 | 110.3 | FormTurned, BudMade, FormTurned, FormTurned, FormTurned, NodeGrown, BudGiven, SeedMade, SeedMade | M1, J1, J3, J4, D5, D6
+第 11 天 | 游玩 | 111.4 | Died | C5
+第 11 天 | 游玩 | 114.8 | Died, Died | 
+第 11 天 | 游玩 | 115.0 | BudMade, FormTurned, SeedMade, NodeGrown, BudGiven, PaneBroken, RewardEarned, DayWon | K2, K3, E4
+第 11 天 | 游玩 | 115.0 |  | K4
+第 11 天 | 演出「」 | 115.0 |  | E5, settle
+第 11 天 | 重开 | 0.0 |  | resume-after-result, K1, E7b
+第 11 天 | 不动到输 | 120.0 | BudMade, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, FogWarning, SeedMade, SeedMade, BudMade, SeedMade, SeedMade, FormTurned, SeedMade, FogStarted, FormTurned, BudMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, StageUp, FormTurned, Wilted, Wilted, Wilted, Wilted, FormTurned, Wilted, Wilted, FormTurned, Died, Died, FogCleared, FormTurned, SeedMade, Died, Died, Died, Died, SeedMade, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, SeedMade, SeedMade, Wilted, Wilted, Wilted, FormTurned, FormTurned, Died, Wilted, Wilted, FormTurned, Died, FormTurned, FormTurned, SeedMade, Wilted, Wilted, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, Died, Died, FormTurned, Died, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, FormTurned, FormTurned, Died, Died, FormTurned, FogWarning, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, SeedMade, FogStarted, FormTurned, FormTurned, FogCleared, FormTurned, FormTurned, FormTurned, FormTurned, FormTurned, SeedMade, SeedMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, FormTurned, FormTurned, FormTurned, SeedMade, FormTurned, FormTurned, RewardEarned, DayLost | J1, D5, D6, M1, G1, loop+G2, C2, C3, C5, loop-G2, G3, loop+G2, loop-G2, E6, settle
+第 12 天 | 开局 | 0.0 |  | resume-after-result, music 3
+第 12 天 | 按键 | 0.0 | LampStuck | B3h
+第 12 天 | 游玩 | 0.6 | Planted | D3
+第 12 天 | 游玩 | 5.1 | BudMade, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, Planted, Planted, StageUp, BudGiven | J1, D5, D6, M1, C1, J3, J4
+第 12 天 | 游玩 | 10.1 | StageUp, SeedMade, SeedMade, BudMade, StageUp, SeedMade, SeedMade, FormTurned, SeedMade, BudGiven | C1, D5, D6, J1, M1, J3, J4
+第 12 天 | 游玩 | 15.2 | FormTurned, BudMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, StageUp, FormTurned, StageUp, BudGiven | M1, J1, D5, D6, C2, C1, J3, J4
+第 12 天 | 游玩 | 18.0 | Wilted, Wilted | C3
+第 12 天 | 游玩 | 20.3 | BudMade, Wilted, Wilted, FormTurned, Wilted, Wilted, FormTurned, VineClimbed, BudGiven, StageUp, StageUp | J1, M1, L1, J3, J4, C1
+第 12 天 | 游玩 | 25.3 | BudMade, Died, FormTurned, SeedMade, Died, Recovered, SeedMade, FormTurned, BudGiven | J1, C5, M1, D5, D6, C4, J3, J4
+第 12 天 | 游玩 | 28.7 | Died, Died, Died | 
+第 12 天 | 游玩 | 30.4 | SeedMade, BudMade, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned, SeedMade, SeedMade, VineClimbed, BudGiven | D5, D6, J1, M1, L1, J3, J4
+第 12 天 | 游玩 | 32.7 | Wilted | C3
+第 12 天 | 游玩 | 35.5 | BudMade, FormTurned, FormTurned, VineClimbed, BudGiven, StageUp, Wilted, StageUp | J1, M1, L1, J3, J4, C2
+第 12 天 | 游玩 | 39.4 | Wilted | C3
+第 12 天 | 游玩 | 40.5 | FogWarning, BudMade, Wilted, FormTurned, Recovered, FormTurned, BudGiven, SeedMade, SeedMade | G1, C4, D5, D6
+第 12 天 | 游玩 | 42.2 | Wilted | 
+第 12 天 | 游玩 | 43.9 | Died | C5
+第 12 天 | 游玩 | 45.6 | FogStarted, BudMade, FormTurned, FormTurned, SeedMade, Recovered, FormTurned, BudGiven | loop+G2, J1, M1, J3, J4
+第 12 天 | 游玩 | 48.4 | Wilted, Wilted | C3
+第 12 天 | 游玩 | 48.9 | SeedMade | D5, D6
+第 12 天 | 游玩 | 49.5 | Wilted | 
+第 12 天 | 游玩 | 50.0 | SeedMade, FormTurned, BudMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, SeedMade, FormTurned | 
+第 12 天 | 游玩 | 50.6 | VineClimbed, BudGiven | L1
+第 12 天 | 游玩 | 52.8 | FogCleared | loop-G2, G3
+第 12 天 | 游玩 | 55.1 | BudMade, FormTurned, VineClimbed, BudGiven, FormTurned | J1, M1, L1, J3, J4
+第 12 天 | 游玩 | 56.8 | Died | C5
+第 12 天 | 游玩 | 57.3 | Died | 
+第 12 天 | 游玩 | 60.1 | SeedMade, BudMade, FormTurned, SeedMade, FormTurned, SeedMade, Died, VineClimbed, BudGiven | D5, D6
+第 12 天 | 游玩 | 65.2 | SeedMade, FormTurned, BudMade, SeedMade, FormTurned, FormTurned, FormTurned, VineClimbed, BudGiven | M1, J1, L1, J3, J4
+第 12 天 | 游玩 | 69.1 | Died, Died | C5
+第 12 天 | 游玩 | 70.2 | BudMade, FormTurned, VineClimbed, BudGiven | J1, M1, L1, J3, J4
+第 12 天 | 游玩 | 75.3 | BudMade, SeedMade, FormTurned, SeedMade, FormTurned, SeedMade, SeedMade, VineClimbed, BudGiven, Wilted | D5, D6, L2, C3
+第 12 天 | 游玩 | 80.4 | FormTurned, BudMade, FormTurned, FormTurned, FormTurned, VineClimbed, BudGiven | M1, J1, L2, J3, J4
+第 12 天 | 游玩 | 83.8 | Died | C5
+第 12 天 | 游玩 | 85.0 | FogWarning, BudMade, FormTurned, VineClimbed, BudGiven, VineReachedLamp, RewardEarned, DayWon | G1, J1, M1, L2, J3, J4, L3
+第 12 天 | 游玩 | 85.0 |  | A3b
+第 12 天 | 演出「藤缠住了灯。」 | 85.0 |  | L4
+第 12 天 | 演出「光铺满了整个穹顶。」 | 85.0 |  | loop-A3, loop+L5
+第 12 天 | 演出「镜头拉高：这里是一间实验室。」 | 85.0 |  | settle
+第 12 天 | 演出「一束光线」 | 0.0 |  | loop-L5, resume-after-result, music 1

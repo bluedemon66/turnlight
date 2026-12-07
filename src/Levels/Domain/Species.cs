@@ -160,6 +160,11 @@ public sealed record CampaignRules
     public RelocationRules? Relocation { get; init; }
     /// <summary>On a day whose goal is a pane, the bamboo seed only goes on that pane's marker.</summary>
     public bool BambooOnlyOnMarker { get; init; }
+    /// <summary>
+    /// 最终版 (12-07): the optional 约定 from day 7 (days.json "laterPacts", default true). false: no reward of any kind
+    /// from day 7, as 落雪 set it (「第 6 天起不再发奖励点」).
+    /// </summary>
+    public bool LaterPacts { get; init; } = true;
 
     public string DefaultSpecies => Species.Count > 0 ? Species[0].Id : SpeciesIds.Base;
 
