@@ -1,6 +1,6 @@
 extends SceneTree
 
-## 温室清晨做深（12-07）：同一个场面里 default、dawn、dawn-old（做深之前的 dawn）轮流量帧率，各量 3 轮。
+## 温室清晨做深（12-07）：同一个场面里 default、dawn（水珠 / 反光 / 落叶全开）、dawn-sky（只留天色和斜影）轮流量帧率，各量 5 轮取中位。
 ## 带窗口跑（不要 --fixed-fps）：
 ##   godot --path . -s res://tests/perf_dawn.gd -- medium
 ## 环境变量 PERF_DAYS=9,12（默认 12）。不再拍图（dawn2_dNN-<方案>.png 是上一版拍的）。
@@ -9,8 +9,8 @@ var game: Node
 var bot: Node
 var quality := "medium"
 const SECONDS := 2.5
-const ROUNDS := 3
-const LOOKS := ["default", "dawn", "dawn-old"]
+const ROUNDS := 5
+const LOOKS := ["default", "dawn", "dawn-sky", "dawn-nodrops", "dawn-noglint", "dawn-noleaves"]
 var directory := "res://docs/ui-mockup/iterate/dawn/"
 
 func _initialize() -> void:
@@ -34,30 +34,32 @@ func _run() -> void:
 		days = Array(OS.get_environment("PERF_DAYS").split(",")).map(func(x): return int(x))
 	for day in days:
 		await _setup(day)
-		var sums := {"default": 0.0, "dawn": 0.0, "dawn-old": 0.0}
+		var runs := {}
+		for look in LOOKS: runs[look] = []
 		for round in ROUNDS:
 			for look in LOOKS:
 				_set_look(look)
 				var fps: float = await _measure()
-				sums[look] += fps
-				print("PERF d%02d 第%d轮 %-8s %6.1f fps" % [day, round + 1, look, fps])
-		print("PERF d%02d 平均 default %.1f fps，dawn %.1f fps，dawn-old %.1f fps" % [day, sums["default"] / ROUNDS, sums["dawn"] / ROUNDS, sums["dawn-old"] / ROUNDS])
+				runs[look].append(fps)
+				print("PERF d%02d 第%d轮 %-13s %6.1f fps" % [day, round + 1, look, fps])
+		for look in LOOKS:
+			runs[look].sort()
+		print("PERF d%02d 中位 " % day, ", ".join(LOOKS.map(func(l): return "%s %.1f" % [l, runs[l][ROUNDS / 2]])))
 	game.call("SetLookForTest", "default")
 	quit(0)
 
-## dawn-old：切到 dawn 后把玻璃的 sun_amount、地面两个材质的 dawn 设回 0，并藏起顶部暗色带（等于 12-07 做深之前的 dawn）。
+## dawn-sky：dawn 只留天色和斜影——水珠、反光关掉，落叶藏起（顶栏暗带留着）。
 func _set_look(look: String) -> void:
-	game.call("SetLookForTest", "dawn" if look == "dawn-old" else look)
-	if look != "dawn-old":
+	game.call("SetLookForTest", "default" if look == "default" else "dawn")
+	if look == "default" or look == "dawn":
 		return
 	var view: Node = game.find_child("Chamber", true, false)
-	(view.get_node("Glass") as MeshInstance3D).material_override.set_shader_parameter("sun_amount", 0.0)
-	var mesh: Mesh = view.get_node("Floor").mesh
-	for si in mesh.get_surface_count():
-		mesh.surface_get_material(si).set_shader_parameter("dawn", 0.0)
-	var veil := game.get_node_or_null("Hud/Root/DawnVeil") as CanvasItem
-	if veil != null:
-		veil.visible = false
+	var glass: ShaderMaterial = (view.get_node("Glass") as MeshInstance3D).material_override
+	if look in ["dawn-sky", "dawn-nodrops"]: glass.set_shader_parameter("drops", 0.0)
+	if look in ["dawn-sky", "dawn-noglint"]: glass.set_shader_parameter("glint", 0.0)
+	var leaves := game.get_node_or_null("Hud/Root/DawnLeaves") as CanvasItem
+	if leaves != null and look in ["dawn-sky", "dawn-noleaves"]:
+		leaves.visible = false
 
 func _setup(day: int) -> void:
 	if day >= 7:

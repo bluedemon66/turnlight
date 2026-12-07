@@ -86,6 +86,15 @@ public static class DawnVeil
             root.MoveChild(veil, 0);   // under every HUD control
         }
         if (veil != null) veil.Visible = on;
+        // 最终版: the leaf that drifts down the side now and then, just above the band and under every HUD control.
+        var leaves = root.GetNodeOrNull<DawnLeaves>("DawnLeaves");
+        if (leaves == null && ChamberLook.Leaves)
+        {
+            leaves = new DawnLeaves();
+            root.AddChild(leaves);
+            root.MoveChild(leaves, 1);
+        }
+        if (leaves != null) leaves.Visible = ChamberLook.Leaves;
         foreach (var child in root.GetChildren())
             if (TopBar.Contains(child.Name)) Walk(child, on);
     }
@@ -101,7 +110,9 @@ public static class DawnVeil
         if (on)
         {
             label.AddThemeColorOverride("font_outline_color", Ink);
-            label.AddThemeConstantOverride("outline_size", InkSize);
+            // Small words (tasks, 生机, 奖励点) get a thinner line: three pixels round a 12-pixel glyph clogs it and hides
+            // the stroke through a lost task.
+            label.AddThemeConstantOverride("outline_size", label.GetThemeFontSize("font_size") <= 15 ? 2 : InkSize);
             label.SetMeta(Mark, true);
         }
         else if (label.HasMeta(Mark))

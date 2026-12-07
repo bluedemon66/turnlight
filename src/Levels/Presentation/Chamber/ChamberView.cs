@@ -545,6 +545,8 @@ public partial class ChamberView : Node3D
         _glass.SetShaderParameter("high_color", Pick(ChamberLook.GlassHigh));
         _glass.SetShaderParameter("warm_amount", Pick(ChamberLook.GlassWarm));
         _glass.SetShaderParameter("sun_amount", ChamberLook.Sunrise);
+        _glass.SetShaderParameter("drops", ChamberLook.Drops);
+        _glass.SetShaderParameter("glint", ChamberLook.Glint);
         foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("dawn", ChamberLook.Sunrise);
         _strutMaterial.SetShaderParameter("base_color", Pick(ChamberLook.Strut));
         if (GetNodeOrNull<MeshInstance3D>("BaseRing")?.MaterialOverride is StandardMaterial3D ring) ring.AlbedoColor = ChamberLook.Ring;

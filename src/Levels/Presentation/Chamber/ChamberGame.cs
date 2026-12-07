@@ -324,6 +324,7 @@ public partial class ChamberGame : Node
         };
         _shop = Add(root, ChamberStyle.Button("Shop", "商店"), 404, size.Y - 74, ChamberStyle.BarMinWidth, ChamberStyle.BarHeight);
         _shopRow = Add(root, new HBoxContainer { Name = "ShopRow", Visible = false }, 40, size.Y - 124, 0, 42);
+        _shopRow.AddThemeConstantOverride("separation", 10);   // 最终版: the wares stood frame to frame
         _shop.Pressed += () =>
         {
             _sowing = _picking = _shoveling = false;

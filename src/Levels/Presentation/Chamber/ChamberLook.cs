@@ -96,6 +96,30 @@ public static class ChamberLook
     /// <summary>12-07 温室清晨做深: how much of the sunrise the glass and the floor show (0 for every other look).</summary>
     public static float Sunrise => Current == Kind.Dawn ? 1f : 0f;
 
+    // 最终版 (12-07): dawn's three extras, each with its own switch in camera-levels.json's interface (dawnDrops,
+    // dawnGlint, dawnLeaves). The environment variable DAWN_FX overrides all three for measuring: "none", "all", or a
+    // list such as "drops,glint".
+    private static bool[]? _extras;
+    private static bool Extra(int index)
+    {
+        if (_extras == null)
+        {
+            var ui = LevelDemoConfig.Load().Ui;
+            _extras = new[] { ui.DawnDrops, ui.DawnGlint, ui.DawnLeaves };
+            string forced = OS.GetEnvironment("DAWN_FX").Trim().ToLowerInvariant();
+            if (forced != "")
+                _extras = new[] { forced == "all" || forced.Contains("drops"), forced == "all" || forced.Contains("glint"), forced == "all" || forced.Contains("leaves") };
+        }
+        return Current == Kind.Dawn && _extras[index];
+    }
+
+    /// <summary>Drops running down the misted low glass (chamber_glass <c>drops</c>).</summary>
+    public static float Drops => Extra(0) ? 1f : 0f;
+    /// <summary>The chamber's warm light glancing off the panes (chamber_glass <c>glint</c>).</summary>
+    public static float Glint => Extra(1) ? 1f : 0f;
+    /// <summary>A leaf drifting down the side of the picture now and then (DawnLeaves).</summary>
+    public static bool Leaves => Extra(2);
+
     public static float GlowIntensity => Current switch { Kind.Dawn => 1.15f, Kind.Paper => .55f, _ => .9f };
 
     /// <summary>

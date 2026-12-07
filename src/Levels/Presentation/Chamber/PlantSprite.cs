@@ -162,7 +162,11 @@ public partial class PlantSprite : Node2D
         _motionStart = Now;
     }
 
-    private static double Now => Time.GetTicksMsec();
+    // PLANT_SLOW (tests only, tests/capture_final_scenes.gd): the sprite's clock runs at this rate, so the 0.15 s close
+    // before a pansy turns can be photographed frame by frame. Unset = 1.
+    private static readonly double ClockRate = double.TryParse(OS.GetEnvironment("PLANT_SLOW"), System.Globalization.NumberStyles.Float,
+        System.Globalization.CultureInfo.InvariantCulture, out double rate) && rate > 0 ? rate : 1;
+    private static double Now => Time.GetTicksMsec() * ClockRate;
 
     private float Progress => Clamp((float)((Now - _motionStart) / (_motion switch
     {
