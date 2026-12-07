@@ -42,9 +42,7 @@ func _run() -> void:
 	await _frames(3)
 	if not _check(game.call("LampPositionForTest") == Vector2.ZERO, "a step takes only what it asks for"):
 		return
-	game.call("TutorialClickForTest")
-	if not await _at("A2", "a click anywhere goes on"):
-		return
+	# 迭代 7: the goal and the seeds are one step (16 steps became 9).
 	hud.get_node("Seeds").pressed.emit()
 	if not await _at("A3", "picking the seeds up goes on"):
 		return
@@ -52,12 +50,16 @@ func _run() -> void:
 	if not _check(lit.size() == 2, "two lit empty cells to sow in"):
 		return
 	game.call("PressPitForTest", lit[0])
-	if not await _at("A4", "the first seed goes on"):
+	await _frames(4)
+	if not _check(game.call("TutorialStepForTest") == "A3", "one seed down, the same step asks for the other"):
 		return
+	await _shot("A3-one")
 	game.call("PressPitForTest", lit[1])
-	if not await _at("A5", "the second seed, then two seconds, show the bar"):
+	await _frames(4)
+	if not _check(game.call("TutorialStepForTest") == "A6" and not game.call("TutorialShownForTest"), "both seeds down, nothing is said while the bars fill"):
 		return
-	game.call("TutorialClickForTest")
+	await _frames(40)
+	await _shot("A-wait")
 	if not await _at("A6", "the first plant grown one stage", 1500):
 		return
 	var before: float = game.call("ElapsedSeconds")
@@ -68,8 +70,12 @@ func _run() -> void:
 	if not await _at("B1", "then the lamp"):
 		return
 	game.call("PressKeyForTest", "S")
-	if not await _at("B2", "moving the light goes on"):
+	await _frames(3)
+	if not _check(game.call("TutorialStepForTest") == "B2" and not game.call("TutorialShownForTest") and not (hud.get_node("Tutorial") as Control).visible,
+			"moving the light goes on to a silent wait"):
 		return
+	await _frames(60)
+	await _shot("B2-silent")
 	if not await _at("B3", "a plant in the dark is pointed out", 700):
 		return
 	# 15 秒没有操作：问一句，选继续就接着走。
@@ -84,28 +90,22 @@ func _run() -> void:
 	if not await _at("B4", "the light back on it goes on", 300):
 		return
 	game.call("PressPitForTest", game.call("TrackedSlotForTest"))
-	if not await _at("B5", "its card goes on"):
-		return
-	game.call("TutorialClickForTest")
-	if not await _at("B6", "then the speed"):
-		return
-	hud.get_node("Speed").pressed.emit()
 	await _frames(3)
-	if not _check(game.call("TutorialStepForTest") == "C1" and not game.call("TutorialShownForTest"), "2× goes on; the next step waits for a mother"):
+	if not _check(game.call("TutorialStepForTest") == "C1" and not game.call("TutorialShownForTest"), "its card goes on; the next step waits for a mother"):
 		return
+	await _frames(20)
+	await _shot("B4-card")
+	hud.get_node("Speed").pressed.emit()
 	if not await _at("C1", "the first mother", 1500):
 		return
 	if not _check((hud.get_node("Speed") as Button).text == "1×", "the mother step puts the speed back to 1×"):
-		return
-	game.call("TutorialClickForTest")
-	if not await _at("C2", "then the harvest"):
 		return
 	await _frames(4)
 	var slot: int = game.call("TrackedSlotForTest")
 	var harvest := hud.get_node("Cards").find_child("Harvest", true, false) as Button
 	if not _check(harvest != null and harvest.is_visible_in_tree(), "the mother's card is open on its harvest button"):
 		return
-	await _shot("C2-card")
+	await _shot("C1-card")
 	harvest.pressed.emit()
 	if not await _at("C3", "harvesting goes on"):
 		return
@@ -118,6 +118,13 @@ func _run() -> void:
 	await _frames(3)
 	if not _check(game.call("TutorialStepForTest") == "" and not (hud.get_node("Tutorial") as Control).visible, "the tutorial ends"):
 		return
+	# 迭代 7: the light at the edge answers (not 「卡住了」, the word of day 7).
+	for i in 6:
+		game.call("PressKeyForTest", "A")
+		await _frames(2)
+	if not _check((hud.get_node("Hint") as Label).text == "光到边了", "the light at the edge says so (%s)" % (hud.get_node("Hint") as Label).text):
+		return
+	await _shot("edge")
 
 	# 日志和图鉴。
 	hud.get_node("JournalTab").pressed.emit()

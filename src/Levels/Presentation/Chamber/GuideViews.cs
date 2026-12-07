@@ -318,7 +318,7 @@ public partial class HintLine : PanelContainer
         var box = new StyleBoxFlat
         {
             BgColor = new Color(.03f, .04f, .06f, .88f), BorderColor = ChamberStyle.Gold, BorderWidthLeft = 3,
-            ContentMarginLeft = ChamberStyle.PanelPadX, ContentMarginRight = ChamberStyle.PanelPadX, ContentMarginTop = 9, ContentMarginBottom = 9,
+            ContentMarginLeft = ChamberStyle.PanelPadX, ContentMarginRight = ChamberStyle.PanelPadX, ContentMarginTop = 6, ContentMarginBottom = 6,
         };
         AddThemeStyleboxOverride("panel", box);
         _label = ChamberStyle.Text("Text", "", ChamberStyle.BodySize, ChamberStyle.Cream);
@@ -354,6 +354,8 @@ public partial class HintLine : PanelContainer
         Modulate = new Color(1, 1, 1, _alpha);
         Vector2 screen = GetViewportRect().Size, size = GetCombinedMinimumSize();
         Size = size;
-        Position = new Vector2((screen.X - size.X) * .5f, screen.Y - 178 - (1 - _alpha) * 6).Round();
+        // 迭代 7: in the band between the column letters (about 600 px down on every field size) and the
+        // bottom buttons (from 646), not over the letters and the front row as before (screen.Y - 178).
+        Position = new Vector2((screen.X - size.X) * .5f, screen.Y - 32 - ChamberStyle.BarHeight - 4 - size.Y - (1 - _alpha) * 6).Round();
     }
 }

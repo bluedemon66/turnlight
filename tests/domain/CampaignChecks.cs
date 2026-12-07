@@ -34,6 +34,7 @@ internal static class CampaignChecks
         Bamboo();
         Panes();
         Buds();
+        PreviewMatchesBud();
         Vine();
         RewardsAndShop();
         PlantLightChecks();
@@ -398,6 +399,67 @@ internal static class CampaignChecks
         Check(!C.Panes.Any(p => p.Marker[1] * sim.GridSize + p.Marker[0] == sky) && !sim.LampCovers(sky) && sim.LightAt(sky) == LightTier.Strong, "one strong skylight outside markers");
         sim.RestartCurrent();
         Check(sim.Light.Sky[sky], "retry keeps the same landing");
+    }
+
+    // 迭代 7: the interface's preview of a bud (LevelSimulation.PreviewBud, 迭代 6) is a second copy of
+    // TryGiveBud's arithmetic; here every preview is followed by the real bud and the two must agree.
+    private static void PreviewMatchesBud()
+    {
+        string pansy = SpeciesIds.Pansy;
+        var sim = Start(Quiet(D[6], new StartPlant(SpeciesIds.Sun, 2, 1) { Buds = 3 },
+            new StartPlant(pansy, 0, 3), new StartPlant(pansy, 1, 3) { Form = PansyForm.Yellow }, new StartPlant(pansy, 2, 3) { Form = PansyForm.Green, Turn = 6 },
+            new StartPlant(pansy, 0, 4) { Stage = GrowthStage.Normal }, new StartPlant(pansy, 1, 4) { Stage = GrowthStage.Seedling },
+            new StartPlant(SpeciesIds.Base, 1, 0) { RootAge = 3 }, new StartPlant(SpeciesIds.Lantern, 4, 4), new StartPlant(SpeciesIds.Lantern, 3, 4) { Stage = GrowthStage.Seedling },
+            new StartPlant(SpeciesIds.Fern, 4, 0)) with { LampOver = SpeciesIds.Sun });
+        const int sun = 7;
+        _compared = 0;
+        Check(!sim.PreviewBud(sun, sun).Valid && !sim.PreviewBud(sun, 12).Valid && !sim.PreviewBud(15, 16).Valid, "no preview for the sun itself, an empty pit, or a plant without buds");
+        sim.Advance(23.01);   // the far base mother wilts (as in Buds)
+        Check(sim.Slots[1]!.Wilted, "a wilted plant to revive");
+        foreach (var (slot, what) in new[] { (1, "a wilted mother"), (15, "a cyan mother"), (16, "a yellow mother"), (17, "a green mother"), (20, "a young pansy"),
+                     (21, "a seedling"), (21, "the seedling again"), (24, "a grown lantern"), (24, "the lantern again"), (23, "a lantern seedling"), (4, "a fern"),
+                     (21, "the pansy a third time"), (24, "a full lantern") })
+        {
+            Bud(sim, sun);
+            SameAsPreview(sim, sun, slot, what);
+        }
+        // The bamboo: nodes, and the cap under a pane that is still whole.
+        var day8 = Start(D[7]);
+        int sun8 = day8.NewestOf(SpeciesIds.Sun);
+        Bud(day8, sun8);
+        SameAsPreview(day8, sun8, 3, "the old bamboo at its cap");
+        Check(day8.TryPlant(19, SpeciesIds.Bamboo), "a bamboo on the marker");
+        for (int i = 0; i < 8 && day8.Status == LevelRunStatus.Playing; i++)
+        {
+            Bud(day8, sun8);
+            SameAsPreview(day8, sun8, 19, $"the new bamboo (bud {i + 1})");
+        }
+        Check(_compared >= 16, $"buds compared with their previews ({_compared})");
+    }
+
+    private static int _compared;
+
+    private static void Bud(LevelSimulation sim, int sun)
+    {
+        for (int i = 0; i < 400 && sim.Status == LevelRunStatus.Playing && sim.Slots[sun]!.Buds == 0; i++) sim.Advance(.25);
+    }
+
+    private static void SameAsPreview(LevelSimulation sim, int from, int to, string what)
+    {
+        if (sim.Status != LevelRunStatus.Playing) return;
+        int target = sim.AnchorOf(to);
+        var before = target < 0 ? null : sim.Vines[target] ?? sim.Slots[target];
+        var preview = sim.PreviewBud(from, to);
+        bool given = sim.TryGiveBud(from, to);
+        Check(preview.Valid == given, $"the preview knows whether {what} takes a bud");
+        if (!given || before == null) return;
+        var after = sim.Vines[target] ?? sim.Slots[target]!;
+        _compared++;
+        Check(after.Stage == preview.Stage && after.Stage - before.Stage == preview.StagesUp, $"the preview of a bud on {what}: stage {preview.Stage}, is {after.Stage}");
+        Check(after.Nodes - before.Nodes == preview.NodesUp, $"the preview of a bud on {what}: {preview.NodesUp} nodes, is {after.Nodes - before.Nodes}");
+        Check(after.Wilted == preview.StillWilted && preview.Revives == (before.Wilted && !after.Wilted), $"the preview of a bud on {what}: wilted or revived");
+        Check(preview.FormTo == null ? after.Form == before.Form : after.Form == preview.FormTo, $"the preview of a bud on {what}: form {preview.FormTo}, is {after.Form}");
+        Check(Math.Abs(after.Charge - before.Charge - preview.Charge) < 1e-6, $"the preview of a bud on {what}: stored light +{preview.Charge}, is +{after.Charge - before.Charge}");
     }
 
     private static void Buds()

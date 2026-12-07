@@ -1,5 +1,5 @@
 {
-  "// 来源": "落雪/文案定稿_一束光线.md 第一节（0.2，2026-12-07）。改文字只改这里；步骤的条件见下面「字段」。",
+  "// 来源": "落雪/文案定稿_一束光线.md 第一节（0.4，2026-12-07 迭代 7）。改文字只改这里；步骤的条件见下面「字段」。",
   "// 字段": "steps 按顺序走。when：这一步什么时候出（after 上一步做完就出；delay 再等 delay 秒；stage 等第一株植物长到 stage：2 常规、3 母体）。highlight：高亮什么（vitality 生机、seeds 种子栏、litEmpty 受光的空格、bars 植株头顶的条、plant 记住的那一株、beam 光斑、card 那一株的信息卡、harvest 信息卡上的收割、pause、speed、journalTab），第一个是提示框贴着的对象。pause：时间停住（需要动灯的步骤，按下方向键后时间恢复）。advance：做什么往下走（choice 选一项；click 点任意处；sowing 拿起种子；planted 种下第 count 颗；lamp 光动了一格；darkness 有植株的黑暗值到 darkness；lit 那一株重新被照到；card 打开那一株的信息卡；speed 倍速调到 speed；harvested 收割；sownOwn 收割后种下一颗）。autoSeconds：到时间自动往下走，timeoutGo 指定跳到哪一步。keys：这一步放行的按键。",
   "enabled": true,
   "day": 1,
@@ -14,6 +14,7 @@
   "forceAsk": false,
   "// goalLine": "第 1 天引导过后没过关、重来时顶部留的一行；{target} 是当天的生机目标。",
   "goalLine": "目标：生机到 {target}",
+  "// 迭代 7": "16 步并成 9 步（文案定稿 0.4）：A1 和 A2、A3 和 A4、A5 和 A6、C1 和 C2 合并，B5（信息卡说明）、B6（倍速）删掉；B2 改成不出字的等待（text 为空：不出框、不锁操作，玩家自己看条暗下来）。B4、C3 晚一点出（delay），让玩家先看到光回来、种子飞进种子栏。",
   "steps": [
     {
       "id": "A0",
@@ -26,39 +27,17 @@
     },
     {
       "id": "A1",
-      "highlight": [ "vitality" ],
-      "text": "今天的目标：生机到 30。\n植物长得越大，生机越高。",
-      "advance": "click"
-    },
-    {
-      "id": "A2",
-      "highlight": [ "seeds" ],
-      "text": "手里有 2 颗三色堇种子。点一下拿起来。",
+      "highlight": [ "seeds", "vitality" ],
+      "text": "今天的目标：生机到 30。植物长得越大，生机越高。\n点种子，把它拿起来。",
       "advance": "sowing"
     },
     {
       "id": "A3",
       "highlight": [ "litEmpty" ],
-      "text": "种在有光的格子里。\n第一颗落地，时间开始走。",
-      "advance": "planted",
-      "count": 1
-    },
-    {
-      "id": "A4",
-      "highlight": [ "litEmpty" ],
-      "text": "把另一颗也种下。",
+      "text": "种在有光的格子里，两颗都种下。\n第一颗落地，时间就开始走。",
       "advance": "planted",
       "count": 2,
       "autoSeconds": 10
-    },
-    {
-      "id": "A5",
-      "when": "delay",
-      "delay": 2,
-      "highlight": [ "bars" ],
-      "text": "头顶这条满了，它就长一截。\n照着光才会长。",
-      "advance": "click",
-      "autoSeconds": 5
     },
     {
       "id": "A6",
@@ -66,80 +45,64 @@
       "stage": 2,
       "highlight": [ "plant", "vitality" ],
       "pause": true,
-      "text": "它长大了一截，生机跟着涨了。\n再长一截就是母体，母体最值钱。",
+      "text": "它长了一截，生机跟着涨了。\n头顶的条满一次就长一截，照着光才会长。",
       "advance": "click"
     },
     {
       "id": "B1",
       "highlight": [ "beam" ],
       "pause": true,
-      "text": "灯归你管。W A S D 移动，Q / E 转方向。\n试试把光往旁边挪一格。",
+      "text": "灯归你管。按 W A S D，把光往旁边挪一格。",
       "advance": "lamp",
       "keys": [ "W", "A", "S", "D", "Q", "E" ]
     },
     {
       "id": "B2",
-      "text": "光只有这么大，照不到的地方是暗的。",
+      "text": "",
       "advance": "darkness",
       "darkness": 14,
       "autoSeconds": 9,
-      "timeoutGo": "B6"
+      "timeoutGo": "B4"
     },
     {
       "id": "B3",
       "highlight": [ "plant" ],
       "pause": true,
-      "text": "头顶的条从右边暗下来了，它在暗处。\n暗久了会蔫，蔫着不长，再久会死。把光挪回来。",
+      "text": "它照不到光，头顶的条从右边暗下来了。\n暗久了会蔫，再久会死。把光挪回来。",
       "advance": "lit",
       "keys": [ "W", "A", "S", "D", "Q", "E" ]
     },
     {
       "id": "B4",
+      "when": "delay",
+      "delay": 0.8,
       "highlight": [ "plant" ],
-      "text": "点它一下，看看它现在怎么样。",
+      "text": "点它一下，看看它怎么样了。",
       "advance": "card"
-    },
-    {
-      "id": "B5",
-      "highlight": [ "card" ],
-      "text": "回到光里，它正在缓过来。\n想知道一株植物的情况，随时点它。",
-      "advance": "click"
-    },
-    {
-      "id": "B6",
-      "highlight": [ "speed", "pause" ],
-      "text": "嫌慢可以调快，来不及可以暂停。\n点一下倍速，调到 2× 试试。",
-      "advance": "speed",
-      "speed": 2
     },
     {
       "id": "C1",
       "when": "stage",
       "stage": 3,
-      "highlight": [ "plant" ],
+      "highlight": [ "harvest", "plant" ],
       "pause": true,
       "resetSpeed": true,
-      "text": "这是母体。\n它的花瓣会一片片换颜色，换满了就换一种形态：青、黄、绿轮着来。",
-      "advance": "click"
-    },
-    {
-      "id": "C2",
-      "highlight": [ "harvest" ],
-      "pause": true,
       "openCard": true,
-      "text": "母体可以收割，换成种子。\n绿色的时候收得最多，今天先不等了，现在就收。",
+      "text": "长成母体了。它会青、黄、绿轮着换颜色，\n绿色时收割，种子最多。\n这次先不等，点「收割」。",
       "advance": "harvested"
     },
     {
       "id": "C3",
+      "when": "delay",
+      "delay": 0.9,
       "highlight": [ "seeds", "litEmpty" ],
-      "text": "种子到手了。发的种子就这么几颗，往后都得靠自己收、自己种。\n把它种下去。",
+      "text": "种子到手了。发的种子就这么几颗，往后要靠自己收。\n把它种下去。",
       "advance": "sownOwn"
     },
     {
       "id": "C4",
       "highlight": [ "journalTab" ],
-      "text": "引导到这里。今天还有两件可做可不做的事，在实验日志里。\n滚轮拉近拉远，按住左键拖动可以转镜头。",
+      "text": "引导到这里。今天还有两件可做可不做的事，写在实验日志里。\n滚轮拉近拉远，按住左键拖动可以转镜头。",
       "advance": "click"
     }
   ],
@@ -151,8 +114,9 @@
     { "id": "died", "when": { "type": "event", "kind": "Died", "toDay": 6 }, "text": "它死了，留下的残骸占着格子。用铲子清掉要 1 个奖励点。" },
     { "id": "shop", "when": { "type": "shop" }, "text": "奖励点在这里换种子。" },
     { "id": "lampOffer", "when": { "type": "lampOffer" }, "text": "商店里多了一盏副光。买了以后点下面的「主光」「副光 1」，切换要动哪盏灯。" },
+    { "id": "green", "when": { "type": "event", "kind": "FormTurned", "value": 2, "fromDay": 2 }, "text": "有一株母体转成了绿形。这时收割，种子最多。" },
     { "id": "fog", "when": { "type": "event", "kind": "FogWarning" }, "text": "通风口要放雾了。雾里的光会弱一截，雾散之前把要紧的植物照住。" },
-    { "id": "yellow", "when": { "type": "event", "kind": "FormTurned", "value": 1 }, "text": "黄形能挡雾：它和上下左右四格不受迷雾影响。" },
+    { "id": "yellow", "when": { "type": "event", "kind": "FormTurned", "value": 1, "fromDay": 3 }, "text": "黄形能挡雾：它和上下左右四格不受迷雾影响。" },
     { "id": "fern", "when": { "type": "event", "kind": "StageUp", "species": "fern", "value": 2 }, "text": "折光蕨长好了。点它选一个方向，照到它的光会顺着那个方向传出去。" },
     { "id": "day5", "when": { "type": "dayStart", "day": 5 }, "text": "窜天竹只管往上长。今天结束前长到 4 节。" },
     { "id": "mutant", "when": { "type": "event", "kind": "MutantSeedMade" }, "text": "年头最久的那株三色堇结出了一颗不一样的种子。明天种下它。" },

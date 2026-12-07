@@ -738,11 +738,7 @@ public partial class ChamberGame : Node
         {
             if (_selectedLamp != 0 && _game.Level.LampControl) { Notify("副光只能移动"); return; }
             if (_game.TryRotateLamp(control == Key.E ? 1 : -1)) { _sound.Play(Sfx.B2); Feedback("转灯", 1, LampFeedbackSlot()); GuideLampMoved(); }
-            else if (_game.Level.LampControl)
-            {
-                Notify("卡住了", Ui.StuckMessageSeconds);
-                _sound.Play(Sfx.B3);
-            }
+            else if (_game.Level.LampControl) LampRefused(0, 0, control == Key.E ? 1 : -1);
         }
         else
         {
@@ -760,16 +756,29 @@ public partial class ChamberGame : Node
             if (x == 0) x = Held(Key.D) - Held(Key.A);
             else y = Held(Key.S) - Held(Key.W);
             if (_game.MoveLampBy(_selectedLamp, x, y)) { Feedback("移光", 1, LampFeedbackSlot()); GuideLampMoved(); }
-            else if (_game.Level.LampControl)
-            {
-                Notify("卡住了", Ui.StuckMessageSeconds);
-                _sound.Play(Sfx.B3);
-            }
+            else if (_game.Level.LampControl) LampRefused(x, y, 0);
         }
         GetViewport().SetInputAsHandled();
     }
 
     private static int Held(Key key) => Input.IsPhysicalKeyPressed(key) ? 1 : 0;
+
+    /// <summary>
+    /// 迭代 7: the light is at the edge (or cannot turn there). It used to say 「卡住了」, the word of the day-7
+    /// lamp; now the shaft nudges toward the wall and springs back (UpdateBeam eases it home), with the
+    /// refused click and a plain line. Like a cursor bumping the end of a list (《Into the Breach》、《Mini Motorways》
+    /// answer every refused input on the spot, never silently).
+    /// </summary>
+    private void LampRefused(int x, int y, int turn)
+    {
+        _sound.Play(Sfx.B3);
+        if (_selectedLamp == 0)
+        {
+            if (turn != 0) _beamAngle += turn * .16f;
+            else _beamCenter += new Vector2(x, y).Normalized() * .2f;
+        }
+        Notify(turn != 0 ? "这里转不开" : "光到边了", Ui.StuckMessageSeconds);
+    }
 
     // ---- Seeds ----------------------------------------------------------------------------------
 
@@ -1090,10 +1099,15 @@ public partial class ChamberGame : Node
     private void Place(PlantCard card, int slot, Vector2 screen)
     {
         Vector2 cardSize = card.GetCombinedMinimumSize();
-        cardSize.X = PlantCard.Width;
+        // 迭代 7: a card is often wider than PlantCard.Width (the form line, the 18 px text of 迭代 6); placed
+        // as if it were 270 wide, a card on the left grew back over its own plant (引导 B5、C1、C2).
+        cardSize.X = Mathf.Max(PlantCard.Width, cardSize.X);
         Vector2 anchor = _overlay.PlantAnchor(slot);
         var outline = _view.PitOutline(slot);
-        float pitLeft = Mathf.Min(outline[0].X, outline[3].X), pitRight = Mathf.Max(outline[1].X, outline[2].X);
+        float pitLeft = outline.Min(p => p.X), pitRight = outline.Max(p => p.X);
+        // The plant stands above its pit and may lean past it (or be turned with the camera): keep clear of it too.
+        pitLeft = Mathf.Min(pitLeft, anchor.X - 30);
+        pitRight = Mathf.Max(pitRight, anchor.X + 30);
         float top = 140, bottom = screen.Y - 96 - cardSize.Y;
         float y0 = Mathf.Clamp(anchor.Y - cardSize.Y * .5f, top, bottom);
         float leftX = pitLeft - 40 - cardSize.X, rightX = pitRight + 40;

@@ -29,7 +29,9 @@ public partial class ChamberGame
     private bool _tutorialRan, _goalLine, _resultSignalled, _lampOfferSeen;
     private readonly HashSet<string> _speciesSeen = new();
 
-    private bool TutorialBlocking => _step >= 0 && _stepShown;
+    // 迭代 7: a step with no text is a silent wait (the player watches what happens, nothing is locked).
+    private bool StepSilent => _step >= 0 && _tutorial.Steps[_step].Text.Length == 0;
+    private bool TutorialBlocking => _step >= 0 && _stepShown && !StepSilent;
     private bool TutorialHolding => TutorialBlocking && (_asking || (_tutorial.Steps[_step].Pause && !_released));
 
     // ---- For scripted checks ---------------------------------------------------------------------
@@ -321,11 +323,16 @@ public partial class ChamberGame
             _shoveling = _picking = false;
             _shopRow.Visible = false;
             if (step.OpenCard && _tracked >= 0) Pin(_tracked);
+            // 迭代 7: a card left open earlier (引导 B4) must not cover the plant this step points at.
+            if (step.Highlight.Contains("plant") && PlantBox() is { } aim)
+                _pinned.RemoveAll(s => s != _tracked && _cards.TryGetValue(s, out var c) && c.GetGlobalRect().Intersects(aim));
             if (step.Advance == "card") _pinned.Remove(_tracked);   // the step is to open it
-            _sound.Play(Sfx.F1);
+            if (!StepSilent) _sound.Play(Sfx.F1);
         }
         _stepTime += delta;
         _idle += delta;
+        // 迭代 7 (A3 and A4 are one step): the step's own clock starts at the first seed in the ground.
+        if (step.Advance == "planted" && _planted == 0) _stepTime = 0;
 
         bool gone = _tracked >= 0 && _game.Slots[_tracked] == null;
         bool done = step.Advance switch
@@ -349,6 +356,7 @@ public partial class ChamberGame
             return;
         }
         if (step.AutoSeconds > 0 && _stepTime >= step.AutoSeconds) { NextStep(step.TimeoutGo); return; }
+        if (StepSilent) { _tutorialLayer.Dismiss(); return; }
         bool waits = step.Advance is "darkness" or "choice" || (step.Advance == "lit" && _released);
         if (!_asking && !waits && _idle >= _tutorial.IdleSeconds) { _asking = true; _sound.Play(Sfx.F1); }
 
@@ -358,13 +366,26 @@ public partial class ChamberGame
         else
         {
             bool choice = step.Advance == "choice", click = step.Advance == "click";
-            int shown = _tutorial.Steps.Count(s => s.Advance != "choice");
-            int number = _tutorial.Steps.Take(_step + 1).Count(s => s.Advance != "choice");
+            int shown = _tutorial.Steps.Count(s => s.Advance != "choice" && s.Text.Length > 0);
+            int number = _tutorial.Steps.Take(_step + 1).Count(s => s.Advance != "choice" && s.Text.Length > 0);
             _tutorialLayer.Present(choice ? "" : $"引导 {number:00} / {shown:00}", step.Text, quads,
                 passThrough: !click && !choice && step.Keys.Length == 0 && step.Advance != "darkness",
                 choice ? step.Choices.Select(c => c.Text).ToArray() : null,
                 click ? _tutorial.ClickText : "", choice ? "" : _tutorial.SkipText);
         }
+    }
+
+    /// <summary>The followed plant on screen: its pit, its body up to the anchor, its bar.</summary>
+    private Rect2? PlantBox()
+    {
+        if (_tracked < 0 || _game.Slots[_tracked] == null) return null;
+        var pit = _view.PitOutline(_tracked, .04f);
+        var box = new Rect2(pit[0], Vector2.Zero);
+        foreach (var p in pit) box = box.Expand(p);
+        box = box.Expand(_overlay.PlantAnchor(_tracked));
+        if (_overlay.BarAt(_tracked) is { Visible: true } own)
+            box = box.Merge(new Rect2(own.GlobalPosition, new Vector2(PlantStatusBar.Width, PlantStatusBar.Height)).Grow(4));
+        return box.Grow(6);
     }
 
     private static Vector2[] Quad(Rect2 r) => new[] { r.Position, new Vector2(r.End.X, r.Position.Y), r.End, new Vector2(r.Position.X, r.End.Y) };
@@ -393,14 +414,7 @@ public partial class ChamberGame
                         yield return Quad(new Rect2(bar.GlobalPosition, new Vector2(PlantStatusBar.Width, PlantStatusBar.Height)).Grow(7));
                 break;
             case "plant":
-                if (_tracked < 0 || _game.Slots[_tracked] == null) break;
-                var pit = _view.PitOutline(_tracked, .04f);
-                var box = new Rect2(pit[0], Vector2.Zero);
-                foreach (var p in pit) box = box.Expand(p);
-                box = box.Expand(_overlay.PlantAnchor(_tracked));
-                if (_overlay.BarAt(_tracked) is { Visible: true } own)
-                    box = box.Merge(new Rect2(own.GlobalPosition, new Vector2(PlantStatusBar.Width, PlantStatusBar.Height)).Grow(4));
-                yield return Quad(box.Grow(6));
+                if (PlantBox() is { } box) yield return Quad(box);
                 break;
             case "beam":
                 var lit = Enumerable.Range(0, _game.SlotCount).Where(_game.IsLit).ToList();
