@@ -38,7 +38,13 @@ public static class PlantInfo
     };
 
     public static string Name(LevelSimulation sim, string species) =>
-        sim.Campaign.Get(species).NameIn(sim.Level.Phase);
+        sim.Campaign.Get(species).NameIn(PhaseOverride ?? sim.Level.Phase);
+
+    /// <summary>
+    /// 追加版 (第 7 天演出): while the opening of day 7 still looks like days 1–6, the plants keep their experiment
+    /// names (光源母体), though the day is already 7. Null the rest of the time.
+    /// </summary>
+    public static string? PhaseOverride { get; set; }
 
     /// <summary>Growth needed for the next stage, node, bud or seed.</summary>
     public static double Goal(LevelSimulation sim, LevelPlant p)

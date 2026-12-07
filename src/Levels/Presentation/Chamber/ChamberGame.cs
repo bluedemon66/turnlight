@@ -99,8 +99,9 @@ public partial class ChamberGame : Node
     private InterfaceSettings Ui => _config.Ui;
     private LevelDefinition[] Days => _config.Levels!;
     private int Selected => _pinned.Count > 0 ? _pinned[^1] : -1;
-    private bool TimeRuns => _game.Status == LevelRunStatus.Playing && !_readyToStart && !_paused && !_story.Running && !TutorialHolding && !ShellHolds;
-    private bool Experiment => _game.Level.Phase == LevelPhases.Experiment;
+    private bool TimeRuns => _game.Status == LevelRunStatus.Playing && !_readyToStart && !_paused && !_story.Running && !TutorialHolding && !ShellHolds && _show == ShowPart.None;
+    /// <summary>实验期 — or (追加版) the day-7 show's first parts, which still look like it.</summary>
+    private bool Experiment => _game.Level.Phase == LevelPhases.Experiment || _masked;
     /// <summary>
     /// 最终版 (12-07): what an optional reward line is called. 第 1～6 天 the researcher's 「任务」; from day 7 nobody hands out
     /// tasks any more (落雪：第 6 天起不再发奖励点), so the plants' own 「约定」 (journal head, top-right line, result card).
@@ -110,7 +111,7 @@ public partial class ChamberGame : Node
     /// 最终版 (声音 12 天版): the music stage of the day. Day 7 opens with the lamp still turning: stage one keeps playing
     /// through 「灯慢慢停住了」「信号中断」, falls silent on the black screen, and stage two comes in with day 7 itself.
     /// </summary>
-    private int MusicStage => _game.TurningActive ? 1 : SoundDirector.StageOf(_game.Level);
+    private int MusicStage => _game.TurningActive || _masked ? 1 : SoundDirector.StageOf(_game.Level);
 
     // ---- For scripted checks (tests/*.gd) ------------------------------------------------------
 
@@ -328,6 +329,7 @@ public partial class ChamberGame : Node
         _shovel = Add(root, ChamberStyle.Button("Shovel", ""), 242, size.Y - 74, ShovelWidth, ChamberStyle.BarHeight);
         _shovel.Pressed += () =>
         {
+            if (ShowTakesButton(_shovel)) return;
             _movingFrom = -1;
             _shoveling = !_shoveling;
             _sowing = _picking = false;
@@ -342,6 +344,7 @@ public partial class ChamberGame : Node
         _shopRow.AddThemeConstantOverride("separation", 10);   // 最终版: the wares stood frame to frame
         _shop.Pressed += () =>
         {
+            if (ShowTakesButton(_shop)) return;
             _sowing = _picking = _shoveling = false;
             _givingFrom = -1;
             _movingFrom = -1;
@@ -390,11 +393,11 @@ public partial class ChamberGame : Node
             int id = i;
             var button = ChamberStyle.Button($"Lamp{i}", i == 0 ? "主光" : $"副光 {i}");
             button.CustomMinimumSize = new Vector2(ChamberStyle.BarMinWidth, ChamberStyle.BarHeight);
-            button.Pressed += () => { if (_game.TurningActive) { StuckOpening(); return; } _selectedLamp = id; Refresh(); };
+            button.Pressed += () => { if (ShowTakesButton(button)) return; if (_game.TurningActive) { StuckOpening(); return; } _selectedLamp = id; Refresh(); };
             lamps.AddChild(button);
             _lampButtons.Add(button);
         }
-        _overlay.LampPressed += id => { if (_game.TurningActive) { StuckOpening(); return; } _selectedLamp = id; Refresh(); };
+        _overlay.LampPressed += id => { if (_show != ShowPart.None) return; if (_game.TurningActive) { StuckOpening(); return; } _selectedLamp = id; Refresh(); };
         // 迭代 6: every button of the bottom bar is BarHeight high, at least BarMinWidth wide, BarGap apart.
         const int w = ChamberStyle.BarMinWidth, gap = ChamberStyle.BarGap;
         _restart = Add(root, ChamberStyle.Button("Restart", "重来"), right - w, size.Y - 74, w, ChamberStyle.BarHeight);
@@ -402,7 +405,7 @@ public partial class ChamberGame : Node
         _pause = Add(root, ChamberStyle.Button("Pause", ""), right - w * 3 - gap * 2, size.Y - 74, w, ChamberStyle.BarHeight);
         _pause.Pressed += ToggleClock;
         _speed.Pressed += ChangeSpeed;
-        _restart.Pressed += Restart;
+        _restart.Pressed += () => { if (!ShowTakesButton(_restart, inNormal: false)) Restart(); };
         _hint = Add(root, ChamberStyle.Text("Hint", "", ChamberStyle.BodySize, ChamberStyle.Cream with { A = .82f }), size.X * .5f - 320, size.Y - 32, 640, 26);
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
 
@@ -488,6 +491,7 @@ public partial class ChamberGame : Node
             _game.Advance(delta * Speeds[_speedIndex]);
             PerfProbe.Stop("规则 Advance", ta);
         }
+        UpdateDay7Show(delta);   // 追加版: the day-7 show (ChamberGame.Day7Show.cs)
         _uiSeconds += delta;
         _messageTime -= delta;
         UpdateAutoQuality(delta);
@@ -497,7 +501,7 @@ public partial class ChamberGame : Node
         PerfProbe.Stop("UpdateBeam+引导", tb);
         // 最终版: the field's letters and numbers fade out (0.2 s) while a story caption is on screen, so a letter
         // no longer shows through the caption's gaps, and fade back after it.
-        _overlay.CoordinateAlpha = Mathf.MoveToward(_overlay.CoordinateAlpha, _story.CaptionShowing ? 0f : 1f, (float)delta / .2f);
+        _overlay.CoordinateAlpha = Mathf.MoveToward(_overlay.CoordinateAlpha, _story.CaptionShowing || ShowHidesLabels ? 0f : 1f, (float)delta / .2f);
         tb = PerfProbe.Start();
         Refresh();
         PerfProbe.Stop("Refresh 合计", tb);
@@ -508,11 +512,11 @@ public partial class ChamberGame : Node
     {
         if (_titleMode) { TitleBeam(); return; }
         int n = _game.GridSize;
-        var (dx, dy) = FieldOverlay.Step(_game.Direction);
-        float reach = (_game.Level.LightRange - 1) * .5f;
-        var pos = _game.LampPosition;
-        var target = new Vector2(pos.X + dx * reach - (n - 1) * .5f, pos.Y + dy * reach - (n - 1) * .5f);
-        float angle = Mathf.Atan2(dy, dx);
+        // 追加版: in the day-7 show the beam may be the show's own (the false lamp of days 1–6, its drift, its swing).
+        var direction = _showLampOn ? _showDir : _game.Direction;
+        var (target, angle) = _showLampOn ? BeamAim(_showX, _showY, _showDir) : BeamAim(_game.LampPosition.X, _game.LampPosition.Y, _game.Direction);
+        float scale = 1;
+        if (_showAim is { } aim) (target, angle, scale) = aim;
         if (!_beamPlaced)
         {
             _beamCenter = target;
@@ -522,10 +526,19 @@ public partial class ChamberGame : Node
         float k = 1 - Mathf.Exp(-16 * delta);
         _beamCenter = _beamCenter.Lerp(target, k);
         _beamAngle = Mathf.LerpAngle(_beamAngle, angle, k);
-        var (major, minor) = LevelSimulation.BeamAxes(_game.Direction, _game.Level.LightRange);
-        _view.LampsFixed = !_game.Level.LampControl && !_game.TurningActive;
+        var (major, minor) = LevelSimulation.BeamAxes(direction, _game.Level.LightRange);
+        _view.LampsFixed = !LampLooksFree && !_game.TurningActive;
         _view.SetAuxiliaryBeams(_game.Auxiliary);
-        _view.SetBeam(_beamCenter, _beamAngle, new Vector2((float)major, (float)minor));
+        _view.SetBeam(_beamCenter, _beamAngle, new Vector2((float)major, (float)minor) * scale);
+    }
+
+    /// <summary>Where the beam of a lamp standing at (x, y) and facing <paramref name="direction"/> falls: its footprint's middle and angle.</summary>
+    private (Vector2 Center, float Angle) BeamAim(float x, float y, BeamDirection direction)
+    {
+        int n = _game.GridSize;
+        var (dx, dy) = FieldOverlay.Step(direction);
+        float reach = (_game.Level.LightRange - 1) * .5f;
+        return (new Vector2(x + dx * reach - (n - 1) * .5f, y + dy * reach - (n - 1) * .5f), Mathf.Atan2(dy, dx));
     }
 
     private void ResetInterface()
@@ -584,9 +597,11 @@ public partial class ChamberGame : Node
     private void Restart()
     {
         if (_ended) { JumpToDay(1, fresh: true); return; }
+        CancelShow();   // 追加版: 重来 never plays the day-7 show again
         _game.RestartCurrent();
         ResetInterface();
         _sound.Resume();   // the music keeps its place; after a result it comes back up
+        _sound.SetStage(MusicStage);   // 追加版: a restart from the Esc menu while the day-7 show had faded the music out
         _sound.Play(Experiment ? Sfx.E7 : Sfx.E7b);   // 录像带倒回 / 一阵风把场面吹回原样
     }
 
@@ -594,9 +609,12 @@ public partial class ChamberGame : Node
     {
         int size = _game.GridSize;
         int day = _game.Level.Number;
+        // 追加版: where the lamp stood when day 6 ended — the day-7 show opens with it there, still movable.
+        var lastLamp = (X: Mathf.RoundToInt(_game.LampPosition.X), Y: Mathf.RoundToInt(_game.LampPosition.Y), _game.Direction);
+        CancelShow();
         if (day >= Days.Length || !_game.TryStartNext(Days[day])) return;
         _view.ResizeField(_game.GridSize);
-        _game.StartTurning();
+        if (!PrepareShow(full: true, lastLamp)) _game.StartTurning();
         ResetInterface();
         _view.Arrive(Ui.CameraArriveSeconds, Ui.CameraArriveZoom);   // each new day opens near and eases out to the whole field
         _sound.Resume();
@@ -628,9 +646,11 @@ public partial class ChamberGame : Node
     /// </summary>
     public void JumpToDay(int number, bool fresh = false) => LoadOpening(number, fresh, null);
 
-    internal void LoadOpening(int number, bool fresh, IReadOnlyList<AuxiliaryLamp>? lamps, bool announce = true)
+    internal void LoadOpening(int number, bool fresh, IReadOnlyList<AuxiliaryLamp>? lamps, bool announce = true,
+        (int X, int Y, BeamDirection Direction)? fullShowLamp = null)
     {
         if (number < 1 || number > Days.Length) return;
+        CancelShow();
         LeaveTitle();
         // 迭代 9: a jump (Ctrl+数字) with the Esc menu open left the old day's menu over the new day, clock held.
         _pauseMenu.Visible = _settingsPanel.Visible = false;
@@ -638,7 +658,8 @@ public partial class ChamberGame : Node
         if (fresh) _game = new LevelSimulation(_config.Rules, Days[number - 1], _config.GridSize, _config.Campaign);
         _game.TakeEvents();
         _game.StartDay(Days[number - 1], lamps);
-        _game.StartTurning();
+        // 追加版: a jump to day 7 with the show on skips its first three parts (only tests ask for all of it).
+        if (!PrepareShow(full: fullShowLamp != null, fullShowLamp)) _game.StartTurning();
         _view.ResizeField(_game.GridSize);
         ResetInterface();
         _sound.Resume();
@@ -652,6 +673,8 @@ public partial class ChamberGame : Node
 
     private void ToggleClock()
     {
+        if (_show == ShowPart.Normal) { StartFailing(); return; }   // 追加版: 「开始」 on day 7 starts the show's second part
+        if (ShowTakesButton(_pause)) return;
         if (_game.TurningActive) { StuckOpening(); return; }
         if (_readyToStart)
         {
@@ -697,6 +720,7 @@ public partial class ChamberGame : Node
 
     private void ChangeSpeed()
     {
+        if (ShowTakesButton(_speed, inNormal: false)) return;
         if (_game.TurningActive) { StuckOpening(); return; }
         _speedIndex = (_speedIndex + 1) % Speeds.Length;
         _sound.Play(Sfx.E3);
@@ -713,6 +737,7 @@ public partial class ChamberGame : Node
     {
         if (input is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true }) _idle = 0;
         if (ShellOpen) return;
+        if (ShowDoubleClick(input)) { GetViewport().SetInputAsHandled(); return; }
         if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) return;
         if (_story.Running || _game.Status != LevelRunStatus.Playing) return;
         GetViewport().SetInputAsHandled();
@@ -760,6 +785,7 @@ public partial class ChamberGame : Node
             }
         }
         if (ShellKey(control)) { GetViewport().SetInputAsHandled(); return; }
+        if (ShowKey(control)) { GetViewport().SetInputAsHandled(); return; }
         if (_story.Running)
         {
             // 转折: the lamp has stopped; Q/E only make the stuck sound.
@@ -832,6 +858,7 @@ public partial class ChamberGame : Node
     /// <summary>One kind of seed: the button arms it. Several: the button opens a row to pick one.</summary>
     private void PressSeeds()
     {
+        if (ShowTakesButton(_seeds)) return;
         _movingFrom = -1;
         _shopRow.Visible = false;
         var kinds = SeedKinds();
@@ -891,6 +918,7 @@ public partial class ChamberGame : Node
     private void PressSlot(int cell)
     {
         if (_game.Status != LevelRunStatus.Playing || _story.Running) return;
+        if (ShowPit(cell)) return;   // 追加版: in the day-7 show a click only opens a card
         // While the lamp is stuck a click on a plant still opens its card (cards open only on a click).
         if (_game.TurningActive && _givingFrom < 0 && _game.AnchorOf(cell) < 0) { StuckOpening(); return; }
         int anchor = _game.AnchorOf(cell);
@@ -1112,7 +1140,7 @@ public partial class ChamberGame : Node
         _frame.Leaders.Clear();
         _placed.Clear();
         Vector2 screen = GetViewport().GetVisibleRect().Size;
-        bool canAct = _game.Status == LevelRunStatus.Playing && !_game.TurningActive;
+        bool canAct = _game.Status == LevelRunStatus.Playing && !_game.TurningActive && _show == ShowPart.None;
         for (int i = 0; i < _open.Count; i++)
         {
             int slot = _open[i];
@@ -1194,11 +1222,12 @@ public partial class ChamberGame : Node
         bool revealed = number >= 3;
         _cam.Visible = _day.Visible = revealed;
         // 破顶期: nobody sits at the monitor any more; the camera keeps recording by itself.
-        bool unattended = !Experiment && !_game.TurningActive;
+        bool unattended = !Experiment && !_game.TurningActive && _show == ShowPart.None;   // 追加版: 「AUTO」 shows on the REC mark during the show
         _cam.Text = unattended ? "CAM 02 · AUTO" : "CAM 02";
         _cam.Size = new Vector2(unattended ? 132 : 80, 22);
         _rec.Position = new Vector2(!revealed ? 40 : unattended ? 176 : 112, 18);
         _rec.Modulate = new Color(1, 1, 1, Time.GetTicksMsec() / 600 % 2 == 0 || over ? 1 : .35f);
+        RefreshShowRec();   // 追加版: REC flashes twice and turns AUTO when the controls fail
         if (revealed) _day.Text = $"DAY {number:000}";
         _level.Text = $"第 {number} 天";
         RefreshClock();
@@ -1225,8 +1254,8 @@ public partial class ChamberGame : Node
         for (int i = 0; i < _lampButtons.Count; i++)
         {
             _lampButtons[i].Visible = i <= _game.Auxiliary.Count;
-            _lampButtons[i].Disabled = !level.LampControl || over;
-            _lampButtons[i].Modulate = !level.LampControl ? Colors.Gray : i == _selectedLamp ? ChamberStyle.Gold : Colors.White;
+            _lampButtons[i].Disabled = !LampLooksFree || over;
+            _lampButtons[i].Modulate = !LampLooksFree ? Colors.Gray : i == _selectedLamp ? ChamberStyle.Gold : Colors.White;
         }
         var offer = _game.NextLampOffer;
         _buyLamp.Visible = offer != null && _game.Level.Number >= offer.Day;
@@ -1253,9 +1282,9 @@ public partial class ChamberGame : Node
         if (!_shoveling) _movingFrom = -1;
         _restart.Disabled = _game.TurningActive;
         _pause.Text = _game.TurningActive ? "暂停" : _readyToStart ? "开始" : _paused ? "继续" : "暂停";
-        _pause.Disabled = over || _game.TurningActive || (!_readyToStart && !level.CanPause);
+        _pause.Disabled = over || _game.TurningActive || (!_readyToStart && !CanPauseLooks);
         // 最终版: from day 7 the button is greyed while the clock runs; hovering it says what the Esc menu says.
-        _pause.TooltipText = !over && !_game.TurningActive && !_readyToStart && !level.CanPause ? NoPauseLine : "";
+        _pause.TooltipText = !over && !_game.TurningActive && !_readyToStart && !CanPauseLooks ? NoPauseLine : "";
         _speed.Disabled = over || _game.TurningActive;
         _speed.Text = $"{(_game.TurningActive ? level.TurningSpeed : Speeds[_speedIndex]):0.#}×";
         _points.Text = Experiment || _game.RewardPoints > 0 ? $"奖励点 {_game.RewardPoints}" : "";
@@ -1325,7 +1354,7 @@ public partial class ChamberGame : Node
         if (vitality != null)
         {
             _score.Text = $"生机  {ShownVitality} / {vitality.Min:0.#}";
-            _scoreBar.Value = (float)(_game.Vitality / (vitality.Min * 1.2));
+            _scoreBar.Value = (float)((_showVitality ?? _game.Vitality) / (vitality.Min * 1.2));
             _scoreBar.Mark = 1 / 1.2f;
         }
         else
@@ -1334,6 +1363,7 @@ public partial class ChamberGame : Node
             _scoreBar.Value = other.Count > 0 ? (float)ProgressShare(other[0]) : 0;
             _scoreBar.Mark = 1;
         }
+        _scoreBar.Fill = _showWarnBar ? ChamberStyle.Warn : null;   // 追加版: the withering drags the bar into the warning colour
         _scoreBar.QueueRedraw();
         _goal.Text = string.Join("　", (vitality != null ? other : other.Skip(1)).Select(Progress)) +
             (vitality == null ? $"{(other.Count > 1 ? "　" : "")}生机 {ShownVitality}" : "");
@@ -1393,6 +1423,7 @@ public partial class ChamberGame : Node
 
     private string JournalText()
     {
+        if (_masked && _showText != null) return ShowJournalText(_showText);   // 追加版: the false 实验日志 of day 7
         var level = _game.Level;
         var lines = new List<string> { $"{_texts.JournalNameOn(level.Number)} · 第 {level.Number} 天{(level.Name != null ? "　" + level.Name : "")}", "" };
         // 迭代 15: 星彤's order (文案定稿 0.7 第一节) — the log head first (目标、失败、时限、光照、新增种子、任务、
@@ -1432,7 +1463,8 @@ public partial class ChamberGame : Node
     /// <summary>The day's game time mapped onto 24 hours (5 s per hour at 120 s), in minutes.</summary>
     private int ClockMinutes()
     {
-        double hours = _game.ElapsedSeconds / _game.Level.DurationSeconds * (_game.Level.ClockHours ?? Ui.HoursPerDay);
+        double elapsed = _show != ShowPart.None ? _showClockSeconds : _game.ElapsedSeconds;   // 追加版: the show's own clock
+        double hours = elapsed / _game.Level.DurationSeconds * (_game.Level.ClockHours ?? Ui.HoursPerDay);
         if (_game.Level.Unlimited) hours %= (_game.Level.ClockHours ?? Ui.HoursPerDay);   // 第 12 天：不限时，钟一圈圈走
         else hours = Math.Clamp(hours, 0, (_game.Level.ClockHours ?? Ui.HoursPerDay));
         return (int)Math.Floor(hours * 60 + 1e-6);
@@ -1444,7 +1476,7 @@ public partial class ChamberGame : Node
         int minutes = ClockMinutes();
         int hour = minutes / 60;
         double lateFrom = _game.Level.Unlimited ? double.PositiveInfinity : (_game.Level.ClockHours ?? Ui.HoursPerDay) - Ui.ClockLateHours;
-        _clock.Show(minutes, hour >= lateFrom, !_readyToStart || _game.TurningActive, TimeRuns || _game.TurningActive, _paused);
+        _clock.Show(minutes, hour >= lateFrom, !_readyToStart || _game.TurningActive, TimeRuns || _game.TurningActive || ShowClockRuns, _paused);
         if (hour > _seenHour)
         {
             ClockFace.Beat beat = hour >= (_game.Level.ClockHours ?? Ui.HoursPerDay) ? ClockFace.Beat.End
@@ -1461,6 +1493,7 @@ public partial class ChamberGame : Node
     {
         if (over || _story.Running) _hint.Text = "";
         else if (_messageTime > 0) _hint.Text = _message;
+        else if (_show != ShowPart.None) _hint.Text = _show is ShowPart.Normal or ShowPart.Failing ? "WASD 移光　Q / E 转向" : "";
         else if (_paused) _hint.Text = "已暂停　点选植株查看状态";
         else if (_givingFrom >= 0) _hint.Text = "点一株植物，把花苞送给它";
         else if (_shoveling && _game.Relocating) _hint.Text = _movingFrom < 0 ? "点要搬的植株或残骸　右键取消"
@@ -1568,7 +1601,7 @@ public partial class ChamberGame : Node
     }
 
     /// <summary>生机 as shown: rounded down, so 219.6 never reads as a met 220.</summary>
-    private string ShownVitality => $"{Math.Floor(_game.Vitality + 1e-9):0}";
+    private string ShownVitality => $"{Math.Floor((_showVitality ?? _game.Vitality) + 1e-9):0}";
 
     /// <summary>迭代 1（参考《陷阵之志》任务失败时写明差在哪）: how far an unmet goal was, after its ✗.</summary>
     private string ShortBy(ConditionDefinition c) => c.Type switch

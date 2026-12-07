@@ -214,7 +214,10 @@ func _run() -> void:
 		await process_frame
 	if not _check(game.call("StoryRunningForTest"), "day seven turning reaches its scene within 15 s"):
 		return
-	for step in 4:
+	# 追加版: a jump into day 7 plays the show from the lamp stopping (no false day): skip each of its steps.
+	for step in 12:
+		if not game.call("StoryRunningForTest"):
+			break
 		game.call("SkipStoryForTest")
 		await process_frame
 	game.call("SetSeedCountForTest", "pansy", 0)

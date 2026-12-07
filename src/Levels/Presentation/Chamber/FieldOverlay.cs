@@ -185,6 +185,14 @@ public partial class FieldOverlay : Control
     public float CoordinateAlpha { get; set; } = 1;
     /// <summary>迭代 9: the title — the ground's pools follow the drawn shaft, not the rules' lamp.</summary>
     public bool SweepLight { get; set; }
+    /// <summary>
+    /// 追加版 (第 7 天演出): the picture only, the rules untouched. PretendWilt(slot) 0..1 shows a plant drooping and drained
+    /// (≥ 0.5 its wilted picture); PretendLight(slot) 0..1 replaces how lit it looks. Null the rest of the time.
+    /// </summary>
+    public Func<int, float>? PretendWilt { get; set; }
+    public Func<int, float>? PretendLight { get; set; }
+    /// <summary>追加版: the plants' status bars hidden (the withering has no text at all).</summary>
+    public bool HideBars { get => !_barLayer.Visible; set => _barLayer.Visible = !value; }
     /// <summary>The pane the day's bamboo must break (K1: it lights up as the day opens); 0 for none.</summary>
     public int TargetPane { get; set; }
     public int Hover { get; private set; } = -1;
@@ -564,6 +572,8 @@ public partial class FieldOverlay : Control
                 var p = new Vector2(c % n - half, c / n - half) - _view.BeamCenter;
                 float d = new Vector2(p.Dot(axis) / size.X, p.Dot(across) / size.Y).Length();
                 bytes[c * 4] = B(LightFactor(LightTier.Strong) * (1 - Mathf.SmoothStep(.75f, 1.25f, d)));
+                // 追加版 (第 7 天演出): no lantern or fern light of the rules' lamp either — it is not the light on screen.
+                bytes[c * 4 + 2] = bytes[c * 4 + 3] = 0;
             }
         }
         if (!bytes.AsSpan().SequenceEqual(_lightBytes))
@@ -1108,7 +1118,7 @@ public partial class FieldOverlay : Control
         view.ZIndex = _view.DepthRow(slot);
     }
 
-    private static void Light(LevelSimulation sim, PlantSprite view, int slot, bool column, bool dim = false)
+    private void Light(LevelSimulation sim, PlantSprite view, int slot, bool column, bool dim = false)
     {
         // 迭代 6: while a bud is being given, what cannot take it is dimmed (like the untargetable cards of 《Slay the Spire》).
         view.Modulate = dim ? new Color(.42f, .44f, .5f) : Colors.White;
@@ -1120,7 +1130,10 @@ public partial class FieldOverlay : Control
             starve = plant.Wilted ? 1 : (float)Math.Clamp(plant.Darkness / sim.Rules.Stages[(int)plant.Stage].WiltAt, 0, 1);
         else if (sim.Remains[slot] != null) starve = 1;
         bool fog = sim.Pressures.Any(p => p.Covers(slot));
-        view.SetLight(column ? 1 : Mathf.Pow(LightFactor(sim.TierOf(slot, sim.Light)), 1.7f), sim.Light.Sky[slot], starve, fog ? 1 : 0);
+        float light = column ? 1 : Mathf.Pow(LightFactor(sim.TierOf(slot, sim.Light)), 1.7f);
+        if (!column && PretendLight != null) light = PretendLight(slot);   // 追加版: the day-7 show's own light
+        if (!column && PretendWilt != null) starve = Mathf.Max(starve, PretendWilt(slot));
+        view.SetLight(light, sim.Light.Sky[slot], starve, fog ? 1 : 0);
     }
 
     /// <summary>The remains view in a slot, if any (for tests).</summary>
@@ -1175,7 +1188,8 @@ public partial class FieldOverlay : Control
             view.Stretch = 1; view.Nodes = plant.Nodes; view.Buds = plant.Buds;
             view.Fit(_view.CellPixels(slot));
             view.DarkSeed = plant.Wilted && plant.Stage == GrowthStage.Seed;
-            view.Show(PictureOf(plant), animate: !fresh);
+            bool pretendWilted = PretendWilt != null && plant.Stage != GrowthStage.Seed && !plant.Column && PretendWilt(slot) >= .5f;
+            view.Show(pretendWilted ? PlantSprite.Wilted : PictureOf(plant), animate: !fresh);
             bool lit = sim.TierOf(slot, sim.Light) >= LightTier.Normal;
             Light(sim, view, slot, plant.Column, Giving && !GiftTakes(sim, slot));
             view.Position = _view.Screen(FootCenter(sim, slot, -ChamberView.PitDepth * .55f));
@@ -1259,6 +1273,6 @@ public partial class FieldOverlay : Control
         int paneNodes = pane != null && !sim.IsPaneBroken(pane.Id) ? pane.Nodes : 0;
         bool lastPane = sim.Campaign.Panes.All(p => sim.IsPaneBroken(p.Id));
         rig.Sync(FootCenter(sim, slot, -ChamberView.PitDepth * .55f), plant.Nodes, (float)Math.Clamp(plant.Growth / per, 0, 1),
-            paneNodes, plant.Column, plant.Wilted, lastPane, slot * .731f, fresh);
+            paneNodes, plant.Column, plant.Wilted || (!plant.Column && PretendWilt?.Invoke(slot) >= .5f), lastPane, slot * .731f, fresh);
     }
 }

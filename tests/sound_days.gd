@@ -127,31 +127,45 @@ func _run() -> void:
 		return
 	game.call("ClearSoundLogForTest")
 	hud.get_node("Result").find_child("Next", true, false).pressed.emit()
-	await _frames(2)
-	var started := Time.get_ticks_msec()
-	while not game.call("StoryRunningForTest") and Time.get_ticks_msec() - started < 15000:
-		await process_frame
-	await _frames(2)
-	if not _check(game.call("StoryCaptionForTest") == "灯慢慢停住了。" and game.call("SoundLog").has("H2"), "day 7 opens with the lamp stopping (H2)"):
-		return
-	game.call("PressKeyForTest", "Q")   # 转折里按 Q/E：加重的卡住声
-	game.call("SkipStoryForTest")
-	await _frames(2)
-	if not _check(game.call("SoundLog").has("H3") and game.call("SoundLog").has("B3h"), "signal lost (H3); Q in the scene plays B3h"):
-		return
-	game.call("SkipStoryForTest")
-	await _frames(2)
-	log = game.call("SoundLog")
-	if not _check(game.call("StoryCaptionForTest") == "现在，轮到你了" and log.has("music off") and not log.has("music 2"), "the black screen silences the music"):
-		return
-	game.call("SkipStoryForTest")
 	await _frames(3)
+	# 追加版：第 6 天过关进第 7 天是整段演出。第 1 段还是阶段一（没有阶段二、没有 A3 房间）；「开始」E1。
 	log = game.call("SoundLog")
-	if not _check(game.call("DayForTest") == 7 and log.has("music 2") and log.has("M5") and log.has("loop+A3") and not game.call("SoundExperimentForTest"), "day 7: stage two's music, the phase shift's drop (M5), the A3 room, no A2 (%s)" % [log]):
+	if not _check(game.call("Day7ShowPartForTest") == "normal" and not log.has("music 2") and not log.has("loop+A3") and game.call("SoundExperimentForTest"), "day 7 opens looking like days 1–6: stage one, no A3 (%s)" % [log]):
 		return
-	for i in 3:
-		game.call("SkipStoryForTest")
-		await _frames(2)
+	hud.get_node("Pause").pressed.emit()
+	await _frames(2)
+	if not _check(game.call("SoundLog").has("E1"), "开始 plays the recording's beep E1"):
+		return
+	await _until(func(): return game.call("Day7FailStageForTest") >= 1, 4.0)
+	game.call("ClearSoundLogForTest")
+	for i in 7:
+		game.call("PressKeyForTest", "D")
+		await _wait(0.15)
+	hud.get_node("Shop").pressed.emit()
+	await _frames(2)
+	log = game.call("SoundLog")
+	if not _check(log.count("N1") == 5 and not log.has("B1") and not log.has("D4") and not log.has("F1"), "dead keys: N1 five times then silence; the shaking button is silent (%s)" % [log]):
+		return
+	await _until(func(): return game.call("RecTextForTest") == "● AUTO", 6.0)
+	if not _check(game.call("SoundLog").has("N2"), "REC → AUTO plays N2"):
+		return
+	await _until(func(): return game.call("Day7ShowPartForTest") == "wither", 6.0)
+	await _frames(2)
+	log = game.call("SoundLog")
+	if not _check(log.has("music off") and log.has("loop+A3") and not game.call("SoundExperimentForTest"), "withering: the music fades out, the A3 room stays (%s)" % [log]):
+		return
+	game.call("ClearSoundLogForTest")
+	await _until(func(): return game.call("StoryCaptionForTest") == "灯慢慢停住了。", 14.0)
+	await _wait(1.6)
+	log = game.call("SoundLog")
+	if not _check(log.has("N3") and log.has("H2") and log.has("music 2") and log.has("M5") and log.count("N4") >= 2 and log.count("N4") <= 6, "waking: N3, the lamp stopping (H2), stage two, M5, a quiet N4 per ring (%s)" % [log]):
+		return
+	if not _check(log.find("N3") < log.find("H2") and log.find("H2") < log.find("N4"), "N3, then H2, then the rings"):
+		return
+	game.call("SkipDay7ShowForTest")
+	await _frames(3)
+	if not _check(game.call("DayForTest") == 7 and game.call("Day7ShowPartForTest") == "" and not game.call("SoundExperimentForTest"), "day 7 itself after the show"):
+		return
 	# 第 7 天起不能暂停：开始以后按钮灰掉，悬停那句和 Esc 菜单一样。
 	hud.get_node("Pause").pressed.emit()
 	await _frames(2)
@@ -237,6 +251,12 @@ func _frames(count: int) -> void:
 
 func _wait(seconds: float) -> void:
 	await create_timer(seconds).timeout
+
+
+func _until(condition: Callable, seconds: float) -> void:
+	var started := Time.get_ticks_msec()
+	while not condition.call() and Time.get_ticks_msec() - started < seconds * 1000.0:
+		await process_frame
 
 
 func _check(ok: bool, what: String) -> bool:

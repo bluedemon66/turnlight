@@ -12,13 +12,15 @@ namespace OneBeam.Levels.Presentation.Chamber;
 public partial class StoryScene : Control
 {
     public sealed record Step(double Seconds, string Caption, Color Cover, bool Noise = false, Action? Enter = null, bool Big = false, Action<float>? Animate = null, Color? FromCover = null,
-        bool Centered = false, string Note = "", double NoteAfter = 0, bool Spaced = false);
+        bool Centered = false, string Note = "", double NoteAfter = 0, bool Spaced = false, string Speaker = "", bool NoSkip = false);
+    // 追加版 (第 7 天演出): Speaker is a small gold name over the bottom caption (阳光花); a NoSkip step ignores clicks and
+    // keys (the withering: nothing the player does answers), only Cancel ends it.
     // 迭代 8: Centered puts an ordinary caption in the middle of the screen (the quiet lines after the ending);
     // Note is a small grey line near the bottom, shown NoteAfter seconds into the step.
 
     private readonly ColorRect _cover;
     private readonly StaticNoise _noise;
-    private readonly Label _caption, _title, _middle, _note;
+    private readonly Label _caption, _title, _middle, _note, _speaker;
     private readonly List<Step> _steps = new();
     private int _index = -1;
     private double _time;
@@ -31,6 +33,9 @@ public partial class StoryScene : Control
     public int StepIndex => _index;
     /// <summary>最终版: the bottom caption has text on screen (the field hides its letters and numbers meanwhile).</summary>
     public bool CaptionShowing => _index >= 0 && _caption.Text != "";
+    /// <summary>追加版: the scene waits (the Esc menu is open over the day-7 show).</summary>
+    public bool Held { get; set; }
+    public string Speaker => _index >= 0 ? _speaker.Text : "";
 
     public StoryScene()
     {
@@ -59,6 +64,14 @@ public partial class StoryScene : Control
         _caption.OffsetTop = -150;
         _caption.OffsetBottom = -100;
         AddChild(_caption);
+        _speaker = ChamberStyle.Text("StorySpeaker", "", ChamberStyle.BodySize, ChamberStyle.Gold);
+        _speaker.AddThemeColorOverride("font_outline_color", new Color(.03f, .04f, .07f, .85f));
+        _speaker.AddThemeConstantOverride("outline_size", 4);
+        _speaker.HorizontalAlignment = HorizontalAlignment.Center;
+        _speaker.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        _speaker.OffsetTop = -178;
+        _speaker.OffsetBottom = -152;
+        AddChild(_speaker);
         _middle = ChamberStyle.Text("StoryMiddle", "", 24, ChamberStyle.Cream);
         _middle.HorizontalAlignment = HorizontalAlignment.Center;
         _middle.VerticalAlignment = VerticalAlignment.Center;
@@ -91,7 +104,7 @@ public partial class StoryScene : Control
         Visible = false;
     }
 
-    public void Skip() { if (Running) Next(); }
+    public void Skip() { if (Running && !_steps[_index].NoSkip) Next(); }
 
     private void Next()
     {
@@ -113,6 +126,7 @@ public partial class StoryScene : Control
         _title.Text = step.Big ? step.Caption : "";
         _caption.Text = step.Big || step.Centered ? "" : step.Caption;
         _middle.Text = step.Centered && !step.Big ? step.Caption : "";
+        _speaker.Text = step.Big || step.Centered || step.Caption == "" ? "" : step.Speaker;
         _title.AddThemeFontOverride("font", step.Spaced ? Spaced : ChamberStyle.Serif);   // 迭代 8: the name as on the title
         _note.Text = step.Note;
         _note.Visible = step.NoteAfter <= 0;
@@ -122,7 +136,7 @@ public partial class StoryScene : Control
 
     public override void _Process(double delta)
     {
-        if (_index < 0) return;
+        if (_index < 0 || Held) return;
         _time += delta;
         var step = _steps[_index];
         if (!_note.Visible && _time >= step.NoteAfter) _note.Visible = true;
@@ -139,7 +153,7 @@ public partial class StoryScene : Control
     {
         if (_index >= 0 && input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         {
-            Skip();
+            if (!Held) Skip();
             AcceptEvent();
         }
     }

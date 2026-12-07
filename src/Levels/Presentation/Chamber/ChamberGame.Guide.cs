@@ -154,7 +154,7 @@ public partial class ChamberGame
     /// <summary>What no event reports: a seed of a new kind in hand, an affordable lamp, a bamboo left in the dark.</summary>
     private void PollGuide()
     {
-        if (!_guided || _game.Status != LevelRunStatus.Playing || _game.TurningActive) return;
+        if (!_guided || _game.Status != LevelRunStatus.Playing || _game.TurningActive || _show != ShowPart.None) return;
         foreach (var def in _game.Campaign.Species)
             if (!_speciesSeen.Contains(def.Id) && (_game.SeedCount(def.Id) > 0 || _game.Slots.Concat(_game.Vines).Any(p => p?.Species == def.Id)))
             {
@@ -183,7 +183,7 @@ public partial class ChamberGame
         _resultSignalled = false;
         _step = -1;
         _tutorialLayer.Dismiss();
-        if (_game.TurningActive || _titleMode) return;
+        if (_game.TurningActive || _titleMode || _show != ShowPart.None) return;   // 追加版: the day-7 show starts the day when it ends
         int day = _game.Level.Number;
         if (_guided) _progress.Mark("day:" + day);
         Signal("always");
@@ -200,7 +200,14 @@ public partial class ChamberGame
         PollGuide();
         var day = _texts.Day(_game.Level.Number);
         bool quiet = over || _story.Running || _game.TurningActive;
-        if (_goalLine)
+        if (_show != ShowPart.None)
+        {
+            // 追加版: the day-7 show's own opening line (「第 7 天。和昨天一样……」, then 「操作无响应。」), none once the plants wither.
+            _opening.Text = ShowOpeningLine;
+            _opening.Visible = _opening.Text.Length > 0 && !_story.Running;
+            _opening.Modulate = Colors.White;
+        }
+        else if (_goalLine)
         {
             var target = _game.Level.Goal.All.FirstOrDefault(c => c.Type == Conditions.Vitality);
             _opening.Text = _tutorial.GoalLine.Replace("{target}", $"{target?.Min ?? 0:0}");
@@ -215,11 +222,11 @@ public partial class ChamberGame
             _opening.Visible = !quiet && day.Opening.Length > 0 && since < 8;
             _opening.Modulate = new Color(1, 1, 1, (float)Math.Clamp((8 - since) / 2, 0, 1));
         }
-        string name = _texts.JournalNameOn(_game.Level.Number);
+        string name = _texts.JournalNameOn(_masked ? _texts.LaterFromDay - 1 : _game.Level.Number);
         _journalTab.Text = string.Join("\n", name.Select(c => c.ToString())) + "\n›";
         _journalPanel.SetJournalName(name);
         _journalPanel.Rebuild();
-        _firstHint.Held = _codexCard.Held = _step >= 0 || _story.Running;
+        _firstHint.Held = _codexCard.Held = _step >= 0 || _story.Running || _show != ShowPart.None;
         if (over && _result.Visible && !_resultSignalled)
         {
             _resultSignalled = true;

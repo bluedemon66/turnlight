@@ -189,6 +189,7 @@ public partial class ChamberGame
     private void ShowTitle(bool firstTime, float fadeSeconds = 0)
     {
         _pauseMenu.Visible = _settingsPanel.Visible = false;
+        CancelShow();
         _story.Cancel();
         _tutorialRan = false;
         _titleMode = true;
@@ -255,11 +256,12 @@ public partial class ChamberGame
             try
             {
                 var sim = LevelSimulation.ResumeDay(_config.Rules, Days[start.Day - 1], _config.Campaign, start);
+                CancelShow();
                 LeaveTitle();
                 _seenFeedback.Clear();
                 _game = sim;
                 _game.TakeEvents();
-                _game.StartTurning();
+                if (!PrepareShow(full: false)) _game.StartTurning();   // 追加版: 读档到第 7 天 skips the show's first three parts
                 _view.ResizeField(_game.GridSize);
                 ResetInterface();
                 _sound.Resume();
@@ -284,7 +286,8 @@ public partial class ChamberGame
         if (key != Key.Escape) return ShellOpen;
         if (_settingsPanel.Visible) { _settingsPanel.Visible = false; _sound.Play(Sfx.F3); return true; }
         if (_titleMode) return true;
-        if (_story.Running) return false;   // Esc skips a scene, as before
+        // Esc skips a scene, as before — except while the plants wither in the day-7 show (追加版): the menu opens then.
+        if (_story.Running && _show != ShowPart.Wither) return false;
         if (_pauseMenu.Visible) { CloseMenu(); return true; }
         OpenMenu();
         return true;
@@ -296,14 +299,14 @@ public partial class ChamberGame
     private void OpenMenu()
     {
         int day = _game.Level.Number;
-        bool canPause = _game.Level.CanPause;
+        bool canPause = CanPauseLooks;   // 追加版: the day-7 show's first parts still read as days 1–6
         string state = !canPause ? NoPauseLine
             : _game.Status != LevelRunStatus.Playing ? "这一天已经结束。"
             : _readyToStart ? "时间还没开始走。"
             : "已暂停。";
         bool vitalityGoal = _game.Level.Goal.All.Any(c => c.Type == Conditions.Vitality);
         string best = vitalityGoal && _save.Best.TryGetValue(day.ToString(), out int v) ? $"这一天最好　生机 {v}" : "";
-        _pauseMenu.Open($"{_texts.JournalNameOn(day)} · 第 {day} 天", state, best);
+        _pauseMenu.Open($"{_texts.JournalNameOn(_masked ? _texts.LaterFromDay - 1 : day)} · 第 {day} 天", state, best);
         if (canPause) _sound.SetPaused(true);
         _sound.Play(Sfx.F2);
     }
@@ -312,7 +315,7 @@ public partial class ChamberGame
     {
         _pauseMenu.Visible = false;
         _settingsPanel.Visible = false;
-        if (_game.Level.CanPause) _sound.SetPaused(_paused);
+        if (CanPauseLooks) _sound.SetPaused(_paused);
         _sound.Play(Sfx.F3);
     }
 }

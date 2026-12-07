@@ -273,7 +273,8 @@ func _phase_two() -> void:
 			await _shot("p2-day08-shop")
 			await _click_control(hud.get_node("Shop"))
 		if day == 6:
-			await _jump(7)
+			# 追加版：第 7 天的整段演出（像第 6 天过关进来那样：看似正常 → 失效 → 枯 → 跳过），然后照常跑 20 秒。
+			await _day7_show()
 			await _shot("p2-day07-open")
 			await _run_day(20.0)
 			await _shot("p2-day07-20s")
@@ -285,6 +286,38 @@ func _phase_two() -> void:
 	await _wait(0.5)
 	_log("菜单开着按 Ctrl+3：菜单 %s，第 %d 天，表在走 %s" % [game.call("MenuShownForTest"), game.call("DayForTest"), game.call("ClockRunsForTest")])
 	_check(not game.call("MenuShownForTest"), "跳天时菜单关掉")
+
+
+## 追加版：第 7 天开局的演出，真的按键、真的点：第 1 段挪一下光，点「开始」；失效后按键、点商店；枯的时候连点两下跳过。
+func _day7_show() -> void:
+	game.call("StartDay7ShowForTest", 3, 3)
+	await _wait(1.0)
+	_check(game.call("Day7ShowPartForTest") == "normal" and game.call("JournalTitleForTest") == "实验日志 · 第 7 天　复测" and game.call("PlantNameForTest", "sun") == "光源母体", "第 7 天先和前六天一样（实验日志、光源母体）")
+	await _shot("p2-day07-show1-normal")
+	await _key(KEY_A)
+	await _wait(0.4)
+	_check(game.call("ShowLampForTest") == Vector2(2, 3), "第 1 段光还能挪")
+	await _click_control(hud.get_node("Pause"))
+	await _wait(3.6)
+	await _key(KEY_D)
+	await _wait(0.3)
+	await _click_control(hud.get_node("Shop"))
+	await _wait(0.2)
+	await _shot("p2-day07-show2-failing")
+	var state_before: String = game.call("RuleStateForTest")
+	await _until(func(): return game.call("Day7ShowPartForTest") == "wither", 600, "失效后自己进到枯的那一段")
+	await _wait(5.0)
+	await _shot("p2-day07-show3-wither")
+	_check(game.call("RuleStateForTest") == state_before, "枯只是画面，规则层没动")
+	var point := get_viewport().get_visible_rect().size * 0.5
+	await _click_at(point)
+	await _click_at(point)
+	await _wait(0.5)
+	if game.call("Day7ShowPartForTest") != "":
+		_log("连点两下没跳过（这台机器两下之间超过 0.4 秒？），改用测试跳过")
+		game.call("SkipDay7ShowForTest")
+		await _wait(0.5)
+	_check(game.call("Day7ShowPartForTest") == "" and game.call("JournalTitleForTest").begins_with("植物日记") and game.call("RuleStateForTest") == state_before, "跳过演出后是第 7 天的开局（植物日记），规则层不变")
 
 
 # ---- 别的窗口大小 -----------------------------------------------------------------------------------

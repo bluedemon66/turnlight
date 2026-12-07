@@ -42,7 +42,27 @@ func _run() -> void:
 		await _frames(3)
 		_take()
 		if d == 7:
-			part = "转灯"
+			# 追加版：第 6 天过关进第 7 天时的整段演出（这里用测试入口开），失效时按几下 D；然后照常跳天进第 7 天
+			# （跳天只播从灯停住起的两段）。
+			game.call("StartDay7ShowForTest", 3, 3)
+			await _frames(3)
+			part = "第 7 天演出·normal"
+			_take()
+			hud.get_node("Pause").pressed.emit()   # 开始
+			var show_from := Time.get_ticks_msec()
+			var dead := 0
+			var last_press := 0
+			while game.call("Day7ShowPartForTest") != "" and Time.get_ticks_msec() - show_from < 45000:
+				part = "第 7 天演出·%s" % game.call("Day7ShowPartForTest")
+				if game.call("Day7ShowPartForTest") == "failing" and game.call("Day7FailStageForTest") >= 1 and dead < 7 and Time.get_ticks_msec() - last_press > 150:
+					game.call("PressKeyForTest", "D")
+					dead += 1
+					last_press = Time.get_ticks_msec()
+				await process_frame
+				_take()
+			bot.call("LoadLateOpening", game, d)
+			await _frames(3)
+			part = "转灯（跳天：从灯停住起）"
 			var started := Time.get_ticks_msec()
 			while not game.call("StoryRunningForTest") and Time.get_ticks_msec() - started < 15000:
 				await process_frame
@@ -81,13 +101,6 @@ func _run() -> void:
 		hud.get_node("Restart").pressed.emit()
 		await _frames(3)
 		_take()
-		if d == 7:
-			part = "重开·转灯"
-			var started2 := Time.get_ticks_msec()
-			while not game.call("StoryRunningForTest") and Time.get_ticks_msec() - started2 < 15000:
-				await process_frame
-				_take()
-			await _story()
 		part = "不动到输"
 		if game.call("StatusForTest") == "Playing":
 			game.call("AdvanceForTest", 140.0)

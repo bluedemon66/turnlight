@@ -98,6 +98,26 @@ public sealed record DayText
     public string[] Journal { get; init; } = Array.Empty<string>();
     /// <summary>迭代 15: the day's own lines for the log head (试验田扩展、破口直射光…), after the generated ones; Journal (批注 / 日记正文) comes last.</summary>
     public string[] Head { get; init; } = Array.Empty<string>();
+    /// <summary>追加版: the day-7 show (ChamberGame.Day7Show.cs); only day 7 has one.</summary>
+    public DayShow? Show { get; init; }
+}
+
+/// <summary>
+/// 追加版 (12-07): 第 7 天开局的演出 — 看起来和前六天一样 → 操作失效 → 枯 → 醒 → 阳光花说话 → 开始。Enabled false = the
+/// lamp-turning scene of the final version (灯慢慢停住了 / 信号中断 / 现在，轮到你了) instead.
+/// </summary>
+public sealed record DayShow
+{
+    public bool Enabled { get; init; } = true;
+    /// <summary>The false log's day name (「复测」) and its 批注 lines, shown while the day still looks like the experiment.</summary>
+    public string Title { get; init; } = "";
+    public string[] Note { get; init; } = Array.Empty<string>();
+    /// <summary>The opening line before the controls fail, and the cold one when they have.</summary>
+    public string Opening { get; init; } = "";
+    public string Unresponsive { get; init; } = "";
+    /// <summary>What the sun flower says, one line at a time (a click or LineSeconds for the next).</summary>
+    public string[] Lines { get; init; } = Array.Empty<string>();
+    public double LineSeconds { get; init; } = 2.6;
 }
 
 public sealed record CodexCategory

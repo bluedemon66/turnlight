@@ -22,6 +22,8 @@ public enum Sfx
     L1, L2, L3, L4, L5,                  // ending: vine climbs, climbs towards the lamp, wraps it, pulls it, lab room
     // 最终版 (12-07, 12 天版): events added after 音效案 1.4, each on a file already in audio/sfx (see Aliases).
     M1, M2, M3, M4, M5,                  // pansy turns form, a task / pact lost, met at the result, seeds of the result show, phase shift
+    // 追加版 (第 7 天演出): no new files either. A dead key, the camera going AUTO, the sun flower waking, one ring of its light.
+    N1, N2, N3, N4,
 }
 
 /// <summary>
@@ -73,6 +75,11 @@ public partial class SoundDirector : Node
         [Sfx.M3] = (Sfx.J1, 1.25f, -6),   // 任务 / 约定达成, on the result card: a small high bell (J1 Relaxing bell chime)
         [Sfx.M4] = (Sfx.D5, .85f, -3),    // 结籽演出 (变异种子、花苞变种子): a lower pod pop (D5 Hard pop click)
         [Sfx.M5] = (Sfx.A3b, .9f, -2),    // 阶段切换演出: one drop in the plant-sized room as the picture comes back (A3b)
+        // 追加版 (第 7 天演出)。N1 is played quieter each time by the show itself (db), down to nothing.
+        [Sfx.N1] = (Sfx.B3, .55f, -9),    // 操作失效: the refused light, much lower and muffled — a dull 「咔」
+        [Sfx.N2] = (Sfx.E1, 1.35f, -14),  // REC → AUTO: the recording's beep, higher and very quiet
+        [Sfx.N3] = (Sfx.J1, .8f, -5),     // 阳光花醒来: the bell, lower and soft
+        [Sfx.N4] = (Sfx.C4, 1.1f, -13),   // 光一圈圈传开: the recover sound, very quiet, one per ring (the show plays at most six)
     };
     /// <summary>
     /// 最终版: at most this many one-shots start within BurstWindow; past it only sounds above operation priority get

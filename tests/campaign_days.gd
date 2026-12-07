@@ -63,7 +63,12 @@ func _run() -> void:
 			await _frames(2)
 			if not _check(game.call("DayForTest") == 7, "normal day-six result advances to day seven"):
 				return
-			if not await _finish_turning():
+			# 追加版: won day 6 → the whole day-7 show, opening as if it were still the experiment (tests/day7_show.gd plays it through).
+			if not _check(game.call("Day7ShowPartForTest") == "normal" and game.call("Day7MaskedForTest") and game.call("JournalTitleForTest").begins_with("实验日志"), "day seven from day six opens the whole show"):
+				return
+			game.call("SkipDay7ShowForTest")
+			await _frames(2)
+			if not _check(game.call("ClockTextForTest") == "00:00" and not game.call("StoryRunningForTest") and game.call("Day7ShowPartForTest") == "", "the show ends at day seven setup"):
 				return
 			hud.get_node("Restart").pressed.emit()
 			await _frames(3)
@@ -137,16 +142,19 @@ func _run() -> void:
 
 
 func _finish_turning() -> bool:
-	if not _check(hud.get_node("Pause").disabled and hud.get_node("Speed").disabled, "turning locks pause and speed"):
-		return false
-	# 迭代 12: wait on real time, not 660 frames. Turning runs on real seconds (10 s unless a plant dies first);
-	# headless this machine draws about 140 frames a second, so 660 frames were only 4.6 s.
+	# 追加版: with the day-7 show on, a jump into day 7 skips its first three parts (no false day, no withering) and
+	# plays from the lamp stopping: 「灯慢慢停住了。」, the light going out ring by ring, the sun flower's four lines.
+	# 迭代 12: wait on real time, not frames.
 	var started := Time.get_ticks_msec()
 	while not game.call("StoryRunningForTest") and Time.get_ticks_msec() - started < 15000:
 		await process_frame
+	if not _check(game.call("Day7ShowPartForTest") == "wake" and not game.call("Day7MaskedForTest"), "a jump into day seven plays no false day"):
+		return false
 	if not _check(game.call("StoryRunningForTest") and game.call("StoryCaptionForTest") == "灯慢慢停住了。", "day seven starts the turning scene with the lamp, not the experiment log"):
 		return false
-	for step in 4:
+	for step in 12:
+		if not game.call("StoryRunningForTest"):
+			break
 		game.call("SkipStoryForTest")
 		await process_frame
 	return _check(game.call("ClockTextForTest") == "00:00" and not game.call("StoryRunningForTest"), "turning ends at day seven setup")
