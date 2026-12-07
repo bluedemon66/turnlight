@@ -10,6 +10,14 @@ public partial class ChamberGame
     public string PerfReportForTest() => PerfProbe.Report();
     public void PerfResetForTest() => PerfProbe.Reset();
 
+    /// <summary>迭代 13（tests/capture_iterate13.gd）: every plant's darkness back to 0, so nobody dies (a day with its task met).</summary>
+    public void KeepAliveForTest()
+    {
+        var slots = Field<LevelPlant?>("_slots");
+        for (int i = 0; i < slots.Length; i++)
+            if (slots[i] is { } p) slots[i] = p with { Darkness = 0, Wilted = false };
+    }
+
     /// <summary>A bamboo at <paramref name="slot"/> (planted today, under the day's pane if the slot is its marker).</summary>
     public void SetBambooForTest(int slot, int nodes, double growth)
     {

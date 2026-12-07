@@ -31,6 +31,7 @@ public partial class ChamberGame : Node
 
     private Label _rec = null!, _cam = null!, _day = null!, _level = null!, _score = null!, _goal = null!, _points = null!, _hint = null!;
     private MeterBar _scoreBar = null!;
+    private TaskLines _tasks = null!;   // 迭代 13
     private ClockFace _clock = null!;
     private int _seenHour;
     private Button _seeds = null!, _shovel = null!, _pause = null!, _speed = null!, _restart = null!, _journalTab = null!;
@@ -293,6 +294,7 @@ public partial class ChamberGame : Node
         _scoreBar = Add(root, new MeterBar { Name = "ScoreBar" }, right - 320, 88, 320, 7);
         _goal = Add(root, ChamberStyle.Text("Goal", "", 16, ChamberStyle.Cream with { A = .85f }), right - 420, 98, 420, 22);
         _goal.HorizontalAlignment = HorizontalAlignment.Right;
+        _tasks = Add(root, new TaskLines(), right - 420, 120, 420, 0);
         _points = Add(root, ChamberStyle.Text("Points", "", 15, ChamberStyle.Muted), right - 420, 120, 420, 22);
         _points.HorizontalAlignment = HorizontalAlignment.Right;
 
@@ -421,7 +423,7 @@ public partial class ChamberGame : Node
         _resultNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _resultLedger = new GridContainer { Name = "Ledger", Columns = 2, MouseFilter = Control.MouseFilterEnum.Ignore };
         _resultLedger.AddThemeConstantOverride("h_separation", 24);
-        _resultLedger.AddThemeConstantOverride("v_separation", 6);
+        _resultLedger.AddThemeConstantOverride("v_separation", ChamberStyle.RowGap);   // 迭代 13: 6 → 8, a wrapped row no longer runs into the task row above
         _resultTotal = new GridContainer { Name = "Total", Columns = 2, MouseFilter = Control.MouseFilterEnum.Ignore };
         _resultTotal.AddThemeConstantOverride("h_separation", 24);
         _resultRules[0] = Rule();
@@ -1234,6 +1236,7 @@ public partial class ChamberGame : Node
         _speed.Disabled = over || _game.TurningActive;
         _speed.Text = $"{(_game.TurningActive ? level.TurningSpeed : Speeds[_speedIndex]):0.#}×";
         _points.Text = Experiment || _game.RewardPoints > 0 ? $"奖励点 {_game.RewardPoints}" : "";
+        RefreshTasks(over);
         _journalText.Text = JournalText();
         LayoutBar();
 
@@ -1311,6 +1314,21 @@ public partial class ChamberGame : Node
         _scoreBar.QueueRedraw();
         _goal.Text = string.Join("　", (vitality != null ? other : other.Skip(1)).Select(Progress)) +
             (vitality == null ? $"{(other.Count > 1 ? "　" : "")}生机 {ShownVitality}" : "");
+    }
+
+    /// <summary>
+    /// 迭代 13: the day's optional tasks under the goal, in the journal's words (「任务　…　+n 点」); a lost one greyed and
+    /// struck through. Stacked goal line → tasks → 奖励点; with no tasks (or interface.taskLine off) the top right is as before.
+    /// </summary>
+    private void RefreshTasks(bool over)
+    {
+        var tasks = Ui.TaskLine ? _game.Level.Rewards?.Tasks ?? Enumerable.Empty<ConditionDefinition>() : Enumerable.Empty<ConditionDefinition>();
+        var rows = tasks.Select(t => ($"任务　{t.Text ?? Conditions.Describe(t, _game)}　+{t.Points} 点", Conditions.Lost(t, _game))).ToList();
+        float height = _tasks.Show($"{_game.Level.Number}", rows, !over);
+        // Right under the bar there is no goal line on a 生机 day: keep the tasks a little off the bar.
+        float top = _goal.Text.Length > 0 ? _goal.Position.Y + _goal.Size.Y + 2 : _goal.Position.Y + 5;
+        _tasks.Position = _tasks.Position with { Y = top };
+        _points.Position = _points.Position with { Y = height > 0 ? top + height + 2 : 120 };
     }
 
     private string Progress(ConditionDefinition c) => c.Type switch
@@ -1461,8 +1479,15 @@ public partial class ChamberGame : Node
                 .Select(rate => $"{PlantInfo.Name(_game, rate.Key)} {_game.SeedCount(rate.Key)} 颗（{rate.Value} 颗/点）").ToList();
             int folded = _game.Earned.Where(e => e.Text == "剩余种子").Sum(e => e.Points);
             if (left.Count > 0)
-                LedgerRow(_resultLedger, $"种子折点　{string.Join("、", left)}", $"+{folded}　上限 {_game.Campaign.SeedPointLimit}",
-                    ChamberStyle.Cream, folded > 0 ? ChamberStyle.Gold : ChamberStyle.Muted);
+            {
+                // 迭代 13: when the kinds don't fit on one line, one kind per line under the first (never 「（1 / 颗/点）」).
+                string value = $"+{folded}　上限 {_game.Campaign.SeedPointLimit}";
+                float room = 680 - 2 * ChamberStyle.ResultPadX - 24 - ChamberStyle.Serif.GetStringSize(value, HorizontalAlignment.Left, -1, 18).X;
+                string kinds = string.Join("、", left);
+                if (ChamberStyle.Serif.GetStringSize("种子折点　" + kinds, HorizontalAlignment.Left, -1, 18).X > room - 4)
+                    kinds = string.Join("、\n　　　　　", left);
+                LedgerRow(_resultLedger, $"种子折点　{kinds}", value, ChamberStyle.Cream, folded > 0 ? ChamberStyle.Gold : ChamberStyle.Muted);
+            }
             // 过关时结出的种子（带到下一天，不折点）: counted in seeds, not points.
             if (_game.MutantSeedsMade > 0)
                 LedgerRow(_resultLedger, $"变异种子　{(_game.MutantSeedSlot >= 0 ? $"{Plot(_game.MutantSeedSlot)} 的{PlantInfo.Name(_game, _game.Level.MutantSeed!.From)}结出" : "试验田结出")}，带到下一天",

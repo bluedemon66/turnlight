@@ -31,6 +31,20 @@ public static class Conditions
         _ => false,
     };
 
+    /// <summary>
+    /// 迭代 13: a reward task that can no longer be met today, whatever happens next (a plant has died, a fog death,
+    /// the hour of an early-nodes task has passed without the nodes). Tasks judged only at the end (no wilted plants,
+    /// mothers at the end) and ones that may still come true are never lost here; nothing is ever ticked before the result.
+    /// </summary>
+    public static bool Lost(ConditionDefinition c, LevelSimulation sim) => c.Type switch
+    {
+        NoDeaths => sim.DeathsToday.Count > 0,
+        "fogSurvival" => sim.FogDeath,
+        "earlyNodes" => !sim.NodesBefore((int)c.Min, c.BeforeHour) &&
+            sim.ElapsedSeconds >= c.BeforeHour / (sim.Level.ClockHours ?? 24) * sim.Level.DurationSeconds,
+        _ => false,
+    };
+
     /// <summary>What the condition asks, for the journal and the result card.</summary>
     public static string Describe(ConditionDefinition c, LevelSimulation sim) => c.Text ?? c.Type switch
     {
