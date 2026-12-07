@@ -232,7 +232,7 @@ func _run() -> void:
 	bot.call("Begin")
 	bot.call("Play", game, 300.0)
 	await _frames(2)
-	for i in 4:
+	for i in 9:   # 追加版: the ending has eight parts before 「这里是一间实验室。」 (it had three)
 		game.call("SkipStoryForTest")
 		await _frames(2)
 	log = game.call("SoundLog")

@@ -92,6 +92,7 @@ public partial class StoryScene : Control
         _steps.AddRange(steps);
         _done = done;
         _index = -1;
+        DoubleClickTo = -1;
         Visible = true;
         Next();
     }
@@ -105,6 +106,17 @@ public partial class StoryScene : Control
     }
 
     public void Skip() { if (Running && !_steps[_index].NoSkip) Next(); }
+
+    /// <summary>追加版 (the ending): a double click before this step jumps straight to it (-1 = no such step).</summary>
+    public int DoubleClickTo { get; set; } = -1;
+
+    /// <summary>Jump to a later step without playing the ones between (their Enter does not run).</summary>
+    public void JumpTo(int index)
+    {
+        if (!Running || index <= _index || index >= _steps.Count) return;
+        _index = index - 1;
+        Next();
+    }
 
     private void Next()
     {
@@ -153,7 +165,11 @@ public partial class StoryScene : Control
     {
         if (_index >= 0 && input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         {
-            if (!Held) Skip();
+            if (!Held)
+            {
+                if (input is InputEventMouseButton { DoubleClick: true } && DoubleClickTo > _index) JumpTo(DoubleClickTo);
+                else Skip();
+            }
             AcceptEvent();
         }
     }

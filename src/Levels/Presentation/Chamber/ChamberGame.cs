@@ -550,6 +550,7 @@ public partial class ChamberGame : Node
         _movingFrom = -1;
         _selectedLamp = 0;
         _story.Cancel();
+        EndingClear();   // 追加版: an ending left half-way gives the lamp and the light back
         _view.RestoreCamera();
         // A new day (or a restart): back to the whole field, so the opening — the plant that withers on day 7,
         // the marked cells, a bigger field — is in view. The player's angle stays.
@@ -1896,6 +1897,8 @@ public partial class ChamberGame : Node
     /// <summary>第 12 天：藤缠住灯 → 拉灯 → 光铺满 → 镜头拉高看见实验室→ 结束画面。</summary>
     private void Ending()
     {
+        // 追加版: the lamp really comes down and the camera goes round the field (ChamberGame.Ending.cs).
+        if (EndingPullOn) { EndingWithPull(); return; }
         _resultHeld = true;
         CloseAllCards();
         _sound.Resume();

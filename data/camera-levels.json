@@ -41,6 +41,7 @@
     "dawnGlint": true,
     "dawnLeaves": true,
     "plantFaces": true,
+    "endingPull": true,
     "plantFacesFromDay": 7,
     "hoursPerDay": 24,
     "cardHoverGraceSeconds": 0.6,

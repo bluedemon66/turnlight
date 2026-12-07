@@ -29,7 +29,7 @@ public partial class PlantFace : Node2D
     private float _shown, _lid, _glad, _shut, _lastLight = -1;
     private bool _wasGlad, _wasSpeaking;
     private double _mournSeen;
-    private int _unfurlSeen;
+    private int _unfurlSeen, _tugSeen;
     private static int _count;
     private readonly int _stagger = _count++;
 
@@ -129,6 +129,8 @@ public partial class PlantFace : Node2D
                 if (speaking && !_wasSpeaking) sprite.Nod(PlantFaces.SpeakingLeft(Slot));
                 if (_lastLight >= 0 && _lastLight < .25f && sprite.LightTarget >= .5f || _unfurlSeen != PlantFaces.TestUnfurl) sprite.Unfurl();
                 _unfurlSeen = PlantFaces.TestUnfurl;
+                if (_tugSeen != PlantFaces.Tugs) sprite.Hop();
+                _tugSeen = PlantFaces.Tugs;
                 if (PlantFaces.Mourning(Slot, out float side, out double since) && since != _mournSeen)
                 {
                     _mournSeen = since;

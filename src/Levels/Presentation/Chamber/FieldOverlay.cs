@@ -191,6 +191,11 @@ public partial class FieldOverlay : Control
     /// </summary>
     public Func<int, float>? PretendWilt { get; set; }
     public Func<int, float>? PretendLight { get; set; }
+    /// <summary>追加版 (the ending): light added on top of the rules' light, cell by cell 0..1 — on the plants and on the
+    /// floor's pools. The picture only. Null the rest of the time.</summary>
+    public Func<int, float>? FloodLight { get; set; }
+    /// <summary>The cell of the column whose vine holds the lamp, or -1.</summary>
+    public int EndingSlot => _rigs.FirstOrDefault(r => IsInstanceValid(r.Value) && r.Value.VineReached, new KeyValuePair<int, BambooRig>(-1, null!)).Key;
     /// <summary>追加版: the plants' status bars hidden (the withering has no text at all).</summary>
     public bool HideBars { get => !_barLayer.Visible; set => _barLayer.Visible = !value; }
     /// <summary>The pane the day's bamboo must break (K1: it lights up as the day opens); 0 for none.</summary>
@@ -576,6 +581,9 @@ public partial class FieldOverlay : Control
                 bytes[c * 4 + 2] = bytes[c * 4 + 3] = 0;
             }
         }
+        if (FloodLight != null)
+            for (int c = 0; c < n * n; c++)
+                bytes[c * 4] = Math.Max(bytes[c * 4], B(LightFactor(LightTier.Strong) * FloodLight(c)));
         if (!bytes.AsSpan().SequenceEqual(_lightBytes))
         {
             _lightBytes = bytes;
@@ -1133,6 +1141,12 @@ public partial class FieldOverlay : Control
         float light = column ? 1 : Mathf.Pow(LightFactor(sim.TierOf(slot, sim.Light)), 1.7f);
         if (!column && PretendLight != null) light = PretendLight(slot);   // 追加版: the day-7 show's own light
         if (!column && PretendWilt != null) starve = Mathf.Max(starve, PretendWilt(slot));
+        if (FloodLight != null)
+        {
+            float flood = FloodLight(slot);
+            light = Mathf.Max(light, flood);
+            if (sim.Slots[slot] is { Wilted: false }) starve *= 1 - flood;
+        }
         view.SetLight(light, sim.Light.Sky[slot], starve, fog ? 1 : 0);
     }
 

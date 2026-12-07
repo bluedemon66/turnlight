@@ -64,6 +64,8 @@ public sealed record InterfaceSettings(
     bool DawnDrops = true,
     bool DawnGlint = true,
     bool DawnLeaves = true,
+    // 追加版 (12-07) 结尾拉灯与环视 (ChamberGame.Ending.cs); false = the earlier, shorter ending.
+    bool EndingPull = true,
     // 追加版 (12-07) 拟人化 (PlantFaces): from PlantFacesFromDay on the plants have faces; false = none at all.
     bool PlantFaces = true,
     int PlantFacesFromDay = 7)

@@ -169,6 +169,24 @@ public partial class BambooRig : Node2D
         return true;
     }
 
+    // ---- 追加版: the ending where the lamp really comes down (ChamberGame.Ending.cs) ----------------
+    private float _endingDrop = -1, _endingSwing;
+
+    /// <summary>The lamp on its way down: <paramref name="drop"/> 0 = where it hangs above the glass, 0.45 = at the
+    /// column's crown, 1 = hanging inside the chamber beside the column; <paramref name="swing"/> tilts it (radians).
+    /// A negative drop gives the lamp back to the rules' picture.</summary>
+    public void EndingLamp(float drop, float swing)
+    {
+        _endingDrop = drop;
+        _endingSwing = drop < 0 ? 0 : swing;
+        _endingPull = drop < 0 ? 0 : Mathf.Max(drop, .001f);   // keeps the rig redrawing every frame
+        QueueRedraw();
+    }
+
+    public Vector3 LampWorld => LampPoint();
+    public Vector3 CrownWorld => Axis(ColumnTop(Height()) + .2f);
+    public Vector3 FootWorld => _foot;
+
     // ---- Ending shots ---------------------------------------------------------------------------
 
     /// <summary>藤缠住了灯: the camera follows the vine up to the lamp (t 0–1 over the story step).</summary>
@@ -298,6 +316,13 @@ public partial class BambooRig : Node2D
         // 迭代 3: the lamp hangs just above the glass where its light comes in, so the vine can creep to it over the pane.
         var lamp = entry + dir * (BambooPaint.On ? LampAboveGlass : 2.4f * Height() / 7.5f + 1.2f);
         var crown = Axis(ColumnTop(Height()) + NodeLength(Height()) * .4f);
+        if (_endingDrop >= 0)
+        {
+            // 追加版: down to the crown, then through the broken pane to hang inside, beside the column.
+            var top = crown + Vector3.Up * .45f;
+            var hang = _foot + Vector3.Up * (Height() * .56f) + new Vector3(.5f, 0, .32f);
+            return _endingDrop < .45f ? lamp.Lerp(top, _endingDrop / .45f) : top.Lerp(hang, (_endingDrop - .45f) / .55f);
+        }
         return lamp.Lerp(crown + Vector3.Up * .5f, _endingPull * .85f);
     }
 
@@ -1630,6 +1655,7 @@ public partial class BambooRig : Node2D
         var c = S(lamp);
         float px = PixelsPerUnit(lamp);
         float shake = VineReached ? Mathf.Sin((float)(now - _reachedAt) * 7) * Mathf.Exp(-(float)(now - _reachedAt) * 1.5f) * .06f : 0;
+        shake += _endingSwing;
         var tilt = new Vector2(Mathf.Cos(shake), Mathf.Sin(shake));
         Vector2 R(Vector2 v) => new(v.X * tilt.X - v.Y * tilt.Y, v.X * tilt.Y + v.Y * tilt.X);
         // Glow first (behind the shade).

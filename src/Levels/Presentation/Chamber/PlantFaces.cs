@@ -202,6 +202,12 @@ public static class PlantFaces
     /// <summary>Every face awake with open eyes for this long, the dozing column too (the ending).</summary>
     public static void Wide(float seconds) => _wideUntil = Math.Max(_wideUntil, Now + seconds * 1000);
 
+    /// <summary>Every plant gives a small spring at once (the ending: 一起拉).</summary>
+    public static void Tug() => Tugs++;
+    /// <summary>Every plant opens out for a moment (the ending: the light reaches them all).</summary>
+    public static void UnfurlAll() => TestUnfurl++;
+    internal static int Tugs { get; private set; }
+
     internal static bool LookingUp => Now < _upUntil;
     internal static bool WideAwake => Now < _wideUntil || Now < _upUntil + 2500;
     internal static bool Mourning(int slot, out float side, out double since)

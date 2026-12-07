@@ -95,10 +95,11 @@ func _run() -> void:
 				return
 			await _capture("d11-win.png")
 		elif day == 12:
-			for i in 4:
+			for i in 9:   # 追加版: eight parts (拉灯与环视) and 「这里是一间实验室。」 before the black screen
 				game.call("SkipStoryForTest")
 				await _frames(2)
-			if not _check(root.get_camera_3d().position.y > normal_pose.origin.y and root.get_camera_3d().position.z > normal_pose.origin.z, "ending pulls up and back on skip"):
+			# 追加版: the camera has gone round the field, so "back" is away from the middle, not +z.
+			if not _check(root.get_camera_3d().position.y > normal_pose.origin.y and root.get_camera_3d().position.length() > normal_pose.origin.length(), "ending pulls up and away on skip"):
 				return
 			if not _check(game.call("EndedForTest"), "day 12 ends the game"):
 				return

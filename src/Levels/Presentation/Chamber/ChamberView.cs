@@ -244,6 +244,16 @@ public partial class ChamberView : Node3D
         SetCamera(_normalCamera.InterpolateWith(top, weight));
     }
 
+    /// <summary>追加版 (the ending): the player's own view, and a scripted camera put anywhere (RestoreCamera ends it).</summary>
+    public Transform3D NormalCamera => _normalCamera;
+    public float DomeRoomRadius => RoomRadius;
+    public void StoryCamera(Transform3D camera)
+    {
+        _show = true;
+        LastStoryShot = Engine.GetProcessFrames();
+        SetCamera(camera);
+    }
+
     public void PullBack(float t)
     {
         _show = true;
