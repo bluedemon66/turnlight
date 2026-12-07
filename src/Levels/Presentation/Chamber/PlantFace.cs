@@ -29,6 +29,7 @@ public partial class PlantFace : Node2D
     private float _shown, _lid, _glad, _shut, _lastLight = -1;
     private bool _wasGlad, _wasSpeaking;
     private double _mournSeen;
+    private int _unfurlSeen;
     private static int _count;
     private readonly int _stagger = _count++;
 
@@ -126,7 +127,8 @@ public partial class PlantFace : Node2D
             {
                 if (glad && !_wasGlad) sprite.Hop();
                 if (speaking && !_wasSpeaking) sprite.Nod(PlantFaces.SpeakingLeft(Slot));
-                if (_lastLight >= 0 && _lastLight < .25f && sprite.LightTarget >= .5f) sprite.Unfurl();
+                if (_lastLight >= 0 && _lastLight < .25f && sprite.LightTarget >= .5f || _unfurlSeen != PlantFaces.TestUnfurl) sprite.Unfurl();
+                _unfurlSeen = PlantFaces.TestUnfurl;
                 if (PlantFaces.Mourning(Slot, out float side, out double since) && since != _mournSeen)
                 {
                     _mournSeen = since;
@@ -181,6 +183,7 @@ public partial class PlantFace : Node2D
         var tint = new Color(shade, shade, shade, alpha);
         float tilt = Mathf.DegToRad(place.Tilt);
         var texture = Eyes();
+        if (Vine) DrawBud(at + shift * .3f, width, shade, alpha);
         for (int side = -1; side <= 1; side += 2)
         {
             // The left eye is the right one mirrored, so lids and arcs slope outward on both.
@@ -206,5 +209,33 @@ public partial class PlantFace : Node2D
                 DrawArc(new Vector2(0, y - w * .55f), w, Mathf.DegToRad(35), Mathf.DegToRad(145), 10, color, line, true);
         }
         DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+    }
+
+    private static readonly Color BudLit = new(.40f, .62f, .24f), BudShade = new(.14f, .30f, .13f), BudInk = new(.05f, .14f, .07f);
+
+    /// <summary>The vine's head: a small closed leaf bud at its tip, the eyes on it (a teardrop, darker on one side,
+    /// an ink edge and a pale tip).</summary>
+    private void DrawBud(Vector2 at, float width, float shade, float alpha)
+    {
+        DrawSetTransform(at, Mathf.DegToRad(-8), Vector2.One);
+        float w = width * .46f, up = width * .72f, down = width * .34f;
+        const int n = 9;
+        var points = new Vector2[n * 2];
+        for (int i = 0; i < n; i++)
+        {
+            // From the bottom round up to the point: wide low, narrowing to the tip.
+            float t = i / (float)(n - 1), y = Mathf.Lerp(down, -up, t);
+            float half = w * Mathf.Sqrt(Mathf.Max(0, Mathf.Sin(Mathf.Pow(t, .7f) * Mathf.Pi))) * (1 - .35f * t);
+            points[i] = new Vector2(half, y);
+            points[n * 2 - 1 - i] = new Vector2(-half, y);
+        }
+        Color Tone(Color c) => new(c.R * shade, c.G * shade, c.B * shade, alpha);
+        var colors = new Color[n * 2];
+        for (int i = 0; i < n * 2; i++) colors[i] = Tone(i < n ? BudShade : BudLit);
+        DrawPolygon(points, colors);
+        var edge = new Vector2[n * 2 + 1];
+        points.CopyTo(edge, 0);
+        edge[^1] = points[0];
+        DrawPolyline(edge, Tone(BudInk), Mathf.Max(1.2f, width * .05f), true);
     }
 }

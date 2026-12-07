@@ -16,8 +16,8 @@
     "wilted": { "at": [232, 196], "width": 150 }
   },
   "fern": {
-    "normal": { "at": [262, 236], "width": 150, "pad": 0.6 },
-    "mother": { "at": [240, 196], "width": 150, "pad": 0.45, "gap": 0.25 },
-    "wilted": { "at": [222, 190], "width": 140, "pad": 0.5 }
+    "normal": { "at": [352, 78], "width": 105, "pad": 0.3, "tilt": 14 },
+    "mother": { "at": [240, 194], "width": 125, "pad": 0.3, "gap": 0.24 },
+    "wilted": { "at": [196, 52], "width": 105, "pad": 0.25 }
   }
 }

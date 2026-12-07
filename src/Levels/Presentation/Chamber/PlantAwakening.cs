@@ -9,6 +9,8 @@ namespace OneBeam.Levels.Presentation.Chamber;
 /// </summary>
 public static class PlantAwakening
 {
+    static PlantAwakening() => PlantFaces.Subscribe();
+
     public static event Action<int, float>? Awakened;
     public static event Action<int, float>? Spoke;
     public static event Action? Slept;

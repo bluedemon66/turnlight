@@ -26,7 +26,7 @@ public static class PlantFaces
 
     /// <summary>The faces BambooRig places: on a stalk the eyes sit close; the vine's tip gets a pale pad as a head.</summary>
     internal static readonly Place RigPlace = new(Vector2.Zero, 1, 0, .17f, .1f, .3f);
-    internal static readonly Place VinePlace = new(Vector2.Zero, 1, 0, .2f, .3f);
+    internal static readonly Place VinePlace = new(Vector2.Zero, 1, 0, .2f, 0);
 
     public static bool Enabled { get; private set; }
     public static int FromDay { get; private set; } = 7;
@@ -47,6 +47,19 @@ public static class PlantFaces
 
     private static double Now => Time.GetTicksMsec();
 
+    private static bool _subscribed;
+
+    /// <summary>Listens to the day-7 show. PlantAwakening calls this before it raises anything, so an Asleep() that comes
+    /// before any plant was ever drawn (a cold start straight into the show) is not lost.</summary>
+    internal static void Subscribe()
+    {
+        if (_subscribed) return;
+        _subscribed = true;
+        PlantAwakening.Awakened += Awaken;
+        PlantAwakening.Spoke += Speak;
+        PlantAwakening.Slept += Asleep;
+    }
+
     private static void Ensure()
     {
         if (_ready) return;
@@ -57,9 +70,7 @@ public static class PlantFaces
         FromDay = ui.PlantFacesFromDay;
         Forced = OS.GetEnvironment("PLANT_FACES_FORCE").Trim().ToLowerInvariant();
         _watch = OS.GetEnvironment("PLANT_FACES_WATCH") != "";
-        PlantAwakening.Awakened += Awaken;
-        PlantAwakening.Spoke += Speak;
-        PlantAwakening.Slept += Asleep;
+        Subscribe();
         using var file = FileAccess.Open("res://art/plants/faces.json", FileAccess.ModeFlags.Read);
         if (file == null || Json.ParseString(file.GetAsText()).Obj is not Godot.Collections.Dictionary all) return;
         foreach (var folder in all.Keys)
@@ -88,7 +99,19 @@ public static class PlantFaces
         Ensure();
         LightAt = lightAt;
         // For pictures: with PLANT_FACES_WATCH set, the forced state is read again as it changes (a script sets it between shots).
-        if (_watch) Forced = OS.GetEnvironment("PLANT_FACES_FORCE").Trim().ToLowerInvariant();
+        if (_watch)
+        {
+            Forced = OS.GetEnvironment("PLANT_FACES_FORCE").Trim().ToLowerInvariant();
+            // PLANT_FACES_TEST=mourn / unfurl / speak (with a number after it to fire again): every plant does it at once.
+            string test = OS.GetEnvironment("PLANT_FACES_TEST");
+            if (test != _test)
+            {
+                _test = test;
+                if (test.StartsWith("mourn")) for (int i = 0; i < grid * grid; i++) _mourn[i] = (Now, 1);
+                if (test.StartsWith("unfurl")) TestUnfurl++;
+                if (test.StartsWith("speak")) { _speakCell = -2; _speakUntil = Now + 2000; }
+            }
+        }
         bool on = Enabled && day >= FromDay;
         var rig = sprite.GetNodeOrNull<BambooRig>("Rig");
         if (rig != null && on)
@@ -103,6 +126,8 @@ public static class PlantFaces
     }
 
     private static readonly HashSet<ulong> _reached = new();
+    private static string _test = "";
+    internal static int TestUnfurl { get; private set; }
 
     private static void Give(PlantSprite sprite, string name, bool wanted, int slot, int grid, BambooRig? rig, bool vine)
     {
@@ -206,6 +231,6 @@ public static class PlantFaces
         return Mathf.Clamp((float)((Now - _wakeStart) / 1000.0 - rings * _ring) / .45f, 0, 1);
     }
 
-    internal static bool Speaking(int slot) => slot == _speakCell && Now < _speakUntil;
+    internal static bool Speaking(int slot) => (slot == _speakCell || _speakCell == -2) && Now < _speakUntil;
     internal static bool Cheering(int slot) => Forced == "happy" || _cheer.TryGetValue(slot, out double until) && Now < until;
 }

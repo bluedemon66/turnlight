@@ -27,6 +27,24 @@ func _run() -> void:
 	game.call("SetAutoQualityForTest", false)
 	bot = load("res://tests/godot/CampaignBot.cs").new()
 	root.add_child(bot)
+	if prefix == "cold7":
+		# 冷启动直接进第 7 天演出（之前没画过任何植物）：前三段不该露脸，第 4 段之后才有。
+		game.call("StartDay7ShowForTest", 3, 3)
+		await _wait(3.3)
+		await _shot("1-看似正常-不该有脸")
+		for i in 3000:
+			if game.call("Day7ShowPartForTest") == "wither": break
+			await process_frame
+		await _wait(2.0)
+		await _shot("2-枯-不该有脸")
+		for i in 3000:
+			if game.call("Day7ShowPartForTest") == "": break
+			await process_frame
+		await _wait(1.5)
+		await _shot("3-演出结束-该有脸")
+		print("asleep calls ", game.call("AsleepCallsForTest"), " awaken calls ", game.call("AwakenCallsForTest"))
+		quit(0)
+		return
 	bot.call("LoadLateOpening", game, day)
 	for i in 600:
 		if not game.call("StoryRunningForTest"):
@@ -60,6 +78,21 @@ func _run() -> void:
 			await _wait(1.5)
 			n += 1
 			await _shot("d%02d-near%d" % [day, n])
+		quit(0)
+		return
+	if prefix == "gesture":
+		# 偏头低头 / 被照到舒展 / 说话点头：全场同时触发后连拍（要 PLANT_FACES_WATCH=1）。
+		for i in 5:
+			view.call("ZoomCamera", 1.0, Vector2(560, 300))
+		OS.set_environment("PLANT_FACES_FORCE", "normal")
+		await _wait(1.5)
+		for test in [["mourn", 10, 0.22], ["unfurl", 7, 0.0], ["speak", 8, 0.0]]:
+			await _shot("d%02d-%s-0" % [day, test[0]])
+			OS.set_environment("PLANT_FACES_TEST", test[0])
+			for i in test[1]:
+				if test[2] > 0: await _wait(test[2])
+				await _shot("d%02d-%s-%d" % [day, test[0], i + 1])
+			await _wait(3.0)
 		quit(0)
 		return
 	if prefix == "hop":

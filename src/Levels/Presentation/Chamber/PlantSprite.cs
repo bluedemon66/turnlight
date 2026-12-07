@@ -336,7 +336,7 @@ public partial class PlantSprite : Node2D
         if (mourn is >= 0 and < 1)
         {
             float turn = Smooth(mourn / .18f) * (1 - Smooth((mourn - .45f) / .4f));
-            lean += _mournSide * turn * 16 * top;
+            lean += _mournSide * turn * 30 * top;
             droop = Mathf.Max(droop, Smooth((mourn - .2f) / .25f) * (1 - Smooth((mourn - .75f) / .25f)));
         }
         tall *= 1 - .075f * droop * bend;
