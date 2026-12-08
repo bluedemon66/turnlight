@@ -811,7 +811,7 @@ public partial class ChamberGame : Node
         if (_game.TurningActive) { StuckOpening(); GetViewport().SetInputAsHandled(); return; }
         if (control is Key.Q or Key.E)
         {
-            if (_selectedLamp != 0 && _game.Level.LampControl) { Notify("副光只能移动"); return; }
+            if (_selectedLamp != 0 && _game.Level.LampControl) return;   // 12-08 欣彤：副光只有一格，转不转看不出来，不做说明
             if (_game.TryRotateLamp(control == Key.E ? 1 : -1)) { _sound.Play(Sfx.B2); Feedback("转灯", 1, LampFeedbackSlot()); GuideLampTurned(); }
             else if (_game.Level.LampControl) LampRefused(0, 0, control == Key.E ? 1 : -1);
         }
@@ -1548,7 +1548,7 @@ public partial class ChamberGame : Node
         {
             // One row per point: 通关, each task (met: gold +n; not met: muted —), the seeds turned into points.
             int pass = _game.Earned.Where(e => e.Text == "通关").Sum(e => e.Points);
-            if (pass > 0) LedgerRow(_resultLedger, "通关", $"+{pass}", ChamberStyle.Cream, ChamberStyle.Gold);
+            if (pass > 0) LedgerRow(_resultLedger, "完成这一天", $"+{pass}", ChamberStyle.Cream, ChamberStyle.Gold);
             foreach (var t in _game.Level.Rewards?.Tasks ?? Enumerable.Empty<ConditionDefinition>())
             {
                 bool met = Conditions.Holds(t, _game);
@@ -1590,7 +1590,7 @@ public partial class ChamberGame : Node
         _resultNote.Text = !won
             ? "重开会回到这一天开始时的样子"
             : _next.Visible
-                ? Days[day].ClearField ? "试验田将被清空，下一天正式开始实验" : "下一天保留植株，黑暗值清零，根龄 +1"
+                ? Days[day].ClearField ? "试验田将被清空，下一天正式开始实验" : "下一天保留植株，黑暗清零"
                 : "重开会回到这一天开始时的样子";
         _retry.Text = "重开这一天";
         // As tall as its rows, in the middle of the screen.

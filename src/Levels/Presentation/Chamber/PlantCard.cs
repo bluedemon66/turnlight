@@ -136,7 +136,7 @@ public partial class PlantCard : PanelContainer
         {
             _title.Text = $"{plot} · {name}竹柱 · ";
             _state.Text = $"{plant.Nodes} 节";
-            _note.Text = "顶破了玻璃，黑暗值不再累积" + (game.Campaign.Get(SpeciesIds.Bodhi) is var b && game.SeedCount(b.Id) > 0 ? $"\n可以在根部种{PlantInfo.Name(game, b.Id)}" : "");
+            _note.Text = "顶破了玻璃，黑暗不再累积" + (game.Campaign.Get(SpeciesIds.Bodhi) is var b && game.SeedCount(b.Id) > 0 ? $"\n可以在根部种{PlantInfo.Name(game, b.Id)}" : "");
             _note.Visible = true;
             _harvest.Visible = _bud.Visible = false;
             _rows.Visible = false;

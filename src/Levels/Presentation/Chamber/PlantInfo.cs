@@ -34,7 +34,7 @@ public static class PlantInfo
     {
         PansyForm.Cyan => "借光：自身没被强光照到、上下左右格存在强光时得到普通光",
         PansyForm.Yellow => "挡雾：它和上下左右四格不受迷雾影响",
-        _ => "丰收：生机值最高，收割时得到的种子最多",
+        _ => "丰收：生机最高，收割时得到的种子最多",
     };
 
     public static string Name(LevelSimulation sim, string species) =>

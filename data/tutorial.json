@@ -29,7 +29,7 @@
     {
       "id": "A1",
       "highlight": [ "seeds", "vitality" ],
-      "text": "今天的目标：生机值达到 30。植物长得越大，生机越高。\n点击种子，把它拿起来。",
+      "text": "今天的目标：生机达到 30。植物长得越大，生机越高。\n点击种子，把它拿起来。",
       "advance": "sowing"
     },
     {
@@ -46,7 +46,7 @@
       "stage": 2,
       "highlight": [ "plant", "vitality" ],
       "pause": true,
-      "text": "它长了一截，生机值逐渐提高。\n头顶的条满一次就长一截，只有被光照射才会生长。",
+      "text": "它长了一截，生机逐渐提高。\n头顶的条满一次就长一截，只有被光照射才会生长。",
       "advance": "click"
     },
     {
@@ -69,7 +69,7 @@
       "id": "B3",
       "highlight": [ "plant" ],
       "pause": true,
-      "text": "它照不到光，头顶的条从右边开始变暗。\n黑暗值积累植物会蔫，过高会死亡。把光挪回来。",
+      "text": "它照不到光，头顶的条从右边开始变暗。\n黑暗积累多了植物会蔫，再多就会死亡。把光挪回来。",
       "advance": "lit",
       "keys": [ "W", "A", "S", "D", "Q", "E" ]
     },
@@ -122,23 +122,23 @@
     { "id": "day2", "when": { "type": "dayStart", "day": 2 }, "text": "今天的田和昨天一样大，但目标提高了不少。" },
     { "id": "died", "when": { "type": "event", "kind": "Died", "toDay": 6 }, "text": "它死了，留下的残骸占着格子。用铲子清理需要消耗奖励点。" },
     { "id": "shop", "when": { "type": "shop" }, "text": "奖励点在这里兑换种子。" },
-    { "id": "lampOffer", "when": { "type": "lampOffer" }, "text": "商店里增加了一盏副光。购买后点下面的「主光」「副光 1」，切换操控的光线。" },
+    { "id": "lampOffer", "when": { "type": "lampOffer" }, "text": "商店里增加了一盏副光。购买后点下面的「主光」「副光 1」，切换要操控的灯。" },
     { "id": "green", "when": { "type": "event", "kind": "FormTurned", "value": 2, "fromDay": 2 }, "text": "有一株母体转成了绿形。这时收割，种子最多。" },
-    { "id": "fog", "when": { "type": "event", "kind": "FogWarning" }, "text": "通风口要放雾了。雾中的光强度会降两档。" },
+    { "id": "fog", "when": { "type": "event", "kind": "FogWarning" }, "text": "通风口要放雾了。雾中的光会弱两档。" },
     { "id": "yellow", "when": { "type": "event", "kind": "FormTurned", "value": 1, "fromDay": 3 }, "text": "黄形能挡雾：它和上下左右四格不受迷雾影响。" },
     { "id": "fern", "when": { "type": "event", "kind": "StageUp", "species": "fern", "value": 2 }, "text": "折光蕨长好了。点它选一个方向，可将照射它的光传导出去。" },
     { "id": "day5", "when": { "type": "dayStart", "day": 5 }, "text": "窜天竹只能往上长。今天结束前需长到 4 节。" },
     { "id": "mutant", "when": { "type": "event", "kind": "MutantSeedMade" }, "text": "年头最久的那株三色堇结出了一颗不一样的种子。明天种下观察观察。" },
     { "id": "sunPlanted", "when": { "type": "event", "kind": "Planted", "species": "sun", "day": 6 }, "text": "光源母体种下了。死亡会导致实验失败。" },
-    { "id": "sun", "when": { "type": "event", "kind": "StageUp", "species": "sun", "value": 3 }, "text": "长成母体后会结出花苞。" },
-    { "id": "bud", "when": { "type": "event", "kind": "BudMade" }, "text": "{sun}结出了花苞。点击它，再点「送出花苞」，然后点一株植物，能送出光线。" },
+    { "id": "sun", "when": { "type": "event", "kind": "StageUp", "species": "sun", "value": 3 }, "text": "{sun}长成后会结出花苞。" },
+    { "id": "bud", "when": { "type": "event", "kind": "BudMade" }, "text": "{sun}结出了花苞。点击它，再点「送出花苞」，然后点一株植物，把花苞送给它。" },
     { "id": "stuck", "when": { "type": "turningDone" }, "text": "灯无法移动。只能移动田里的植物。" },
-    { "id": "move", "when": { "type": "moveTool" }, "text": "铲子换为了搬家：先点要搬的植物，再点空格完成搬家；点另一株则是对调。搬家会消耗奖励点。" },
+    { "id": "move", "when": { "type": "moveTool" }, "text": "铲子换成了搬家：先点要搬的植物，再点空格完成搬家；点另一株则是对调。搬家会消耗奖励点。" },
     { "id": "day8", "when": { "type": "dayStart", "day": 8 }, "text": "标了金线的那一格留给窜天竹。它要长到 6 节，才能碰到头顶那块玻璃。" },
-    { "id": "bambooDark", "when": { "type": "bambooDark" }, "text": "竹子在暗处无法生长，需要送给它花苞。" },
+    { "id": "bambooDark", "when": { "type": "bambooDark" }, "text": "窜天竹在暗处无法生长，需要送给它花苞。" },
     { "id": "pane", "when": { "type": "event", "kind": "PaneBroken" }, "text": "玻璃破了，一束光洒落下来。" },
     { "id": "lanternSeed", "when": { "type": "event", "kind": "BudsBecameSeeds", "day": 8 }, "text": "阳光花的花苞结成了一颗灯笼草种子。" },
-    { "id": "lantern", "when": { "type": "event", "kind": "Planted", "species": "lantern" }, "text": "灯笼草在储存光后会照亮自己和上下左右四格。" },
+    { "id": "lantern", "when": { "type": "event", "kind": "Planted", "species": "lantern" }, "text": "灯笼草储存光后，离开强光就会照亮自己和上下左右四格。" },
     { "id": "unblock", "repeat": true, "seconds": 7, "when": { "type": "event", "kind": "Unblocked" }, "text": "田种满了，标记格也被占着。{格子} 的 {植物} 被清走了，把标记格上的搬过去。" },
     { "id": "day12", "when": { "type": "dayStart", "day": 12 }, "text": "把菩提藤种在竹柱脚下。" }
   ]
