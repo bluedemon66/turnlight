@@ -115,7 +115,7 @@
       "advance": "click"
     }
   ],
-  "// hints": "第 1 天之后第一次遇到时出的提示：屏幕下方一行，hintSeconds 秒后自己收，每条只出一次（repeat 为真的每次都出）。when.type：dayStart（day）、event（kind 是规则事件名，可加 species、value、day、fromDay）、result（day、won、seedsLeft）、shop 第一次打开商店、lampOffer 买得起副光、moveTool 第一次点搬家、turningDone 第 7 天灯卡住之后、bambooDark 破顶日窜天竹种下后没照到光。{格子} {植物} 由事件填。",
+  "// hints": "第 1 天之后第一次遇到时出的提示：屏幕下方一行，hintSeconds 秒后自己收，每条只出一次（repeat 为真的每次都出）。when.type：dayStart（day）、event（kind 是规则事件名，可加 species、value、day、fromDay）、result（day、won、seedsLeft）、shop 第一次打开商店、lampOffer 买得起副光、moveTool 第一次点搬家、turningDone 第 7 天灯卡住之后、bambooDark 破顶日窜天竹种下后没照到光。{格子} {植物} 由事件填；{sun} 第 1～6 天是「光源母体」，第 7 天起是「阳光花」（12-08）。",
   "hintSeconds": 5,
   "hints": [
     { "id": "seedsLeft", "when": { "type": "result", "day": 1, "seedsLeft": true }, "text": "没种下去的种子会折成奖励点。" },
@@ -130,8 +130,8 @@
     { "id": "day5", "when": { "type": "dayStart", "day": 5 }, "text": "今天结束前，让窜天竹长到 4 节。" },
     { "id": "mutant", "when": { "type": "event", "kind": "MutantSeedMade" }, "text": "一株三色堇结出了一颗没见过的种子。" },
     { "id": "sunPlanted", "when": { "type": "event", "kind": "Planted", "species": "sun", "day": 6 }, "text": "光源母体不能死。" },
-    { "id": "sun", "when": { "type": "event", "kind": "StageUp", "species": "sun", "value": 3 }, "text": "光源母体长成了，它会结花苞。" },
-    { "id": "bud", "when": { "type": "event", "kind": "BudMade" }, "text": "光源母体结了花苞。点它，点「送出花苞」，再点一株植物。" },
+    { "id": "sun", "when": { "type": "event", "kind": "StageUp", "species": "sun", "value": 3 }, "text": "{sun}长成了，它会结花苞。" },
+    { "id": "bud", "when": { "type": "event", "kind": "BudMade" }, "text": "{sun}结了花苞。点它，点「送出花苞」，再点一株植物。" },
     { "id": "stuck", "when": { "type": "turningDone" }, "text": "灯不听使唤了。能动的只剩田里的东西。" },
     { "id": "move", "when": { "type": "moveTool" }, "text": "先点要搬的，再点空格。点另一株，两株对调。" },
     { "id": "day8", "when": { "type": "dayStart", "day": 8 }, "text": "金线框住的那一格留给窜天竹。长到 6 节，就能顶到玻璃。" },

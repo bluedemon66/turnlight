@@ -1393,6 +1393,9 @@ public partial class ChamberGame : Node
         float top = _goal.Text.Length > 0 ? _goal.Position.Y + _goal.Size.Y + 2 : _goal.Position.Y + 5;
         _tasks.Position = _tasks.Position with { Y = top };
         _points.Position = _points.Position with { Y = height > 0 ? top + height + 2 : 120 };
+        // 12-08: the codex card opens under these lines, not over them.
+        float bottom = Math.Max(top + height, _points.Text.Length > 0 && _points.Visible ? _points.Position.Y + _points.Size.Y : 0);
+        _codexCard.Top = Math.Max(150, bottom + 10);
     }
 
     private string Progress(ConditionDefinition c) => c.Type switch

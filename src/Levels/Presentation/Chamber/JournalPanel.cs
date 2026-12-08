@@ -224,6 +224,8 @@ public partial class CodexCard : PanelContainer
 {
     public event Action<string>? OpenRequested;
     private readonly Queue<(CodexEntry Entry, Texture2D? Icon)> _waiting = new();
+    /// <summary>12-08: where the card's top sits — under the goal, 约定 and 奖励点 lines at the top right (ChamberGame).</summary>
+    public float Top { get; set; } = 150;
     private readonly VBoxContainer _column = new();
     private readonly Label _title;
     private Control? _body;
@@ -292,6 +294,6 @@ public partial class CodexCard : PanelContainer
         Modulate = new Color(1, 1, 1, _alpha);
         Vector2 screen = GetViewportRect().Size, size = GetCombinedMinimumSize();
         Size = size;
-        Position = new Vector2(screen.X - 40 - size.X + (1 - _alpha) * 10, 150).Round();
+        Position = new Vector2(screen.X - 40 - size.X + (1 - _alpha) * 10, Top).Round();
     }
 }

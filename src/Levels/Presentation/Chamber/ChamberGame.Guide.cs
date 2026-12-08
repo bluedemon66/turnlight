@@ -137,6 +137,7 @@ public partial class ChamberGame
             if (!_settings.Hints) break;   // 迭代 8: 设置里关掉首次提示（不记成看过，打开后照常出）
             if (!signal.Fits(hint.When) || (!_progress.Mark("hint:" + hint.Id) && !hint.Repeat)) continue;
             string text = hint.Text
+                .Replace("{sun}", PlantInfo.Name(_game, SpeciesIds.Sun))   // 12-08: 光源母体 on days 1–6, 阳光花 from day 7
                 .Replace("{格子}", slot >= 0 ? Plot(slot) : "")
                 .Replace("{植物}", species == null ? "" : PlantInfo.Name(_game, species) + (kind == nameof(LevelEventKind.Unblocked) && value == 1 ? "残骸" : ""));
             _firstHint.Say(text, hint.Seconds > 0 ? hint.Seconds : _tutorial.HintSeconds);
