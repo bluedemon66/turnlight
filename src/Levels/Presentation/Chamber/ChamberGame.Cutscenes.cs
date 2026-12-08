@@ -46,11 +46,21 @@ public partial class ChamberGame
         _cgSeen.Add(path);
         CloseAllCards();
         _sound.SetCutscene(true);
+        HideField(true);
         _cutscene.Play(path, () =>
         {
+            HideField(false);
             _sound.SetCutscene(false);
             done();
         });
+    }
+
+    /// <summary>12-08 实测: under a CG the dome and the field are not drawn, so the frame time goes to the video
+    /// (第 12 天 on this machine: 16 frames a second with them drawn, the video is 24).</summary>
+    private void HideField(bool hide)
+    {
+        _view.Visible = !hide;
+        if (GetNodeOrNull<CanvasLayer>("Field") is { } field) field.Visible = !hide;
     }
 
     /// <summary>The day is being left some other way (ResetInterface): stop a CG without its done action.</summary>
@@ -59,6 +69,7 @@ public partial class ChamberGame
         _cg3Pending = _cg3HoldsResult = false;
         if (!_cutscene.Playing) return;
         _cutscene.Abort();
+        HideField(false);
         _sound.SetCutscene(false);
     }
 
