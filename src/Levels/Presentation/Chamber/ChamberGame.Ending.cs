@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 
 namespace OneBeam.Levels.Presentation.Chamber;
@@ -56,7 +57,7 @@ public partial class ChamberGame
         var pale = new Color(.9f, .92f, .95f, .95f);
         StoryScene.Step Part(float from, float to, string caption, Color cover, Color? fromCover = null, Action? enter = null) =>
             new(to - from, caption, cover, Enter: enter, Animate: t => EndingAt(from + (to - from) * t), FromCover: fromCover);
-        _story.Play(new[]
+        _story.Play(new StoryScene.Step?[]
         {
             Part(0, EndTighten, EndingPullLines[0], dusk, enter: () => _sound.Play(Sfx.L3)),
             Part(EndTighten, EndPull, EndingPullLines[0], dusk),
@@ -70,10 +71,11 @@ public partial class ChamberGame
             new StoryScene.Step(4.5, EndingPullLines[5], pale, FromCover: warm, Animate: EndingLeave,
                 Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
             new StoryScene.Step(2.5, "", Colors.Black, FromCover: pale, Enter: () => { _ended = true; _sound.Settle(); RecordFinished(); }),
+            EndingCutsceneStep(),   // 12-08 CG4 after leaving the dome, before the black lines (null when off)
             new StoryScene.Step(5.5, EndingLines[0], Colors.Black, Centered: true, Enter: EndingClear),
             new StoryScene.Step(4.5, EndingLines[1], Colors.Black, Centered: true),
             new StoryScene.Step(1e9, "一束光线", Colors.Black, Big: true, Spaced: true, Note: _guided ? "点一下回到标题" : "点一下从第 1 天重新开始", NoteAfter: 2.5),
-        }, () =>
+        }.OfType<StoryScene.Step>(), () =>
         {
             EndingClear();
             _sound.SetLoop(Sfx.L5, false);

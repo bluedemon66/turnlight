@@ -199,7 +199,7 @@ public partial class ChamberGame
     {
         PollGuide();
         var day = _texts.Day(_game.Level.Number);
-        bool quiet = over || _story.Running || _game.TurningActive;
+        bool quiet = over || _story.Running || _game.TurningActive || CutscenePlaying;   // 12-08: nothing opens under CG1
         if (_show != ShowPart.None)
         {
             // 追加版: the day-7 show's own opening line (「第 7 天。和昨天一样……」, then 「操作无响应。」), none once the plants wither.
@@ -226,7 +226,7 @@ public partial class ChamberGame
         _journalTab.Text = string.Join("\n", name.Select(c => c.ToString())) + "\n›";
         _journalPanel.SetJournalName(name);
         _journalPanel.Rebuild();
-        _firstHint.Held = _codexCard.Held = _step >= 0 || _story.Running || _show != ShowPart.None;
+        _firstHint.Held = _codexCard.Held = _step >= 0 || _story.Running || _show != ShowPart.None || CutscenePlaying;
         if (over && _result.Visible && !_resultSignalled)
         {
             _resultSignalled = true;

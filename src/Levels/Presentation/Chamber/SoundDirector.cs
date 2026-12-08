@@ -142,8 +142,9 @@ public partial class SoundDirector : Node
             AddChild(p);
             _loops[id] = p;
         }
-        _musicA = new AudioStreamPlayer { Name = "MusicA", VolumeDb = -80, Bus = ChamberAudio.Music };
-        _musicB = new AudioStreamPlayer { Name = "MusicB", VolumeDb = -80, Bus = ChamberAudio.Music };
+        // 12-08 CG: the music goes through Score (→ Music), so a CG can fade it out without touching the music's own fades.
+        _musicA = new AudioStreamPlayer { Name = "MusicA", VolumeDb = -80, Bus = ChamberAudio.Score };
+        _musicB = new AudioStreamPlayer { Name = "MusicB", VolumeDb = -80, Bus = ChamberAudio.Score };
         AddChild(_musicA);
         AddChild(_musicB);
         _musicA.Finished += () => LoopAgain(_musicA);
@@ -178,6 +179,7 @@ public partial class SoundDirector : Node
         // K4 is the sunlight of a broken pane, 0.6 s after the glass, and may land after the day is won.
         // M3 (a task met) rings on the result card itself.
         if (_settled && id is not (Sfx.E5 or Sfx.E6 or Sfx.K4 or Sfx.M3)) return;
+        if (_cutscene) return;   // 12-08: a CG has the sound to itself
         double now = Now;
         if (_lastPlayed.TryGetValue(id, out double last) && now - last < SameSoundWindow) return;
         _lastPlayed[id] = now;
@@ -307,6 +309,35 @@ public partial class SoundDirector : Node
         _musicTween.Chain().TweenCallback(Callable.From(() => { _musicA.Stop(); _musicB.Stop(); _musicNow = null; }));
     }
 
+    // ---- 12-08 CG ---------------------------------------------------------------------------------
+    private bool _cutscene;
+    private Tween? _scoreTween;
+    private float _score = 1;
+    private const double CutsceneFadeOut = .8, CutsceneFadeIn = 1.2;
+
+    /// <summary>
+    /// 12-08: a CG starts (on) or ends (off). On: the music fades out (the Score bus, so the stage, pause and result
+    /// states underneath are kept as they are), the loops stop and one-shots are dropped. Off: everything comes back
+    /// to what it was before — the day's music fades back in, the loops it wants start again.
+    /// </summary>
+    public void SetCutscene(bool on)
+    {
+        if (on == _cutscene) return;
+        _cutscene = on;
+        Record(on ? "cutscene" : "cutscene-end");
+        ApplyLoops();
+        _scoreTween?.Kill();
+        _scoreTween = CreateTween();
+        _scoreTween.TweenMethod(Callable.From<float>(SetScore), _score, on ? 0f : 1f, on ? CutsceneFadeOut : CutsceneFadeIn);
+    }
+
+    private void SetScore(float linear)
+    {
+        _score = linear;
+        int bus = AudioServer.GetBusIndex(ChamberAudio.Score);
+        if (bus >= 0) AudioServer.SetBusVolumeDb(bus, linear <= .001f ? -80 : Mathf.LinearToDb(linear));
+    }
+
     private double _accentSeconds;
     public void Accent(double duration)
     {
@@ -347,7 +378,7 @@ public partial class SoundDirector : Node
         foreach (var (id, player) in _loops)
         {
             bool ambience = Ambience.Contains(id);
-            bool want = _loopsWanted.Contains(id) && (!_paused || ambience) && (!_settled || ambience);
+            bool want = _loopsWanted.Contains(id) && (!_paused || ambience) && (!_settled || ambience) && !_cutscene;
             player.VolumeDb = _loopDb.GetValueOrDefault(id) + (ambience && _paused ? PausedAmbienceDropDb : 0);
             if (want && !player.Playing && Stream(id) is { } stream)
             {

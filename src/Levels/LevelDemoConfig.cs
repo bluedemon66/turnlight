@@ -71,7 +71,9 @@ public sealed record InterfaceSettings(
     int PlantFacesFromDay = 7,
     // 12-08 难度（设置里「难度」）：没照到光时黑暗值累积的系数。普通（默认）0.7，难 1 = 原来的数值。
     double DarkScaleNormal = .7,
-    double DarkScaleHard = 1)
+    double DarkScaleHard = 1,
+    // 12-08 三段 CG (ChamberGame.Cutscenes.cs): 第 6 天开头、首次破顶后、结局后. false = no CG, as before.
+    bool Cutscenes = true)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).

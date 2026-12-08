@@ -107,6 +107,9 @@ public partial class StoryScene : Control
 
     public void Skip() { if (Running && !_steps[_index].NoSkip) Next(); }
 
+    /// <summary>12-08: go on from the current step even if it is NoSkip (the CG4 step, when its CG is over).</summary>
+    public void Advance() { if (Running) Next(); }
+
     /// <summary>追加版 (the ending): a double click before this step jumps straight to it (-1 = no such step).</summary>
     public int DoubleClickTo { get; set; } = -1;
 

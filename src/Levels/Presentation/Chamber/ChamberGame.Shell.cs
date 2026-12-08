@@ -336,22 +336,24 @@ public partial class ChamberGame
 /// <summary>迭代 8: the Music and Effects buses (both send to Master), and the three volumes of the settings.</summary>
 public static class ChamberAudio
 {
-    public const string Music = "Music", Effects = "Effects";
+    /// <summary>12-08: Score carries the game's music into Music; a CG fades Score alone (SoundDirector.SetCutscene).</summary>
+    public const string Music = "Music", Effects = "Effects", Score = "Score";
 
     public static void EnsureBuses()
     {
         Bus(Music);
         Bus(Effects);
+        Bus(Score, Music);
     }
 
-    private static int Bus(string name)
+    private static int Bus(string name, string send = "Master")
     {
         int index = AudioServer.GetBusIndex(name);
         if (index >= 0) return index;
         AudioServer.AddBus();
         index = AudioServer.BusCount - 1;
         AudioServer.SetBusName(index, name);
-        AudioServer.SetBusSend(index, "Master");
+        AudioServer.SetBusSend(index, send);
         return index;
     }
 

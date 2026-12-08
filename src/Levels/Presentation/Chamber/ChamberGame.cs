@@ -99,7 +99,7 @@ public partial class ChamberGame : Node
     private InterfaceSettings Ui => _config.Ui;
     private LevelDefinition[] Days => _config.Levels!;
     private int Selected => _pinned.Count > 0 ? _pinned[^1] : -1;
-    private bool TimeRuns => _game.Status == LevelRunStatus.Playing && !_readyToStart && !_paused && !_story.Running && !TutorialHolding && !ShellHolds && _show == ShowPart.None;
+    private bool TimeRuns => _game.Status == LevelRunStatus.Playing && !_readyToStart && !_paused && !_story.Running && !TutorialHolding && !ShellHolds && _show == ShowPart.None && !CutscenePlaying;
     /// <summary>实验期 — or (追加版) the day-7 show's first parts, which still look like it.</summary>
     private bool Experiment => _game.Level.Phase == LevelPhases.Experiment || _masked;
     /// <summary>
@@ -281,10 +281,12 @@ public partial class ChamberGame : Node
         BuildHud(root);
         _story = new StoryScene();
         root.AddChild(_story);
+        BuildCutscenes();   // 12-08 CG (ChamberGame.Cutscenes.cs)
         ResetInterface();
         _sound.SetStage(MusicStage);
 
         BuildShell();
+        MoveChild(_cutscene, -1);   // 12-08: the CG layer stays the last child, so it hears input before the shell and the game
         bool direct = false;
         foreach (var arg in OS.GetCmdlineUserArgs())
             if (arg.StartsWith("--day=") && int.TryParse(arg[6..], out int day)) { direct = true; JumpToDay(day); }
@@ -492,8 +494,9 @@ public partial class ChamberGame : Node
             PerfProbe.Stop("规则 Advance", ta);
         }
         UpdateDay7Show(delta);   // 追加版: the day-7 show (ChamberGame.Day7Show.cs)
+        UpdateCutscenes();   // 12-08: CG3 waits for the pane and the seed show
         _uiSeconds += delta;
-        _messageTime -= delta;
+        if (!CutscenePlaying) _messageTime -= delta;   // 12-08: a line said as the day opens is still there after CG1
         UpdateAutoQuality(delta);
         long tb = PerfProbe.Start();
         UpdateBeam((float)delta);
@@ -551,6 +554,7 @@ public partial class ChamberGame : Node
         _movingFrom = -1;
         _selectedLamp = 0;
         _story.Cancel();
+        DropCutscene();   // 12-08
         EndingClear();   // 追加版: an ending left half-way gives the lamp and the light back
         _view.RestoreCamera();
         // A new day (or a restart): back to the whole field, so the opening — the plant that withers on day 7,
@@ -629,6 +633,7 @@ public partial class ChamberGame : Node
         }
         ShowMarker();
         SaveDayStart();
+        CutsceneOnEnter();   // 12-08: CG1 at the start of day 6
     }
 
     /// <summary>第 8、10、11 天开局: the day's marker appears (虚线框), with one heavy feedback.</summary>
@@ -668,6 +673,7 @@ public partial class ChamberGame : Node
         if (announce && _messageTime <= 0) Notify($"跳到第 {number} 天");
         ShowMarker();
         SaveDayStart();
+        CutsceneOnEnter();   // 12-08: CG1 at the start of day 6 (a jump, 继续 from the title)
     }
 
     private void StuckOpening() { Notify("卡住了", Ui.StuckMessageSeconds); _sound.Play(Sfx.B3h); }
@@ -1800,6 +1806,7 @@ public partial class ChamberGame : Node
         if (last) { Ending(); return; }
         if (nextPhase == LevelPhases.Pull && _game.Level.Phase != LevelPhases.Pull) { FirstSightOfLamp(); return; }
         if (Days[day].TurningSpeed > 0) { ExperimentDone(); return; }
+        CutsceneAfterBreak();   // 12-08: CG3 after the first pane, before the result card
         WonSound();
     }
 
@@ -1906,7 +1913,7 @@ public partial class ChamberGame : Node
         _resultHeld = true;
         CloseAllCards();
         _sound.Resume();
-        _story.Play(new[]
+        _story.Play(new StoryScene.Step?[]
         {
             // 12-07: the camera follows the vine up to the lamp it holds (BambooRig), then the lamp comes down with it.
             new StoryScene.Step(5, "藤缠住了灯。", new Color(0, 0, 0, .12f), Enter: () => _sound.Play(Sfx.L3), Animate: t => _overlay.EndingRig?.EndingGaze(t)),
@@ -1916,10 +1923,11 @@ public partial class ChamberGame : Node
             new StoryScene.Step(4, "这里是一间实验室。", new Color(.9f, .92f, .95f, .95f), Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
             // 迭代 8: a quiet close — black, two lines in the record's voice, the name, back to the title (no credits yet).
             new StoryScene.Step(2.5, "", Colors.Black, FromCover: new Color(.9f, .92f, .95f, .95f), Enter: () => { _ended = true; _sound.Settle(); RecordFinished(); }),
+            EndingCutsceneStep(),   // 12-08 CG4 (null when off)
             new StoryScene.Step(5.5, EndingLines[0], Colors.Black, Centered: true),
             new StoryScene.Step(4.5, EndingLines[1], Colors.Black, Centered: true),
             new StoryScene.Step(1e9, "一束光线", Colors.Black, Big: true, Spaced: true, Note: _guided ? "点一下回到标题" : "点一下从第 1 天重新开始", NoteAfter: 2.5),
-        }, () =>
+        }.OfType<StoryScene.Step>(), () =>
         {
             _sound.SetLoop(Sfx.L5, false);
             if (_guided) ShowTitle(firstTime: false);

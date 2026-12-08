@@ -42,6 +42,7 @@
     "dawnLeaves": true,
     "plantFaces": true,
     "endingPull": true,
+    "cutscenes": true,
     "plantFacesFromDay": 7,
     "hoursPerDay": 24,
     "cardHoverGraceSeconds": 0.6,
