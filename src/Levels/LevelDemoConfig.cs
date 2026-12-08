@@ -68,7 +68,10 @@ public sealed record InterfaceSettings(
     bool EndingPull = true,
     // 追加版 (12-07) 拟人化 (PlantFaces): from PlantFacesFromDay on the plants have faces; false = none at all.
     bool PlantFaces = true,
-    int PlantFacesFromDay = 7)
+    int PlantFacesFromDay = 7,
+    // 12-08 难度（设置里「难度」）：没照到光时黑暗值累积的系数。普通（默认）0.7，难 1 = 原来的数值。
+    double DarkScaleNormal = .7,
+    double DarkScaleHard = 1)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).

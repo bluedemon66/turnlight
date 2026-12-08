@@ -302,6 +302,7 @@ public partial class SettingsPanel : Control
         _grid.AddThemeConstantOverride("v_separation", 6);
         column.AddChild(_grid);
 
+        Choice("难度", new[] { ("normal", "普通"), ("hard", "难") }, () => _settings.Difficulty, v => _settings.Difficulty = v);   // 12-08
         Volume("总音量", () => _settings.Master, v => _settings.Master = v);
         Volume("音乐", () => _settings.Music, v => _settings.Music = v);
         Volume("音效", () => _settings.Effects, v => _settings.Effects = v);

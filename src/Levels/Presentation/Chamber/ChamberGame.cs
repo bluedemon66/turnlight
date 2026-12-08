@@ -657,7 +657,7 @@ public partial class ChamberGame : Node
         // 迭代 9: a jump (Ctrl+数字) with the Esc menu open left the old day's menu over the new day, clock held.
         _pauseMenu.Visible = _settingsPanel.Visible = false;
         if (fresh) _seenFeedback.Clear();
-        if (fresh) _game = new LevelSimulation(_config.Rules, Days[number - 1], _config.GridSize, _config.Campaign);
+        if (fresh) _game = WithDifficulty(new LevelSimulation(_config.Rules, Days[number - 1], _config.GridSize, _config.Campaign));
         _game.TakeEvents();
         _game.StartDay(Days[number - 1], lamps);
         // 追加版: a jump to day 7 with the show on skips its first three parts (only tests ask for all of it).

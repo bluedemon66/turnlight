@@ -40,6 +40,8 @@ public sealed class GameSettings
     public bool Tutorial { get; set; } = true;
     public bool Hints { get; set; } = true;
     public bool CodexPopup { get; set; } = true;
+    /// <summary>12-08 难度：normal（默认；旧文件没有这一项时也是它）或 hard。</summary>
+    public string Difficulty { get; set; } = "normal";
 
     public GameSettings Checked()
     {
@@ -49,6 +51,7 @@ public sealed class GameSettings
         if (Quality is not ("auto" or "high" or "medium" or "low")) Quality = "auto";
         if (Look is "paper" or "feed") Look = "default";   // 最终版: put away from the settings on 12-07; back to 默认
         if (Look is not ("" or "default" or "dawn")) Look = "";
+        if (Difficulty is not ("normal" or "hard")) Difficulty = "normal";
         return this;
     }
 }

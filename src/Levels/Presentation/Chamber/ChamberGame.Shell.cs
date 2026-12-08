@@ -60,6 +60,8 @@ public partial class ChamberGame
         var read = _keepFiles ? SaveFiles.Read<GameSettings>(SaveFiles.SettingsPath) : null;
         string? readLook = read?.Look;
         _settings = read?.Checked() ?? new GameSettings();
+        // 12-08: scripted runs (tests) play 难 — the numbers as they were, so their checks stay as written.
+        if (!_keepFiles) _settings.Difficulty = "hard";
         // 最终版: a 画面方案 the settings no longer offer (paper / feed, put away 12-07) is read as 默认 and written back,
         // so the row has its choice and the picture matches it.
         if (_keepFiles && read != null && readLook != _settings.Look) SaveFiles.Write(SaveFiles.SettingsPath, _settings);
@@ -102,8 +104,19 @@ public partial class ChamberGame
 
     // ---- Settings ---------------------------------------------------------------------------------
 
+    /// <summary>12-08 难度: the darkness-gathering factor of the chosen difficulty (camera-levels.json interface).</summary>
+    private double DarkScale => _settings.Difficulty == "hard" ? Ui.DarkScaleHard : Ui.DarkScaleNormal;
+
+    /// <summary>Every simulation the game makes or resumes takes the difficulty here.</summary>
+    private LevelSimulation WithDifficulty(LevelSimulation sim)
+    {
+        sim.DarkScale = DarkScale;
+        return sim;
+    }
+
     private void ApplySettings(bool first = false)
     {
+        _game.DarkScale = DarkScale;   // 12-08 难度: takes effect at once, on the day being played too
         ChamberAudio.SetVolumes(_settings.Master, _settings.Music, _settings.Effects);
         SetQuality(GraphicsQuality.Parse(_settings.Quality == "auto" ? Ui.Quality : _settings.Quality));
         SetLook(ChamberLook.Parse(_settings.Look is { Length: > 0 } look ? look : Ui.Look));   // 迭代 10
@@ -194,7 +207,7 @@ public partial class ChamberGame
         _tutorialRan = false;
         _titleMode = true;
         _overlay.HideLabels = true;
-        _game = new LevelSimulation(_config.Rules, TitleDay, _config.GridSize, _config.Campaign);
+        _game = WithDifficulty(new LevelSimulation(_config.Rules, TitleDay, _config.GridSize, _config.Campaign));
         _game.TakeEvents();
         _view.ResizeField(_game.GridSize);
         ResetInterface();
@@ -255,7 +268,7 @@ public partial class ChamberGame
         {
             try
             {
-                var sim = LevelSimulation.ResumeDay(_config.Rules, Days[start.Day - 1], _config.Campaign, start);
+                var sim = WithDifficulty(LevelSimulation.ResumeDay(_config.Rules, Days[start.Day - 1], _config.Campaign, start));
                 CancelShow();
                 LeaveTitle();
                 _seenFeedback.Clear();

@@ -860,10 +860,16 @@ public sealed partial class LevelSimulation
         _ => (0, 0),
     };
 
+    /// <summary>
+    /// 12-08 难度：没照到光时黑暗值累积的全局系数（普通 0.7、难 1，数在 camera-levels.json interface 的
+    /// darkScaleNormal / darkScaleHard）。只乘在累积上，消退、生长、目标都不动；迷雾的倍率照常再乘。规则层默认 1。
+    /// </summary>
+    public double DarkScale { get; set; } = 1;
+
     public double DarkRate(LevelPlant plant)
     {
         var def = Campaign.Get(plant.Species);
-        return def.Dark(Rules, plant.Stage) * def.DarkFactor(plant.Stage) * (1 - Rules.RootAgeDarkRelief * plant.RootAge);
+        return def.Dark(Rules, plant.Stage) * def.DarkFactor(plant.Stage) * (1 - Rules.RootAgeDarkRelief * plant.RootAge) * DarkScale;
     }
 
     private LevelPlant? AdvancePlant(LevelPlant plant, LightTier tier, double seconds, bool fogged, bool glowing, int slot, bool vine)

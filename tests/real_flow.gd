@@ -216,7 +216,7 @@ func _phase_one() -> void:
 	var after := _read_user("settings.json")
 	_log("设置文件改前：%s" % _json_values(before))
 	_log("设置文件改回后：%s" % _json_values(after))
-	if not _check(after != "" and _json_values(after) == _json_values("{\"Master\":1,\"Music\":0.8,\"Effects\":0.9,\"Quality\":\"auto\",\"Look\":\"\",\"Fullscreen\":false,\"Tutorial\":true,\"Hints\":true,\"CodexPopup\":true}"), "设置每项改回后写盘的值和默认一样"):
+	if not _check(after != "" and _json_values(after) == _json_values("{\"Master\":1,\"Music\":0.8,\"Effects\":0.9,\"Quality\":\"auto\",\"Look\":\"\",\"Fullscreen\":false,\"Tutorial\":true,\"Hints\":true,\"CodexPopup\":true,\"Difficulty\":\"normal\"}"), "设置每项改回后写盘的值和默认一样"):
 		return
 	await _click_control(panel.find_child("Back", true, false))
 	await _wait(0.4)
