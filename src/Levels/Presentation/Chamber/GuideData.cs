@@ -163,6 +163,22 @@ public sealed record CodexEntry
     public GuideTrigger When { get; init; } = new();
 }
 
+/// <summary>
+/// 12-08 过关解锁卡的一张（data/texts.json 的 unlocks）：第 <see cref="AfterDay"/> 天过关、点「进入下一天」时出。
+/// Image 是 res:// 的植物图；写 "mist" 画一团雾。Codex 是图鉴里对应的条目：卡出过以后，那一条的「新记录」卡不再弹。
+/// </summary>
+public sealed record UnlockText
+{
+    public string Id { get; init; } = "";
+    public int AfterDay { get; init; }
+    public string Eyebrow { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Image { get; init; } = "";
+    public string Codex { get; init; } = "";
+    /// <summary>落雪 12-08 第二次：一段话，情境里带出它做什么（不再分机制行和情境行）。</summary>
+    public string Text { get; init; } = "";
+}
+
 public sealed record TextData
 {
     public string JournalName { get; init; } = "实验日志";
@@ -176,6 +192,9 @@ public sealed record TextData
     public DayText[] Days { get; init; } = Array.Empty<DayText>();
     public CodexCategory[] Categories { get; init; } = Array.Empty<CodexCategory>();
     public CodexEntry[] Codex { get; init; } = Array.Empty<CodexEntry>();
+    /// <summary>12-08 过关解锁卡（UnlockCard）：按「哪一天过关后出」配置，按钮上的字。</summary>
+    public UnlockText[] Unlocks { get; init; } = Array.Empty<UnlockText>();
+    public string UnlockButton { get; init; } = "继续";
 
     public DayText Day(int number) => Days.FirstOrDefault(d => d.Day == number) ?? new DayText { Day = number };
     public string JournalNameOn(int day) => day >= LaterFromDay ? LaterJournalName : JournalName;

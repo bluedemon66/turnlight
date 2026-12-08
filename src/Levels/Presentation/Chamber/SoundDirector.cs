@@ -27,6 +27,8 @@ public enum Sfx
     // 追加版 (结尾拉灯与环视): no new files. The vine tightening, one pull (three times), the lamp coming loose,
     // the lamp settling inside, the light spreading over the field.
     P1, P2, P3, P4, P5,
+    // 12-08 过关解锁卡出现（UnlockCard）. No new file either.
+    Q1,
 }
 
 /// <summary>
@@ -88,6 +90,7 @@ public partial class SoundDirector : Node
         [Sfx.P2] = (Sfx.L4, 1.2f, -4),    // 拉（三下）: the pull, tauter
         [Sfx.P3] = (Sfx.D5, .6f, -2),     // 松脱: a low hard pop
         [Sfx.P4] = (Sfx.B3, .5f, -4),     // 落定: a dull knock as the lamp comes to rest
+        [Sfx.Q1] = (Sfx.J1, 1.1f, -7),    // 过关解锁卡: the bell, a little higher and soft — something new joins (12-08)
         [Sfx.P5] = (Sfx.J1, .7f, -6),     // 漫开: the bell, low and soft, as the light spreads   // 光一圈圈传开: the recover sound, very quiet, one per ring (the show plays at most six)
     };
     /// <summary>
@@ -177,8 +180,8 @@ public partial class SoundDirector : Node
     {
         // 3.3: after the result only the result sounds (and the ambience) play.
         // K4 is the sunlight of a broken pane, 0.6 s after the glass, and may land after the day is won.
-        // M3 (a task met) rings on the result card itself.
-        if (_settled && id is not (Sfx.E5 or Sfx.E6 or Sfx.K4 or Sfx.M3)) return;
+        // M3 (a task met) rings on the result card itself; Q1 (12-08) is the unlock card that comes after it.
+        if (_settled && id is not (Sfx.E5 or Sfx.E6 or Sfx.K4 or Sfx.M3 or Sfx.Q1)) return;
         if (_cutscene) return;   // 12-08: a CG has the sound to itself
         double now = Now;
         if (_lastPlayed.TryGetValue(id, out double last) && now - last < SameSoundWindow) return;

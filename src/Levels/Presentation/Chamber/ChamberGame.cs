@@ -469,7 +469,7 @@ public partial class ChamberGame : Node
         _next.CustomMinimumSize = _retry.CustomMinimumSize = new Vector2(180, 46);
         buttons.AddChild(_next);
         buttons.AddChild(_retry);
-        _next.Pressed += NextDay;
+        _next.Pressed += PressNext;   // 12-08: the day's unlock card first (ChamberGame.Unlocks.cs)
         _retry.Pressed += Restart;
     }
 
@@ -555,6 +555,7 @@ public partial class ChamberGame : Node
         _selectedLamp = 0;
         _story.Cancel();
         DropCutscene();   // 12-08
+        DropUnlock();   // 12-08 过关解锁卡
         EndingClear();   // 追加版: an ending left half-way gives the lamp and the light back
         _view.RestoreCamera();
         // A new day (or a restart): back to the whole field, so the opening — the plant that withers on day 7,
@@ -791,6 +792,7 @@ public partial class ChamberGame : Node
                 return;
             }
         }
+        if (UnlockKey(control)) { GetViewport().SetInputAsHandled(); return; }   // 12-08 过关解锁卡
         if (ShellKey(control)) { GetViewport().SetInputAsHandled(); return; }
         if (ShowKey(control)) { GetViewport().SetInputAsHandled(); return; }
         if (_story.Running)
@@ -1521,7 +1523,7 @@ public partial class ChamberGame : Node
 
     private void RefreshResult(bool over)
     {
-        _result.Visible = over && !_ended;
+        _result.Visible = over && !_ended && !_unlockCard.Showing;   // 12-08: the unlock card stands in for it
         if (!over) return;
         int day = _game.Level.Number;
         bool won = _game.Status == LevelRunStatus.Won;

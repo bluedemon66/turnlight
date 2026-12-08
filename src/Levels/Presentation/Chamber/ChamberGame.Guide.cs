@@ -119,6 +119,7 @@ public partial class ChamberGame
         _codexCard = new CodexCard(_texts.PopupTitle, _texts.CodexName) { Seconds = _texts.PopupSeconds };
         root.AddChild(_codexCard);
         _codexCard.OpenRequested += id => { _journalPanel.OpenEntry(id); _sound.Play(Sfx.F1); };
+        BuildUnlocks(root);   // 12-08 过关解锁卡, over the cards and hints
     }
 
     // ---- Signals: what unlocks a codex entry or shows a first-time hint ---------------------------
@@ -130,7 +131,8 @@ public partial class ChamberGame
         if (!_guided || _titleMode) return;
         var signal = new GuideSignal(type, _game.Level.Number, kind, species, value, won, seedsLeft, slot);
         foreach (var entry in _texts.Codex)
-            if (signal.Fits(entry.When) && _progress.Mark("codex:" + entry.Id) && _texts.CodexPopup && _settings.CodexPopup && entry.Popup)
+            if (signal.Fits(entry.When) && _progress.Mark("codex:" + entry.Id) && _texts.CodexPopup && _settings.CodexPopup && entry.Popup
+                && !UnlockIntroduced(entry.Id))   // 12-08: an unlock card already introduced it
                 _codexCard.Offer(entry, entry.Species == null ? null : PlantCatalog.Get(PlantInfo.ArtOf(_game, entry.Species)).Icon);
         foreach (var hint in _tutorial.Hints)
         {
