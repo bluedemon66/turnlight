@@ -40,7 +40,7 @@ func _run() -> void:
 	await _wait(0.5)
 	bot.call("Begin")
 	bot.call("Play", game, 400.0)
-	await _until(func(): return game.call("StoryCaptionForTest") == "实验日志：实验成功。", 20.0)
+	await _until(func(): return game.call("StoryCaptionForTest") == "实验成功。", 20.0)
 	await _wait(1.0)
 	await _shot("d06-实验成功")
 	game.call("SkipStoryForTest")
@@ -77,7 +77,7 @@ func _run() -> void:
 	await _wait(0.5)
 	bot.call("Begin")
 	bot.call("Play", game, 400.0)
-	await _until(func(): return game.call("StoryCaptionForTest") == "最后一块玻璃碎了。上面挂着一盏灯。", 40.0)
+	await _until(func(): return game.call("StoryCaptionForTest") == "最后一块玻璃碎了。植物们第一次看见了灯。", 40.0)
 	await _wait(2.0)
 	await _shot("d11-破顶")
 	for i in 10:

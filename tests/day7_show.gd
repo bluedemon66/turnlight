@@ -133,7 +133,7 @@ func _run() -> void:
 			speaker_ok = speaker_ok and game.call("StorySpeakerForTest") == "阳光花"
 		await process_frame
 	print("[day7] 阳光花：%s" % " / ".join(said))
-	_check(said == ["……没有人来了。", "没关系，光还在我这里。", "得不到外面的帮助，就轮到我们自己了。", "我会把光分给大家。"], "the sun flower's four lines in order")
+	_check(said == ["……没有人来了。", "没关系，我这里还有光。", "得不到外面的帮助，就轮到我们自己了。", "我会把光分给大家。"], "the sun flower's four lines in order")
 	_check(speaker_ok, "each line under the name 阳光花")
 	_check(game.call("SpeakCallsForTest") >= 4, "PlantAwakening.Speak for each line")
 	_check(game.call("Day7ShowPartForTest") == "" and not game.call("Day7MaskedForTest"), "the show is over")

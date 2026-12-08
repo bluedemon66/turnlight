@@ -219,7 +219,7 @@ public partial class ChamberGame
         _view.TitleFocus(TitleFieldShift);
         int day = _save.DayStart?.Day ?? _save.Day;
         string? saved = day >= 1 && day <= Days.Length ? $"第 {day} 天　{Days[day - 1].Name}" : null;
-        string status = _save.Finished ? $"12 天都已记录过。" : "";
+        string status = _save.Finished ? $"12 关均已通过。" : "";
         _titleScreen.Setup(saved, status);
         _titleScreen.Visible = true;
         _titleScreen.FadeIn(fadeSeconds > 0 ? fadeSeconds : firstTime ? 2.5f : 1.5f);

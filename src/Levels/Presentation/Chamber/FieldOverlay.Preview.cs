@@ -88,15 +88,15 @@ public partial class FieldOverlay
         bool swap = other >= 0;
         if (!swap)
         {
-            if (!sim.CanRelocateTo(from, to)) { Warn(to, sim.IsReserved(to) ? "标记格只种窜天竹" : "放不下"); return; }
+            if (!sim.CanRelocateTo(from, to)) { Warn(to, sim.IsReserved(to) ? "标记格只能种窜天竹" : "放不下"); return; }
         }
         else if (sim.Campaign.Relocation is not { Swap: true }) { Warn(to, "只能搬到空格"); return; }
         else if (!sim.CanRelocate(to)) { Warn(to, "搬不动"); return; }
-        else if (!sim.CanSwap(from, to)) { Warn(to, sim.IsReserved(from) || sim.IsReserved(to) ? "标记格只种窜天竹" : "换不了"); return; }
+        else if (!sim.CanSwap(from, to)) { Warn(to, sim.IsReserved(from) || sim.IsReserved(to) ? "标记格只能种窜天竹" : "换不了"); return; }
 
         int cost = swap ? sim.SwapCost : sim.RelocateCost;
         bool enough = sim.RewardPoints >= cost;
-        string costText = enough ? $"{(swap ? "交换" : "搬家")} {cost} 点" : $"要 {cost} 点，不够";
+        string costText = enough ? $"{(swap ? "交换" : "搬家")} {cost} 点" : $"要 {cost} 点，点数不够";
         var costColor = enough ? ChamberStyle.Muted : ChamberStyle.Warn;
 
         // The one picked up, arriving at the pit under the mouse.
@@ -182,7 +182,7 @@ public partial class FieldOverlay
         if (def.OnColumn || !sim.IsPitEmpty(Hover)) return;
         if (!sim.AllowsSeed(Hover, SowSpecies))
         {
-            Warn(Hover, sim.IsReserved(Hover) ? "标记格只种窜天竹" : "要种在标记格上");
+            Warn(Hover, sim.IsReserved(Hover) ? "标记格只能种窜天竹" : "要种在标记格上");
             return;
         }
         var tier = sim.LightAt(Hover);

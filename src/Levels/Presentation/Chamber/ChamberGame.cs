@@ -241,6 +241,9 @@ public partial class ChamberGame : Node
 
     public override void _Ready()
     {
+        // 12-08 欣彤：窗口标题（任务栏上的名字）叫「一束光线」。project.godot 的 config/name 仍是「一线光束」——
+        // 改它会把 user:// 换到另一个目录，旧存档和设置就找不到了，所以只在这里改显示的标题。
+        GetWindow().Title = "一束光线";
         _config = LevelDemoConfig.Load(ConfigPath);
         LoadGuide();
         _game = new LevelSimulation(_config.Rules, Days[0], _config.GridSize, _config.Campaign);
@@ -630,7 +633,7 @@ public partial class ChamberGame : Node
         {
             Feedback("扩建", 3, -1);
             _sound.Play(Sfx.K1);
-            Notify($"场地扩为 {_game.GridSize}×{_game.GridSize}");
+            Notify($"场地扩展为 {_game.GridSize}×{_game.GridSize}");
         }
         ShowMarker();
         SaveDayStart();
@@ -677,7 +680,7 @@ public partial class ChamberGame : Node
         CutsceneOnEnter();   // 12-08: CG1 at the start of day 6 (a jump, 继续 from the title)
     }
 
-    private void StuckOpening() { Notify("卡住了", Ui.StuckMessageSeconds); _sound.Play(Sfx.B3h); }
+    private void StuckOpening() { Notify("灯无法移动", Ui.StuckMessageSeconds); _sound.Play(Sfx.B3h); }
 
     private void ToggleClock()
     {
@@ -849,7 +852,7 @@ public partial class ChamberGame : Node
             if (turn != 0) _beamAngle += turn * .16f;
             else _beamCenter += new Vector2(x, y).Normalized() * .2f;
         }
-        Notify(turn != 0 ? "这里转不开" : "光到边了", Ui.StuckMessageSeconds);
+        Notify(turn != 0 ? "在边缘处无法旋转" : "灯已到达边缘", Ui.StuckMessageSeconds);
     }
 
     // ---- Seeds ----------------------------------------------------------------------------------
@@ -977,8 +980,8 @@ public partial class ChamberGame : Node
         }
         else
         {
-            if (_sowing && _game.IsReserved(cell) && _sowSpecies == SpeciesIds.Bamboo) Refuse("标记格被占住了，先把它搬走。");
-            else if (_game.Remains[slot] != null && _sowing) Refuse(_game.Relocating ? "残骸还在，先把它搬走。" : "残骸还在，先用铲子铲掉。");
+            if (_sowing && _game.IsReserved(cell) && _sowSpecies == SpeciesIds.Bamboo) Refuse("标记格被占了，先把它搬走。");
+            else if (_game.Remains[slot] != null && _sowing) Refuse(_game.Relocating ? "格子被占，先把它搬走。" : "格子被占，先用铲子铲除。");
             else
             {
                 _sowing = false;
@@ -1507,17 +1510,17 @@ public partial class ChamberGame : Node
     {
         if (over || _story.Running) _hint.Text = "";
         else if (_messageTime > 0) _hint.Text = _message;
-        else if (_show != ShowPart.None) _hint.Text = _show is ShowPart.Normal or ShowPart.Failing ? "WASD 移光　Q / E 转向" : "";
-        else if (_paused) _hint.Text = "已暂停　点选植株查看状态";
+        else if (_show != ShowPart.None) _hint.Text = _show is ShowPart.Normal or ShowPart.Failing ? "WASD 移动光线　Q / E 转向" : "";
+        else if (_paused) _hint.Text = "已暂停　点击植株可查看状态";
         else if (_givingFrom >= 0) _hint.Text = "点一株植物，把花苞送给它";
         else if (_shoveling && _game.Relocating) _hint.Text = _movingFrom < 0 ? "点要搬的植株或残骸　右键取消"
             : _game.Campaign.Relocation is { Swap: true } ? "点空格搬过去，或点另一株交换位置　右键取消" : "点一个空格搬过去　右键取消";
         else if (_shoveling) _hint.Text = "点植株或残骸铲除　再点铲子取消";
         else if (_picking) _hint.Text = "选一种种子";
         else if (_sowing) _hint.Text = _game.Campaign.Get(_sowSpecies).OnColumn ? "点竹柱，种在它的根部" : "点空坑播种";
-        else if (_game.TurningActive) _hint.Text = "卡住了";
-        else if (_readyToStart) _hint.Text = _game.Level.LampControl ? "点种子，再点空坑播种" : "灯不动了　点「开始」";
-        else _hint.Text = _game.Level.LampControl ? "WASD 移光　Q / E 转向" : "灯不动了　把阳光花的花苞送出去";
+        else if (_game.TurningActive) _hint.Text = "灯无法移动";
+        else if (_readyToStart) _hint.Text = _game.Level.LampControl ? "点种子，再点空坑播种" : "点「开始」　灯已经无法移动";
+        else _hint.Text = _game.Level.LampControl ? "WASD 移动光线　Q / E 转向" : "灯无法移动　点阳光花将花苞送给植物";
         _frame.HintHalfWidth = ChamberStyle.Serif.GetStringSize(_hint.Text, HorizontalAlignment.Left, -1, ChamberStyle.BodySize).X * .5f;
     }
 
@@ -1545,7 +1548,7 @@ public partial class ChamberGame : Node
         {
             // One row per point: 通关, each task (met: gold +n; not met: muted —), the seeds turned into points.
             int pass = _game.Earned.Where(e => e.Text == "通关").Sum(e => e.Points);
-            if (pass > 0) LedgerRow(_resultLedger, "完成这一天", $"+{pass}", ChamberStyle.Cream, ChamberStyle.Gold);
+            if (pass > 0) LedgerRow(_resultLedger, "通关", $"+{pass}", ChamberStyle.Cream, ChamberStyle.Gold);
             foreach (var t in _game.Level.Rewards?.Tasks ?? Enumerable.Empty<ConditionDefinition>())
             {
                 bool met = Conditions.Holds(t, _game);
@@ -1567,10 +1570,10 @@ public partial class ChamberGame : Node
             }
             // 过关时结出的种子（带到下一天，不折点）: counted in seeds, not points.
             if (_game.MutantSeedsMade > 0)
-                LedgerRow(_resultLedger, $"变异种子　{(_game.MutantSeedSlot >= 0 ? $"{Plot(_game.MutantSeedSlot)} 的{PlantInfo.Name(_game, _game.Level.MutantSeed!.From)}结出" : "试验田结出")}，带到下一天",
+                LedgerRow(_resultLedger, $"变异种子　{(_game.MutantSeedSlot >= 0 ? $"{Plot(_game.MutantSeedSlot)} 的{PlantInfo.Name(_game, _game.Level.MutantSeed!.From)}结出" : "试验田结出")}，保留到下一天",
                     $"{_game.MutantSeedsMade} 颗", ChamberStyle.Cream, ChamberStyle.Cream);
             if (_game.BudSeedsMade.Seeds > 0)
-                LedgerRow(_resultLedger, $"没送出的花苞结成了{PlantInfo.SeedName(_game, _game.Level.BudSeeds!.Species)}",
+                LedgerRow(_resultLedger, $"花苞变成{PlantInfo.SeedName(_game, _game.Level.BudSeeds!.Species)}{(_game.BudSeedsMade.Buds > 0 ? $"（{_game.BudSeedsMade.Buds} 个没送出）" : "")}，保留到下一天",
                     $"{_game.BudSeedsMade.Seeds} 颗", ChamberStyle.Cream, ChamberStyle.Cream);
             if (_game.Earned.Count > 0)
                 LedgerRow(_resultTotal, $"今天共得 {_game.Earned.Sum(e => e.Points)} 点", $"现有 {_game.RewardPoints} 点", ChamberStyle.Cream, ChamberStyle.Gold);
@@ -1587,7 +1590,7 @@ public partial class ChamberGame : Node
         _resultNote.Text = !won
             ? "重开会回到这一天开始时的样子"
             : _next.Visible
-                ? Days[day].ClearField ? "试验田会清空。" : "植株留到明天，黑暗清零。"
+                ? Days[day].ClearField ? "试验田将被清空，下一天正式开始实验" : "下一天保留植株，黑暗值清零，根龄 +1"
                 : "重开会回到这一天开始时的样子";
         _retry.Text = "重开这一天";
         // As tall as its rows, in the middle of the screen.
@@ -1754,7 +1757,7 @@ public partial class ChamberGame : Node
                     // 碎了，光才下来: the glass first, the sunlight 0.6 s later.
                     _sound.Play(Sfx.K3);
                     GetTree().CreateTimer(.6).Timeout += () => _sound.Play(Sfx.K4);
-                    Notify($"第 {e.Value} 块玻璃碎了，外面的光照了进来。");
+                    Notify($"第 {e.Value} 块玻璃碎了，一束光洒落下来。");
                     CutsceneOnBreak();   // 12-08: CG3 after the first pane's breaking, then the day goes on
                     break;
                 case LevelEventKind.VineClimbed:
@@ -1770,7 +1773,7 @@ public partial class ChamberGame : Node
                 case LevelEventKind.FogCleared: _fogOn = false; _sound.SetLoop(Sfx.G2, false); _sound.Play(Sfx.G3); break;
                 case LevelEventKind.LampStuck:
                     _sound.Play(Sfx.B3h);
-                    Notify("灯转不动了", Ui.StuckMessageSeconds);
+                    Notify("灯无法移动", Ui.StuckMessageSeconds);
                     break;
                 case LevelEventKind.Unblocked:
                     _sound.Play(Sfx.C6);
@@ -1846,7 +1849,7 @@ public partial class ChamberGame : Node
         _sound.Resume();
         _story.Play(new[]
         {
-            new StoryScene.Step(3.5, "实验日志：实验成功。", new Color(0, 0, 0, .25f), Enter: () => _sound.Play(Sfx.H1)),
+            new StoryScene.Step(3.5, "实验成功。", new Color(0, 0, 0, .25f), Enter: () => _sound.Play(Sfx.H1)),
         }, () =>
         {
             _resultHeld = false;
@@ -1907,7 +1910,7 @@ public partial class ChamberGame : Node
         _story.Play(new[]
         {
             new StoryScene.Step(1, "", new Color(1, .97f, .88f, .8f)),   // K4 came with the broken pane
-            new StoryScene.Step(4.5, "最后一块玻璃碎了。上面挂着一盏灯。", new Color(0, 0, 0, .3f), Animate: _view.LookUp),
+            new StoryScene.Step(4.5, "最后一块玻璃碎了。植物们第一次看见了灯。", new Color(0, 0, 0, .3f), Animate: _view.LookUp),
         }, () =>
         {
             _resultHeld = false;

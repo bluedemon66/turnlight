@@ -24,7 +24,7 @@ public partial class ChamberGame
     private const float EndLanded = 13.1f, EndRoundDegrees = 200;
     /// <summary>The story step a double click jumps to (the resting picture).</summary>
     private const int EndRestStep = 7;
-    public static readonly string[] EndingPullLines = { "藤缠住了灯。", "一起拉。", "灯落下来了。", "光铺满了每一格。", "这里再没有暗处。", "这里是一间实验室。" };
+    public static readonly string[] EndingPullLines = { "藤蔓缠住了灯。", "一起拉。", "灯落下来了。", "温暖的光线照亮了每一格。", "这里再也没有黑暗。", "这里是一间实验室。" };
 
     private bool? _endingPullForTest;
     private float _endingT = -1, _endingLast = -1;

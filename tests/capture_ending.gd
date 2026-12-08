@@ -47,7 +47,7 @@ func _ending(look: String) -> void:
 	game.call("SetVineForTest", column, 2, cap, 0.0)
 	game.call("AdvanceForTest", 0.02)
 	var until := Time.get_ticks_msec() + 60000
-	while Time.get_ticks_msec() < until and game.call("StoryCaptionForTest") != "藤缠住了灯。":
+	while Time.get_ticks_msec() < until and game.call("StoryCaptionForTest") != "藤蔓缠住了灯。":
 		await process_frame
 	var n := 0
 	for t in TIMES:

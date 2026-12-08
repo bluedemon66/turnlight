@@ -9,7 +9,7 @@ var game: Node
 var hud: Control
 var bot: Node
 var failures := 0
-const LINES := ["藤缠住了灯。", "一起拉。", "灯落下来了。", "光铺满了每一格。", "这里再没有暗处。", "这里是一间实验室。"]
+const LINES := ["藤蔓缠住了灯。", "一起拉。", "灯落下来了。", "温暖的光线照亮了每一格。", "这里再也没有黑暗。", "这里是一间实验室。"]
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -90,7 +90,7 @@ func _run() -> void:
 	game.call("DoubleClickStoryForTest")
 	await process_frame
 	await process_frame
-	_check(game.call("StoryCaptionForTest") == LINES[4], "a double click jumps to 「这里再没有暗处。」 (%s)" % game.call("StoryCaptionForTest"))
+	_check(game.call("StoryCaptionForTest") == LINES[4], "a double click jumps to 「这里再也没有黑暗。」 (%s)" % game.call("StoryCaptionForTest"))
 	_check(game.call("EndingDropForTest") > 0.99, "there the lamp is down")
 	_check(game.call("EndingFloodForTest", grid * grid - 1) > 0.99, "there the light is everywhere")
 	_check(_field() == field, "skipping leaves the rules' field as it was")

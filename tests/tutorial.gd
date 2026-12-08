@@ -191,7 +191,7 @@ func _run() -> void:
 	for i in 6:
 		game.call("PressKeyForTest", "A")
 		await _frames(2)
-	if not _check((hud.get_node("Hint") as Label).text == "光到边了", "the light at the edge says so (%s)" % (hud.get_node("Hint") as Label).text):
+	if not _check((hud.get_node("Hint") as Label).text == "灯已到达边缘", "the light at the edge says so (%s)" % (hud.get_node("Hint") as Label).text):
 		return
 	await _shot("edge")
 
@@ -199,7 +199,7 @@ func _run() -> void:
 	hud.get_node("JournalTab").pressed.emit()
 	await _frames(3)
 	var log := hud.get_node("Journal").find_child("JournalText", true, false) as Label
-	if not _check(log.text.contains("预实验结束后清空试验田") and not log.text.contains("样本：") and log.text.contains("奖励　种下自己收来的第一颗种子"), "the journal has the day's lines and its tasks"):
+	if not _check(log.text.contains("预实验结束后清空试验田") and not log.text.contains("样本：") and log.text.contains("奖励　种下自己收获的第一颗种子"), "the journal has the day's lines and its tasks"):
 		return
 	await _shot("journal")
 	game.call("OpenCodexForTest", "pansy")
@@ -227,13 +227,13 @@ func _run() -> void:
 	await _frames(40)
 	if not _check(game.call("CodexUnlockedForTest", "fern") and game.call("CodexCardForTest") == "fern", "a new kind of seed unlocks its entry and shows it once"):
 		return
-	if not _check(game.call("OpeningLineForTest") == "新种子：折光蕨。", "each day opens with its line"):
+	if not _check(game.call("OpeningLineForTest") == "新种子：折光蕨。观察其光线传递情况。", "each day opens with its line"):
 		return
 	await _shot("day4-codex-card")
-	if not await _hint("商店里多了一盏副光。", "an affordable lamp is pointed out"):
+	if not await _hint("商店里增加了一盏副光。", "an affordable lamp is pointed out"):
 		return
 	game.call("JumpToDayForTest", 2)
-	if not await _hint("一盏灯照不过来", "a first-time hint shows at the bottom, after the one before it"):
+	if not await _hint("今天的田和昨天一样大", "a first-time hint shows at the bottom, after the one before it"):
 		return
 	await _shot("day2-first-hint")
 	var shown: int = game.call("FirstHintsShownForTest")

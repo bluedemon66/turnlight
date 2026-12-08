@@ -53,7 +53,7 @@ func _run() -> void:
 		if not _check(game.call("StatusForTest") == "Won", "day %d is won by the bot (%s)" % [day, (hud.get_node("Score") as Label).text]):
 			return
 		if day == 6:
-			if not _check(game.call("StoryRunningForTest") and game.call("StoryCaptionForTest") == "实验日志：实验成功。" and not (hud.get_node("Result") as Control).visible, "day 6 ends with the experiment log before its result"):
+			if not _check(game.call("StoryRunningForTest") and game.call("StoryCaptionForTest") == "实验成功。" and not (hud.get_node("Result") as Control).visible, "day 6 ends with the experiment log before its result"):
 				return
 			game.call("SkipStoryForTest")
 			await _frames(2)
