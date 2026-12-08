@@ -19,7 +19,7 @@
     { "id": "fern", "afterDay": 3, "eyebrow": "新样本", "name": "折光蕨", "image": "res://art/plants/fern/fern_2_normal.png", "codex": "fern",
       "text": "折光蕨，叶片像一排细小的镜面。等它长成，光落在它身上，它转手就朝一个方向送出去，一直送到田边；路上每经过一株植物，光就弱一分。朝哪边送，可以调。" },
     { "id": "bamboo", "afterDay": 4, "eyebrow": "新样本", "name": "窜天竹", "image": "res://art/plants/bamboo/bamboo_2_normal.png", "codex": "bamboo",
-      "text": "窜天竹，不开花也不结籽，一门心思往上长。光给足了，它就一节一节拔高，身子挺得笔直，像是认准了头顶那块玻璃。" },
+      "text": "窜天竹，平日不开花也不结籽，一门心思往上长。光给足了，它就一节一节拔高，身子挺得笔直，像是认准了头顶那块玻璃。或许，在强光的沐浴下它才会结种。" },
     { "id": "sun", "afterDay": 5, "eyebrow": "新样本", "name": "光源母体", "image": "res://art/plants/sunbloom/sunbloom_3_mother.png", "codex": "sun",
       "text": "三色堇里结出一颗来历不明的种子，暂记作光源母体。等它长足了，就会不断结出花苞；摘一个送给别的植株，那一株立刻长一截，身上的黑暗也退下去不少。" },
     { "id": "lantern", "afterDay": 8, "eyebrow": "新同伴", "name": "灯笼草", "image": "res://art/plants/lantern/lantern_2_normal.png", "codex": "lantern",
