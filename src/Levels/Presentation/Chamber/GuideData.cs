@@ -95,6 +95,8 @@ public sealed record DayText
     public string Opening { get; init; } = "";
     public string Pass { get; init; } = "";
     public string Fail { get; init; } = "";
+    /// <summary>12-08: the goal line once the day's pane is broken and the day goes on (第 8、10、11 天).</summary>
+    public string AfterBreak { get; init; } = "";
     public string[] Journal { get; init; } = Array.Empty<string>();
     /// <summary>迭代 15: the day's own lines for the log head (试验田扩展、破口直射光…), after the generated ones; Journal (批注 / 日记正文) comes last.</summary>
     public string[] Head { get; init; } = Array.Empty<string>();

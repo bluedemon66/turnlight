@@ -80,7 +80,7 @@ internal static class CampaignStats
             }
             Count(sim, s);
             s.Won = sim.Status == LevelRunStatus.Won;
-            s.Vitality = sim.Vitality; s.Seconds = sim.ElapsedSeconds;
+            s.Vitality = sim.Vitality; s.Seconds = sim.BreakSeconds >= 0 ? sim.BreakSeconds : sim.ElapsedSeconds;   // 12-08: 破顶的那一秒（当天照常走到底）
             s.Deaths = sim.DeathsToday.Count + sim.OpeningDeaths;
             s.DeathsIn = sim.DeathsToday.Count;
             s.WiltedAtEnd = sim.Slots.Count(p => p is { Wilted: true });

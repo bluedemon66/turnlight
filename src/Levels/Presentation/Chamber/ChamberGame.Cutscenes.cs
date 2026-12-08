@@ -10,8 +10,8 @@ namespace OneBeam.Levels.Presentation.Chamber;
 /// 12-08 三段 CG (落雪 12-08；art/cg，CutscenePlayer):
 /// CG1 第 6 天开头 — entering day 6 (from day 5's result, a jump, the title's 继续), before the day's opening line and
 ///     first hints; 「重来」 does not play it again (Restart never comes here).
-/// CG3 首次破顶之后 — the day the first pane breaks (day 8), after the pane's breaking and the seed show, before the
-///     result card. Days 10 and 11 break later panes: not played.
+/// CG3 首次破顶之后 — the moment the first pane breaks (day 8), once the pane's breaking has played; the day then goes
+///     on (12-08 破顶后继续到当天结束). Days 10 and 11 break later panes: not played.
 /// CG4 大结局之后 — day 12, after 「这里是一间实验室。」 and the black, before the two black lines and the name. A step of
 ///     the ending's StoryScene, so clicking through the ending still arrives at it.
 /// While one plays the day's time stands (TimeRuns), the game takes no input (CutscenePlayer takes it all), the music is
@@ -56,7 +56,7 @@ public partial class ChamberGame
     /// <summary>The day is being left some other way (ResetInterface): stop a CG without its done action.</summary>
     private void DropCutscene()
     {
-        _cg3Pending = false;
+        _cg3Pending = _cg3HoldsResult = false;
         if (!_cutscene.Playing) return;
         _cutscene.Abort();
         _sound.SetCutscene(false);
@@ -71,23 +71,36 @@ public partial class ChamberGame
     }
 
     /// <summary>
-    /// DayOver, a won day that goes to the plain result: if this win broke the first pane, hold the result for CG3.
-    /// It starts in <see cref="UpdateCutscenes"/> once the pane's breaking and the seed show are over.
+    /// 12-08 (破顶后继续到当天结束): the first pane of the campaign just broke (day 8). CG3 waits in
+    /// <see cref="UpdateCutscenes"/> for the pane's breaking and any seed show, plays with the day's time held, and the day
+    /// goes on from where it stood. Later panes (days 10, 11) do not play it; nor does a restart of the same day.
     /// </summary>
-    private void CutsceneAfterBreak()
+    private void CutsceneOnBreak()
     {
         if (!CutscenesOn || _cgSeen.Contains(CutscenePlayer.Cg3)) return;
-        bool breakDay = _game.Level.Goal.All.Any(c => c.Type == Conditions.BreakPane);
-        if (!breakDay || _game.Campaign.Panes.Count(p => _game.IsPaneBroken(p.Id)) != 1) return;
+        if (_game.Campaign.Panes.Count(p => _game.IsPaneBroken(p.Id)) != 1) return;
         _cg3Pending = true;
-        _resultHeld = true;
     }
+
+    /// <summary>DayOver while CG3 is still to come (or playing): the result card waits for it.</summary>
+    private void CutsceneHoldsResult()
+    {
+        if (!_cg3Pending && _cutscene.Current != CutscenePlayer.Cg3) return;
+        _resultHeld = _cg3HoldsResult = true;
+    }
+
+    private bool _cg3HoldsResult;
 
     private void UpdateCutscenes()
     {
         if (!_cg3Pending || _cutscene.Playing || _overlay.SeedShowRunning || _clock.Flashing || _story.Running) return;
         _cg3Pending = false;
-        PlayCutscene(CutscenePlayer.Cg3, () => _resultHeld = false);
+        PlayCutscene(CutscenePlayer.Cg3, () =>
+        {
+            if (!_cg3HoldsResult) return;
+            _cg3HoldsResult = false;
+            _resultHeld = false;
+        });
     }
 
     /// <summary>The ending's step for CG4 (null when CGs are off): it waits on black until the CG is over.</summary>

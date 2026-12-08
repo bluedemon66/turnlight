@@ -807,6 +807,8 @@ public sealed partial class LevelSimulation
                     _broken.Add(pane.Id);
                     _slots[i] = p with { Column = true, Darkness = 0, Wilted = false };
                     _events.Add(new LevelEvent(LevelEventKind.PaneBroken, i, p.Species, pane.Id));
+                    // 12-08: the day goes on after the pane, so its sunlight comes in now (it used to wait for the next day).
+                    ChooseLandings(strict: false);
                     break;
                 }
         }
@@ -1027,11 +1029,30 @@ public sealed partial class LevelSimulation
     private void Judge(bool timeUp)
     {
         if (Status != LevelRunStatus.Playing) return;
+        if (BreakSeconds < 0 && GoalPane > 0 && _broken.Contains(GoalPane)) KeepAtBreak();
         if (Level.Fail.Any(c => Conditions.Holds(c, this))) { Finish(won: false); return; }
         var goal = Level.Goal;
         bool met = goal.All.All(c => Conditions.Holds(c, this));
         if (goal.Immediate && met) Finish(won: true);
         else if (timeUp) Finish(won: !goal.Immediate && met);
+    }
+
+    // ---- 12-08 破顶后继续到当天结束 (落雪：「破顶之后也应该继续玩，到当天结束」) ---------------------------
+    // 第 8、10、11 天 days.json win.when 改成 "end"：到点时已破顶才过关。破顶那一刻当天的约定（「玻璃破开时，暗处的同伴
+    // 不超过 N 株」「玻璃破开前，没有同伴死去」）就判定并记住，之后不再变（Conditions.Holds / Lost 先看这里）。
+    private readonly Dictionary<ConditionDefinition, bool> _atBreak = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Game seconds into the day at which the day's pane broke (-1: not today).</summary>
+    public double BreakSeconds { get; private set; } = -1;
+
+    /// <summary>A reward task of a pane day as it stood when the pane broke (null: not judged yet).</summary>
+    public bool? AtBreak(ConditionDefinition c) => _atBreak.TryGetValue(c, out bool held) ? held : null;
+
+    private void KeepAtBreak()
+    {
+        var held = (Level.Rewards?.Tasks ?? Array.Empty<ConditionDefinition>()).Select(t => (t, Conditions.Holds(t, this))).ToList();
+        foreach (var (task, holds) in held) _atBreak[task] = holds;
+        BreakSeconds = ElapsedSeconds;
     }
 
     private void Finish(bool won)
@@ -1193,7 +1214,9 @@ public sealed partial class LevelSimulation
         BeginDay();
     }
 
-    private void ChooseLandings()
+    /// <summary>A sunlit cell for each broken pane that has none yet. Mid-day (<paramref name="strict"/> false) a pane with
+    /// no free cell waits for the next day instead of stopping the game.</summary>
+    private void ChooseLandings(bool strict = true)
     {
         foreach (int pane in _broken.OrderBy(id => id))
         {
@@ -1202,7 +1225,11 @@ public sealed partial class LevelSimulation
             var cells = Enumerable.Range(0, SlotCount).Where(i => !Campaign.Panes.Any(p => IsMarkerOf(p, i)) && 
                 _slots[i]?.Species != SpeciesIds.Sun && (Level.LampControl || !LampCovers(i)) &&
                 !_landings.ContainsValue((i % GridSize, i / GridSize))).ToArray();
-            if (cells.Length == 0) throw new InvalidOperationException("No available skylight cell.");
+            if (cells.Length == 0)
+            {
+                if (strict) throw new InvalidOperationException("No available skylight cell.");
+                continue;
+            }
             int slot = cells[new Random(CampaignSeed ^ pane).Next(cells.Length)];
             if (Level.SkylightOverrides?.TryGetValue(pane, out var point) == true)
             {
@@ -1249,6 +1276,8 @@ public sealed partial class LevelSimulation
         foreach (var (k, v) in _entry.Seeds) _seeds[k] = v;
         _broken.Clear();
         _broken.UnionWith(_entry.Broken);
+        // 12-08: a pane broken earlier today is whole again, and its sunlight goes with it.
+        foreach (int pane in _landings.Keys.Where(id => !_broken.Contains(id)).ToList()) _landings.Remove(pane);
         RewardPoints = _entry.Points;
         (_lampX, _lampY) = _entry.Lamp;
         _mainTarget = _entry.MainTarget;
@@ -1276,6 +1305,8 @@ public sealed partial class LevelSimulation
         _produced.Clear();
         FogDeath = LanternInFog = SowedProducedSeed = false;
         _earned.Clear();
+        _atBreak.Clear();
+        BreakSeconds = -1;
         foreach (var p in _pressures) p.Reset();
         Changed();
     }

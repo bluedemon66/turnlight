@@ -235,7 +235,9 @@ public partial class ChamberGame
         }
     }
 
-    private string ResultLine(bool won) => won ? _texts.Day(_game.Level.Number).Pass : _texts.Day(_game.Level.Number).Fail;
+    // 12-08: lost after the pane broke (the sun flower or the column's bamboo died): 「窜天竹没顶到。」 would be wrong; the card's ✗ lines say why.
+    private string ResultLine(bool won) => won ? _texts.Day(_game.Level.Number).Pass
+        : _game.BreakSeconds >= 0 ? "" : _texts.Day(_game.Level.Number).Fail;
 
     // ---- 第 1 天新手引导 ---------------------------------------------------------------------------
 

@@ -391,9 +391,11 @@ internal static class CampaignChecks
             sim.TryGiveBud(sun, 19);
             sim.Advance(.5);
         }
-        Check(sim.IsPaneBroken(1) && sim.Slots[19] is { Column: true, Nodes: 6 } && sim.Status == LevelRunStatus.Won,
-            "6 nodes break pane 1: the bamboo becomes a column and day 8 is won");
-        Check(!sim.Light.Sky.Any(lit => lit), "opening waits until the next day");
+        // 12-08 破顶后继续到当天结束: the pane breaks mid-day, the day goes on and is won at its end.
+        Check(sim.IsPaneBroken(1) && sim.Slots[19] is { Column: true, Nodes: 6 } && sim.Status == LevelRunStatus.Won &&
+            sim.BreakSeconds > 0 && sim.BreakSeconds < sim.ElapsedSeconds && Math.Abs(sim.ElapsedSeconds - D[7].DurationSeconds) < 1e-6,
+            "6 nodes break pane 1: the bamboo becomes a column, the day goes on and is won at its end");
+        Check(sim.Light.Sky.Count(lit => lit) == 1, "the sunlight comes in as the pane breaks");
         Check(sim.TryStartNext(D[8]), "advance to the first skylight");
         int sky = Enumerable.Range(0, sim.SlotCount).Single(i => sim.Light.Sky[i]);
         Check(!C.Panes.Any(p => p.Marker[1] * sim.GridSize + p.Marker[0] == sky) && !sim.LampCovers(sky) && sim.LightAt(sky) == LightTier.Strong, "one strong skylight outside markers");
@@ -938,28 +940,30 @@ internal static class CampaignChecks
             if (sim.TurningActive) { sim.AdvanceTurning(sim.Level.TurningTimeout); sim.FinishTurning(); }
             int bamboo = sim.MarkerCell;
             sim.TryPlant(bamboo, SpeciesIds.Bamboo);
-            while (sim.Status == LevelRunStatus.Playing && sim.ElapsedSeconds < 599)
+            // 12-08: the day no longer ends with the pane; play on to its end (nobody acts after the pane).
+            while (sim.Status == LevelRunStatus.Playing && sim.ElapsedSeconds < 599 && !sim.IsPaneBroken(3))
             {
                 bool give = !lastByLight || (sim.Slots[bamboo]?.Nodes ?? 0) < paneNodes - 1;
                 for (int i = 0; i < sim.SlotCount && give; i++)
                     if (sim.Slots[i] is { Species: SpeciesIds.Sun, Buds: > 0 }) sim.TryGiveBud(i, bamboo);
-                sim.Advance(.05);
+                if (!sim.IsPaneBroken(3)) sim.Advance(.05);
             }
+            if (sim.Status == LevelRunStatus.Playing && duration < 600) sim.Advance(sim.RemainingSeconds);
             return sim;
         }
         var first = Scripted(600, false);
-        Check(first.Status == LevelRunStatus.Won && first.IsPaneBroken(3), $"day 11 scripted: the bamboo breaks pane 3 ({Why(first)})");
-        double t = first.ElapsedSeconds;
+        Check(first.IsPaneBroken(3), $"day 11 scripted: the bamboo breaks pane 3 ({Why(first)})");
+        double t = first.BreakSeconds;
         var spare = Scripted(t + .01, false);
         var exact = Scripted(t, false);
         Console.WriteLine($"第 11 天最后一刻破顶（花苞）：放长时 {t:0.###} 秒破顶；时长 {t + .01:0.###} 秒 → {spare.Status}（{spare.ElapsedSeconds:0.###} 秒）；时长正好 {t:0.###} 秒 → {exact.Status}");
-        Check(spare.Status == LevelRunStatus.Won && spare.IsPaneBroken(3) && Math.Abs(spare.ElapsedSeconds - t) < 1e-6,
+        Check(spare.Status == LevelRunStatus.Won && spare.IsPaneBroken(3) && Math.Abs(spare.BreakSeconds - t) < 1e-6,
             "day 11: a bud given 0.01 s before the time is up breaks the pane and wins");
         Check(exact.Status == LevelRunStatus.Lost && !exact.IsPaneBroken(3), "day 11: a bud made at the very moment the time is up comes too late");
         var light = Scripted(600, true);
-        if (light.Status == LevelRunStatus.Won && light.IsPaneBroken(3))
+        if (light.IsPaneBroken(3))
         {
-            double t2 = light.ElapsedSeconds;
+            double t2 = light.BreakSeconds;
             var edge = Scripted(t2, true);
             var before = Scripted(t2 - .2, true);
             Console.WriteLine($"第 11 天最后一刻破顶（靠光）：放长时 {t2:0.###} 秒破顶；时长正好 {t2:0.###} 秒 → {edge.Status}（{edge.ElapsedSeconds:0.###} 秒）；短 0.2 秒 → {before.Status}");
@@ -980,7 +984,7 @@ internal static class CampaignChecks
 
     private static string Line(LevelDefinition day, LevelSimulation sim)
     {
-        string time = sim.Status == LevelRunStatus.Won && (day.Unlimited || day.Goal.All.Any(c => c.Type == Conditions.BreakPane)) ? $"　{(day.Unlimited ? "缠灯" : "破顶")} {sim.ElapsedSeconds:0} 秒" : "";
+        string time = sim.Status == LevelRunStatus.Won && (day.Unlimited || day.Goal.All.Any(c => c.Type == Conditions.BreakPane)) ? $"　{(day.Unlimited ? "缠灯" : "破顶")} {(day.Unlimited ? sim.ElapsedSeconds : sim.BreakSeconds):0} 秒" : "";
         string target = day.Goal.All.Any(c => c.Type == Conditions.Vitality) ? day.TargetVitality.ToString("0") : "—";
         var forms = Enumerable.Range(0, 3).Select(f => sim.Slots.Count(p => p is { Species: SpeciesIds.Pansy, Stage: GrowthStage.Mother } && (int)p.Form == f));
         return $"第 {day.Number,2} 天　{sim.Status}　生机 {sim.Vitality:0.#} / {target}　存活 {Count(sim) + sim.Vines.Count(v => v != null)}　死亡 {sim.DeathsToday.Count + sim.OpeningDeaths}　青黄绿 {string.Join("/", forms)}　灯笼草 {sim.Slots.Count(p => p?.Species == SpeciesIds.Lantern)}（种子 {sim.SeedCount(SpeciesIds.Lantern)}）{time}";
@@ -1054,7 +1058,7 @@ internal static class CampaignChecks
         {
             if (day.Number > 1 && !sim.TryStartNext(day)) break;
             Run(sim, bot);
-            results.Add(new DayResult(day.Number, sim.Status == LevelRunStatus.Won, sim.Vitality, sim.ElapsedSeconds, sim.DeathsToday.Count + sim.OpeningDeaths,
+            results.Add(new DayResult(day.Number, sim.Status == LevelRunStatus.Won, sim.Vitality, sim.BreakSeconds >= 0 ? sim.BreakSeconds : sim.ElapsedSeconds, sim.DeathsToday.Count + sim.OpeningDeaths,
                 sim.Slots.Count(p => p?.Species == SpeciesIds.Lantern), sim.SeedCount(SpeciesIds.Lantern), sim.RewardPoints));
             if (print) Console.WriteLine($"  {style.Name} #{seed} " + Line(day, sim) + $"　点数 {sim.RewardPoints}" + (sim.Status == LevelRunStatus.Won ? "" : "　" + Why(sim)));
             if (sim.Status != LevelRunStatus.Won) break;

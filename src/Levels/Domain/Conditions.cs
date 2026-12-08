@@ -19,7 +19,7 @@ public static class Conditions
     public static int InTheDark(LevelSimulation sim) =>
         Enumerable.Range(0, sim.SlotCount).Count(i => sim.Slots[i] is { Column: false } p && p.Species != SpeciesIds.Sun && sim.LightAt(i) == LightTier.None);
 
-    public static bool Holds(ConditionDefinition c, LevelSimulation sim) => c.Type switch
+    public static bool Holds(ConditionDefinition c, LevelSimulation sim) => sim.AtBreak(c) ?? c.Type switch
     {
         Vitality => sim.Vitality + 1e-9 >= c.Min,
         BambooNodes => sim.MostNodes(c.Species ?? SpeciesIds.Bamboo) >= c.Min,
@@ -45,7 +45,7 @@ public static class Conditions
     /// the hour of an early-nodes task has passed without the nodes). Tasks judged only at the end (no wilted plants,
     /// mothers at the end) and ones that may still come true are never lost here; nothing is ever ticked before the result.
     /// </summary>
-    public static bool Lost(ConditionDefinition c, LevelSimulation sim) => c.Type switch
+    public static bool Lost(ConditionDefinition c, LevelSimulation sim) => sim.AtBreak(c) is { } atBreak ? !atBreak : c.Type switch
     {
         NoDeaths => sim.DeathsToday.Count > 0,
         "fogSurvival" => sim.FogDeath,

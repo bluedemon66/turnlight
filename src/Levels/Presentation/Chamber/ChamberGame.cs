@@ -1367,6 +1367,10 @@ public partial class ChamberGame : Node
         else
         {
             _score.Text = other.Count > 0 ? Progress(other[0]) : $"生机  {ShownVitality}";
+            // 12-08: the pane is broken but the day goes on to its end — say so instead of 「6 / 6 节」.
+            if (other.Count > 0 && other[0].Type == Conditions.BreakPane && _game.IsPaneBroken(other[0].Pane) &&
+                _texts.Day(_game.Level.Number).AfterBreak is { Length: > 0 } after)
+                _score.Text = after;
             _scoreBar.Value = other.Count > 0 ? (float)ProgressShare(other[0]) : 0;
             _scoreBar.Mark = 1;
         }
@@ -1746,6 +1750,7 @@ public partial class ChamberGame : Node
                     _sound.Play(Sfx.K3);
                     GetTree().CreateTimer(.6).Timeout += () => _sound.Play(Sfx.K4);
                     Notify($"第 {e.Value} 块玻璃碎了，外面的光照了进来。");
+                    CutsceneOnBreak();   // 12-08: CG3 after the first pane's breaking, then the day goes on
                     break;
                 case LevelEventKind.VineClimbed:
                     // Past the top of its column the vine grows towards the lamp: L2, tauter.
@@ -1801,12 +1806,12 @@ public partial class ChamberGame : Node
         int day = _game.Level.Number;
         bool last = day >= Days.Length;
         string nextPhase = last ? _game.Level.Phase : Days[day].Phase;
+        CutsceneHoldsResult();   // 12-08: a CG3 still to come (the pane broke in the day's last moment) plays before the card
         if (!won) { _sound.Play(Sfx.E6); _sound.Settle(); return; }
         RecordBest(day);
         if (last) { Ending(); return; }
         if (nextPhase == LevelPhases.Pull && _game.Level.Phase != LevelPhases.Pull) { FirstSightOfLamp(); return; }
         if (Days[day].TurningSpeed > 0) { ExperimentDone(); return; }
-        CutsceneAfterBreak();   // 12-08: CG3 after the first pane, before the result card
         WonSound();
     }
 
