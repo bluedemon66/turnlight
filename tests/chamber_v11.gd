@@ -211,7 +211,7 @@ func _run() -> void:
 	var rows := PackedStringArray()
 	for child in ledger.get_children():
 		rows.append((child as Label).text)
-	if not _check(rows.size() >= 2 and not " ".join(rows).contains("种子折点"), "a lost day lists its record, not the seed exchange"):
+	if not _check(rows.size() >= 2 and not " ".join(rows).contains("剩下的种子"), "a lost day lists its record, not the seed exchange"):
 		return
 	if not _check((result.find_child("ResultNote", true, false) as Label).text == "重开会回到这一天开始时的样子" and (result.find_child("Retry", true, false) as Button).text == "重开这一天", "and offers to replay the day"):
 		return

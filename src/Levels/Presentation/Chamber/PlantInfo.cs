@@ -32,8 +32,8 @@ public static class PlantInfo
     /// <summary>One line on what the form does (信息卡).</summary>
     public static string FormEffect(PansyForm form) => form switch
     {
-        PansyForm.Cyan => "借光：自己没被强光照到、上下左右有强光时得到普通光",
-        PansyForm.Yellow => "挡雾：迷雾对它和上下左右四格无效",
+        PansyForm.Cyan => "借光：自己不在强光里、上下左右有强光时，算作普通光",
+        PansyForm.Yellow => "挡雾：它和上下左右四格不受迷雾影响",
         _ => "丰收：生机最高，收割得到的种子最多",
     };
 

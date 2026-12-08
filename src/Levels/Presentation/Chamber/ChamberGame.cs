@@ -106,7 +106,7 @@ public partial class ChamberGame : Node
     /// 最终版 (12-07): what an optional reward line is called. 第 1～6 天 the researcher's 「任务」; from day 7 nobody hands out
     /// tasks any more (落雪：第 6 天起不再发奖励点), so the plants' own 「约定」 (journal head, top-right line, result card).
     /// </summary>
-    private string TaskLabel => Experiment ? "任务" : "约定";
+    private string TaskLabel => Experiment ? "奖励" : "约定";
     /// <summary>
     /// 最终版 (声音 12 天版): the music stage of the day. Day 7 opens with the lamp still turning: stage one keeps playing
     /// through 「灯慢慢停住了」「信号中断」, falls silent on the black screen, and stage two comes in with day 7 itself.
@@ -637,9 +637,8 @@ public partial class ChamberGame : Node
         int marker = _game.MarkerCell;
         if (marker < 0) return;
         Feedback($"标记格/{_game.GoalPane}", 3, marker);
-        string gift = _game.Level.StartPoints > 0 ? $"　开局送 {_game.Level.StartPoints} 奖励点" : "";
         // 卡死兜底 just took a plant away (checked while the day is set up): its line is the one to read.
-        if (_game.UnblockedToday.Count == 0) Notify($"标记格出现在 {Plot(marker)}：把{PlantInfo.Name(_game, SpeciesIds.Bamboo)}种在这里{gift}", 5);
+        if (_game.UnblockedToday.Count == 0) Notify($"标记格在 {Plot(marker)}。把{PlantInfo.Name(_game, SpeciesIds.Bamboo)}种在这里。", 5);
     }
 
     /// <summary>
@@ -1054,7 +1053,7 @@ public partial class ChamberGame : Node
         _givingFrom = sun;
         _sowing = _shoveling = _picking = false;
         _sound.Play(Sfx.J2);
-        Notify("点一株植物，把花苞送给它（不限距离）");
+        Notify("点一株植物，把花苞送给它");
         Refresh();
     }
 
@@ -1445,15 +1444,13 @@ public partial class ChamberGame : Node
         if (level.Fog.Count > 0)
             lines.Add("雾气释放时间　" + string.Join(" / ", level.Fog.Select(f => f.Every is { } e ? $"{f.AtHour:00}:00 起每 {e:0} 秒一次" : $"{f.AtHour:00}:00")));
         lines.AddRange(text.Head);
-        if (level.MutantSeed is { Count: > 0 } mutant) lines.Add($"过关后　根龄最高的{PlantInfo.Name(_game, mutant.From)}母体结出 {mutant.Count} 颗变异种子，带到下一天");
-        if (level.BudSeeds is { } budSeeds)
-            lines.Add("过关后　" + (budSeeds.Chance > 0 ? $"没送出的花苞有一半机会变成{PlantInfo.SeedName(_game, budSeeds.Species)}" : $"得到 {budSeeds.Min} 颗{PlantInfo.SeedName(_game, budSeeds.Species)}") +
-                (budSeeds.Chance > 0 && budSeeds.Min > 0 ? $"，至少 {budSeeds.Min} 颗" : "") + "，带到下一天");
-        if (_game.GoalPane > 0) lines.Add($"标记格　把{PlantInfo.Name(_game, SpeciesIds.Bamboo)}种在第 {_game.GoalPane} 块玻璃下的标记格上；被占住就先搬走");
-        if (level.StartPoints > 0) lines.Add($"开局　送 {level.StartPoints} 奖励点");
+        // 12-08 文案：只在花苞已经会结种子的天说一句；第 8 天那颗灯笼草种子不提前说。
+        if (level.BudSeeds is { Chance: > 0 } budSeeds)
+            lines.Add($"花苞　没送出的，一天结束时可能结成{PlantInfo.SeedName(_game, budSeeds.Species)}");
+        if (_game.GoalPane > 0) lines.Add($"标记格　留给{PlantInfo.Name(_game, SpeciesIds.Bamboo)}，被占着就先搬走");
         if (own.Length == 0) lines.AddRange(level.Journal);
         foreach (var (species, slot, remains) in _game.UnblockedToday)
-            lines.Add($"记录　场地种满、标记格被占，{Plot(slot)} 的{PlantInfo.Name(_game, species)}{(remains ? "残骸" : "")}被清走，腾出一个空格。把标记格上的搬过去，再种{PlantInfo.Name(_game, SpeciesIds.Bamboo)}。");
+            lines.Add($"记录　{Plot(slot)} 的{PlantInfo.Name(_game, species)}{(remains ? "残骸" : "")}被清走了。");
         if (own.Length > 0)
         {
             lines.Add("");
@@ -1504,8 +1501,8 @@ public partial class ChamberGame : Node
         else if (_picking) _hint.Text = "选一种种子";
         else if (_sowing) _hint.Text = _game.Campaign.Get(_sowSpecies).OnColumn ? "点竹柱，种在它的根部" : "点空坑播种";
         else if (_game.TurningActive) _hint.Text = "卡住了";
-        else if (_readyToStart) _hint.Text = _game.Level.LampControl ? "点种子再点空坑播种　第一颗种子落地开始计时" : "点「开始」　灯已经转不动了";
-        else _hint.Text = _game.Level.LampControl ? "WASD 移光　Q / E 转向" : "灯转不动　点阳光花的花苞送给植物";
+        else if (_readyToStart) _hint.Text = _game.Level.LampControl ? "点种子，再点空坑播种" : "灯不动了　点「开始」";
+        else _hint.Text = _game.Level.LampControl ? "WASD 移光　Q / E 转向" : "灯不动了　把阳光花的花苞送出去";
         _frame.HintHalfWidth = ChamberStyle.Serif.GetStringSize(_hint.Text, HorizontalAlignment.Left, -1, ChamberStyle.BodySize).X * .5f;
     }
 
@@ -1533,7 +1530,7 @@ public partial class ChamberGame : Node
         {
             // One row per point: 通关, each task (met: gold +n; not met: muted —), the seeds turned into points.
             int pass = _game.Earned.Where(e => e.Text == "通关").Sum(e => e.Points);
-            if (pass > 0) LedgerRow(_resultLedger, "通关", $"+{pass}", ChamberStyle.Cream, ChamberStyle.Gold);
+            if (pass > 0) LedgerRow(_resultLedger, "完成这一天", $"+{pass}", ChamberStyle.Cream, ChamberStyle.Gold);
             foreach (var t in _game.Level.Rewards?.Tasks ?? Enumerable.Empty<ConditionDefinition>())
             {
                 bool met = Conditions.Holds(t, _game);
@@ -1541,27 +1538,27 @@ public partial class ChamberGame : Node
                     met ? ChamberStyle.Cream : ChamberStyle.Muted, met ? ChamberStyle.Gold : ChamberStyle.Muted);
             }
             var left = _game.Campaign.SeedsPerPoint.Where(rate => _game.SeedCount(rate.Key) > 0)
-                .Select(rate => $"{PlantInfo.Name(_game, rate.Key)} {_game.SeedCount(rate.Key)} 颗（{rate.Value} 颗/点）").ToList();
+                .Select(rate => $"{PlantInfo.Name(_game, rate.Key)} {_game.SeedCount(rate.Key)} 颗").ToList();
             int folded = _game.Earned.Where(e => e.Text == "剩余种子").Sum(e => e.Points);
             if (left.Count > 0)
             {
                 // 迭代 13: when the kinds don't fit on one line, one kind per line under the first (never 「（1 / 颗/点）」).
-                string value = $"+{folded}　上限 {_game.Campaign.SeedPointLimit}";
+                string value = $"+{folded}";
                 float room = 680 - 2 * ChamberStyle.ResultPadX - 24 - ChamberStyle.Serif.GetStringSize(value, HorizontalAlignment.Left, -1, 18).X;
                 string kinds = string.Join("、", left);
-                if (ChamberStyle.Serif.GetStringSize("种子折点　" + kinds, HorizontalAlignment.Left, -1, 18).X > room - 4)
-                    kinds = string.Join("、\n　　　　　", left);
-                LedgerRow(_resultLedger, $"种子折点　{kinds}", value, ChamberStyle.Cream, folded > 0 ? ChamberStyle.Gold : ChamberStyle.Muted);
+                if (ChamberStyle.Serif.GetStringSize("剩下的种子　" + kinds, HorizontalAlignment.Left, -1, 18).X > room - 4)
+                    kinds = string.Join("、\n　　　　　　", left);
+                LedgerRow(_resultLedger, $"剩下的种子　{kinds}", value, ChamberStyle.Cream, folded > 0 ? ChamberStyle.Gold : ChamberStyle.Muted);
             }
             // 过关时结出的种子（带到下一天，不折点）: counted in seeds, not points.
             if (_game.MutantSeedsMade > 0)
                 LedgerRow(_resultLedger, $"变异种子　{(_game.MutantSeedSlot >= 0 ? $"{Plot(_game.MutantSeedSlot)} 的{PlantInfo.Name(_game, _game.Level.MutantSeed!.From)}结出" : "试验田结出")}，带到下一天",
                     $"{_game.MutantSeedsMade} 颗", ChamberStyle.Cream, ChamberStyle.Cream);
             if (_game.BudSeedsMade.Seeds > 0)
-                LedgerRow(_resultLedger, $"花苞变成{PlantInfo.SeedName(_game, _game.Level.BudSeeds!.Species)}{(_game.BudSeedsMade.Buds > 0 ? $"（{_game.BudSeedsMade.Buds} 个没送出）" : "")}，带到下一天",
+                LedgerRow(_resultLedger, $"没送出的花苞结成了{PlantInfo.SeedName(_game, _game.Level.BudSeeds!.Species)}",
                     $"{_game.BudSeedsMade.Seeds} 颗", ChamberStyle.Cream, ChamberStyle.Cream);
             if (_game.Earned.Count > 0)
-                LedgerRow(_resultTotal, $"本日共得 {_game.Earned.Sum(e => e.Points)} 点", $"现有 {_game.RewardPoints} 点", ChamberStyle.Cream, ChamberStyle.Gold);
+                LedgerRow(_resultTotal, $"今天共得 {_game.Earned.Sum(e => e.Points)} 点", $"现有 {_game.RewardPoints} 点", ChamberStyle.Cream, ChamberStyle.Gold);
         }
         else
             // 迭代 1's record of a lost day. 迭代 2: no points are kept on a lost day, so no point rows.
@@ -1575,7 +1572,7 @@ public partial class ChamberGame : Node
         _resultNote.Text = !won
             ? "重开会回到这一天开始时的样子"
             : _next.Visible
-                ? Days[day].ClearField ? "科学家会清空试验田，下一天从空场开始" : "下一天保留植株，黑暗清零，根龄 +1"
+                ? Days[day].ClearField ? "试验田会清空。" : "植株留到明天，黑暗清零。"
                 : "重开会回到这一天开始时的样子";
         _retry.Text = "重开这一天";
         // As tall as its rows, in the middle of the screen.
@@ -1742,7 +1739,7 @@ public partial class ChamberGame : Node
                     // 碎了，光才下来: the glass first, the sunlight 0.6 s later.
                     _sound.Play(Sfx.K3);
                     GetTree().CreateTimer(.6).Timeout += () => _sound.Play(Sfx.K4);
-                    Notify($"第 {e.Value} 块玻璃碎了，阳光直射下来。");
+                    Notify($"第 {e.Value} 块玻璃碎了，外面的光照了进来。");
                     break;
                 case LevelEventKind.VineClimbed:
                     // Past the top of its column the vine grows towards the lamp: L2, tauter.
@@ -1761,7 +1758,7 @@ public partial class ChamberGame : Node
                     break;
                 case LevelEventKind.Unblocked:
                     _sound.Play(Sfx.C6);
-                    if (!_guided) Notify($"场地种满、标记格被占：{Plot(e.Slot)} 的{PlantInfo.Name(_game, e.Species!)}{(e.Value == 1 ? "残骸" : "")}被清走了，把标记格上的搬过去。");
+                    if (!_guided) Notify($"{Plot(e.Slot)} 的{PlantInfo.Name(_game, e.Species!)}{(e.Value == 1 ? "残骸" : "")}被清走了。把标记格上的搬过去。");
                     break;
                 case LevelEventKind.FormTurned: _sound.Play(Sfx.M1); PansyTurned?.Invoke(e.Slot, (PansyForm)e.Extra, (PansyForm)e.Value); break;
                 case LevelEventKind.MutantSeedMade:
@@ -1893,7 +1890,7 @@ public partial class ChamberGame : Node
         _story.Play(new[]
         {
             new StoryScene.Step(1, "", new Color(1, .97f, .88f, .8f)),   // K4 came with the broken pane
-            new StoryScene.Step(4.5, "最后一块玻璃碎了。镜头第一次看见了灯。", new Color(0, 0, 0, .3f), Animate: _view.LookUp),
+            new StoryScene.Step(4.5, "最后一块玻璃碎了。上面挂着一盏灯。", new Color(0, 0, 0, .3f), Animate: _view.LookUp),
         }, () =>
         {
             _resultHeld = false;
@@ -1916,7 +1913,7 @@ public partial class ChamberGame : Node
             new StoryScene.Step(3.5, "灯被拉了下来。", new Color(1, .95f, .82f, .55f), Enter: () => _sound.Play(Sfx.L4),
                 Animate: t => { if (_overlay.EndingRig is { } rig) rig.EndingPull(t); else _view.PullBack(t * .5f); }, FromCover: new Color(0, 0, 0, .12f)),
             new StoryScene.Step(3.5, "光铺满了整个穹顶。", new Color(1, .97f, .9f, .9f), Animate: t => _view.PullBack(.5f + t * .5f), FromCover: new Color(1, .95f, .82f, .55f)),
-            new StoryScene.Step(4, "镜头拉高：这里是一间实验室。", new Color(.9f, .92f, .95f, .95f), Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
+            new StoryScene.Step(4, "这里是一间实验室。", new Color(.9f, .92f, .95f, .95f), Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
             // 迭代 8: a quiet close — black, two lines in the record's voice, the name, back to the title (no credits yet).
             new StoryScene.Step(2.5, "", Colors.Black, FromCover: new Color(.9f, .92f, .95f, .95f), Enter: () => { _ended = true; _sound.Settle(); RecordFinished(); }),
             new StoryScene.Step(5.5, EndingLines[0], Colors.Black, Centered: true),

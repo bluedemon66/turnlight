@@ -144,7 +144,7 @@ public partial class PlantCard : PanelContainer
         }
         var rule = game.Rules.Stages[(int)shown.Stage];
         _title.Text = $"{plot} · {name} · {LevelDish.StageName(shown.Stage)} · ";
-        _state.Text = shown.Wilted ? "打蔫" : tier switch { LightTier.Strong => "受光", LightTier.Normal => "普通光", LightTier.Weak => "弱光", _ => "背光" };
+        _state.Text = shown.Wilted ? "打蔫" : tier switch { LightTier.Strong => "强光", LightTier.Normal => "普通光", LightTier.Weak => "弱光", _ => "暗处" };
         if (shown.Wilted) _state.AddThemeColorOverride("font_color", ChamberStyle.Warn);
         _note.Text = shown.Wilted ? "生机减半　停止生长" : "";
         // 三色堇母体: its form and what the form does (蔫时借光、挡雾失效，也不轮换).
@@ -179,14 +179,13 @@ public partial class PlantCard : PanelContainer
     {
         var def = game.Campaign.Get(p.Species);
         var parts = new System.Collections.Generic.List<string>();
-        if (game.Rules.MaxRootAge > 0) parts.Add($"根龄 {p.RootAge}");
         if (game.FormOf(anchor) is { } form && game.Slots[anchor] == p)
         {
             // The turning progress is shown on the flower itself, never as a readout here (监控画面 1.14).
             if (game.BorrowSource(anchor) >= 0) parts.Add("借光中");
             if (game.ShieldActive(anchor)) parts.Add("挡雾中");
         }
-        if (def.Trait(TraitTypes.StoreLight) is { } store) parts.Add($"储光 {p.Charge:0} / {store["capacity", 60]:0}{(game.IsGlowing(anchor) ? "　放光中" : "")}");
+        if (def.Trait(TraitTypes.StoreLight) is { } store) parts.Add($"存光 {p.Charge:0} / {store["capacity", 60]:0}{(game.IsGlowing(anchor) ? "　放光中" : "")}");
         if (def.Has(TraitTypes.Jointing)) parts.Add($"{p.Nodes} 节");
         if (def.Has(TraitTypes.Climb)) parts.Add($"爬 {p.Nodes} / {game.VineCap(anchor)} 节");
         if (def.Trait(TraitTypes.Buds) is { } buds) parts.Add($"花苞 {p.Buds} / {buds["maxBuds", 3]:0}");
@@ -196,6 +195,6 @@ public partial class PlantCard : PanelContainer
     private static string RemainsNote(LevelSimulation game, LevelRemains remains)
     {
         int left = remains.Day + game.Rules.RemainsDays - game.Level.Number;
-        return $"不能播种　铲掉后变回空坑\n{left} 天后自然消散";
+        return $"不能播种\n{left} 天后消散";
     }
 }

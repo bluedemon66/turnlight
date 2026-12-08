@@ -29,13 +29,13 @@
     {
       "id": "A1",
       "highlight": [ "seeds", "vitality" ],
-      "text": "今天的目标：生机到 30。植物长得越大，生机越高。\n点种子，把它拿起来。",
+      "text": "今天生机要到 30。\n点种子，把它拿起来。",
       "advance": "sowing"
     },
     {
       "id": "A3",
       "highlight": [ "litEmpty" ],
-      "text": "种在有光的格子里，两颗都种下。\n第一颗落地，时间就开始走。",
+      "text": "种在亮着的格子里，两颗都种下。",
       "advance": "planted",
       "count": 2,
       "autoSeconds": 10
@@ -46,14 +46,14 @@
       "stage": 2,
       "highlight": [ "plant", "vitality" ],
       "pause": true,
-      "text": "它长了一截，生机跟着涨了。\n头顶的条满一次就长一截，照着光才会长。",
+      "text": "它长了一截，生机跟着涨了。\n照着光，头顶的条才会涨。",
       "advance": "click"
     },
     {
       "id": "B1",
       "highlight": [ "beam" ],
       "pause": true,
-      "text": "灯归你管。按 W A S D，把光往旁边挪一格。",
+      "text": "按 W A S D，把光往旁边挪一格。",
       "advance": "lamp",
       "keys": [ "W", "A", "S", "D" ]
     },
@@ -69,7 +69,7 @@
       "id": "B3",
       "highlight": [ "plant" ],
       "pause": true,
-      "text": "它照不到光，头顶的条从右边暗下来了。\n暗久了会蔫，再久会死。把光挪回来。",
+      "text": "它照不到光了。暗久了会蔫，再久会死。\n把光挪回来。",
       "advance": "lit",
       "keys": [ "W", "A", "S", "D", "Q", "E" ]
     },
@@ -77,7 +77,7 @@
       "id": "BQ",
       "highlight": [ "beam" ],
       "pause": true,
-      "text": "光斑是椭圆的。按 Q 或 E，转一下它的朝向。",
+      "text": "按 Q 或 E，把光转个方向。",
       "advance": "turn",
       "keys": [ "Q", "E" ]
     },
@@ -97,7 +97,7 @@
       "pause": true,
       "resetSpeed": true,
       "openCard": true,
-      "text": "长成母体了。它会青、黄、绿轮着换颜色，\n绿色时收割，种子最多。\n这次先不等，点「收割」。",
+      "text": "长成母体了。绿色时收割，种子最多。\n这次先点「收割」。",
       "advance": "harvested"
     },
     {
@@ -105,13 +105,13 @@
       "when": "delay",
       "delay": 0.9,
       "highlight": [ "seeds", "litEmpty" ],
-      "text": "种子到手了。发的种子就这么几颗，往后要靠自己收。\n把它种下去。",
+      "text": "把收来的种子种下去。",
       "advance": "sownOwn"
     },
     {
       "id": "C4",
       "highlight": [ "tasks" ],
-      "text": "引导到这里。右上角那两条任务可做可不做，做到了多给奖励点。\n滚轮拉近拉远，按住左键拖动可以转镜头。",
+      "text": "右上角这两条，做到了多给奖励点。\n滚轮拉近拉远，按住左键拖动转镜头。",
       "advance": "click"
     }
   ],
@@ -119,27 +119,27 @@
   "hintSeconds": 5,
   "hints": [
     { "id": "seedsLeft", "when": { "type": "result", "day": 1, "seedsLeft": true }, "text": "没种下去的种子会折成奖励点。" },
-    { "id": "day2", "when": { "type": "dayStart", "day": 2 }, "text": "今天的田和昨天一样大，目标高了不少。一盏灯照不过来，想好先照谁。" },
-    { "id": "died", "when": { "type": "event", "kind": "Died", "toDay": 6 }, "text": "它死了，留下的残骸占着格子。用铲子清掉要 1 个奖励点。" },
+    { "id": "day2", "when": { "type": "dayStart", "day": 2 }, "text": "一盏灯照不过来，想好先照谁。" },
+    { "id": "died", "when": { "type": "event", "kind": "Died", "toDay": 6 }, "text": "死去的植株会留下残骸，占着格子。铲子能清掉。" },
     { "id": "shop", "when": { "type": "shop" }, "text": "奖励点在这里换种子。" },
-    { "id": "lampOffer", "when": { "type": "lampOffer" }, "text": "商店里多了一盏副光。买了以后点下面的「主光」「副光 1」，切换要动哪盏灯。" },
+    { "id": "lampOffer", "when": { "type": "lampOffer" }, "text": "商店里多了一盏副光。买下后，点「主光」「副光 1」切换要动的灯。" },
     { "id": "green", "when": { "type": "event", "kind": "FormTurned", "value": 2, "fromDay": 2 }, "text": "有一株母体转成了绿形。这时收割，种子最多。" },
-    { "id": "fog", "when": { "type": "event", "kind": "FogWarning" }, "text": "通风口要放雾了。雾里的光会降两档，雾散之前把要紧的植物照住。" },
+    { "id": "fog", "when": { "type": "event", "kind": "FogWarning" }, "text": "通风口要放雾了。雾里的光会弱两档。" },
     { "id": "yellow", "when": { "type": "event", "kind": "FormTurned", "value": 1, "fromDay": 3 }, "text": "黄形能挡雾：它和上下左右四格不受迷雾影响。" },
     { "id": "fern", "when": { "type": "event", "kind": "StageUp", "species": "fern", "value": 2 }, "text": "折光蕨长好了。点它选一个方向，照到它的光会顺着那个方向传出去。" },
-    { "id": "day5", "when": { "type": "dayStart", "day": 5 }, "text": "窜天竹只管往上长。今天结束前长到 4 节。" },
-    { "id": "mutant", "when": { "type": "event", "kind": "MutantSeedMade" }, "text": "年头最久的那株三色堇结出了一颗不一样的种子。明天种下它。" },
-    { "id": "sunPlanted", "when": { "type": "event", "kind": "Planted", "species": "sun", "day": 6 }, "text": "光源母体种下了。它死了，这一天就失败。" },
+    { "id": "day5", "when": { "type": "dayStart", "day": 5 }, "text": "今天结束前，让窜天竹长到 4 节。" },
+    { "id": "mutant", "when": { "type": "event", "kind": "MutantSeedMade" }, "text": "一株三色堇结出了一颗没见过的种子。" },
+    { "id": "sunPlanted", "when": { "type": "event", "kind": "Planted", "species": "sun", "day": 6 }, "text": "光源母体不能死。" },
     { "id": "sun", "when": { "type": "event", "kind": "StageUp", "species": "sun", "value": 3 }, "text": "光源母体长成了，它会结花苞。" },
-    { "id": "bud", "when": { "type": "event", "kind": "BudMade" }, "text": "光源母体结了花苞。点它，再点「送出花苞」，然后点一株植物，能救它一次。" },
+    { "id": "bud", "when": { "type": "event", "kind": "BudMade" }, "text": "光源母体结了花苞。点它，点「送出花苞」，再点一株植物。" },
     { "id": "stuck", "when": { "type": "turningDone" }, "text": "灯不听使唤了。能动的只剩田里的东西。" },
-    { "id": "move", "when": { "type": "moveTool" }, "text": "铲子没了，换成搬家：先点要搬的，再点空格；点另一株就是两株对调。当天越搬越贵。" },
-    { "id": "day8", "when": { "type": "dayStart", "day": 8 }, "text": "标了金线的那一格留给窜天竹。它要长到 6 节，才够得着头顶那块玻璃。" },
-    { "id": "bambooDark", "when": { "type": "bambooDark" }, "text": "竹子在暗处不长。给它一个花苞，它就拔一节。" },
-    { "id": "pane", "when": { "type": "event", "kind": "PaneBroken" }, "text": "玻璃破了，外面的光落进来一格。它不归你管，雾也挡不住它。" },
+    { "id": "move", "when": { "type": "moveTool" }, "text": "先点要搬的，再点空格。点另一株，两株对调。" },
+    { "id": "day8", "when": { "type": "dayStart", "day": 8 }, "text": "金线框住的那一格留给窜天竹。长到 6 节，就能顶到玻璃。" },
+    { "id": "bambooDark", "when": { "type": "bambooDark" }, "text": "窜天竹在暗处不长。送它一个花苞，它就拔一节。" },
+    { "id": "pane", "when": { "type": "event", "kind": "PaneBroken" }, "text": "玻璃破了，外面的光照进来一格。雾挡不住它。" },
     { "id": "lanternSeed", "when": { "type": "event", "kind": "BudsBecameSeeds", "day": 8 }, "text": "阳光花的花苞结成了一颗灯笼草种子。" },
-    { "id": "lantern", "when": { "type": "event", "kind": "Planted", "species": "lantern" }, "text": "灯笼草种在暗处也行。用花苞把它养大、点亮，它会照亮自己和上下左右四格。" },
+    { "id": "lantern", "when": { "type": "event", "kind": "Planted", "species": "lantern" }, "text": "灯笼草能种在暗处。送它花苞，它会长大、亮起来。" },
     { "id": "unblock", "repeat": true, "seconds": 7, "when": { "type": "event", "kind": "Unblocked" }, "text": "田种满了，标记格也被占着。{格子} 的 {植物} 被清走了，把标记格上的搬过去。" },
-    { "id": "day12", "when": { "type": "dayStart", "day": 12 }, "text": "最后一颗种子是菩提藤。把它种在竹柱脚下，让它爬上去。" }
+    { "id": "day12", "when": { "type": "dayStart", "day": 12 }, "text": "把菩提藤种在竹柱脚下。" }
   ]
 }

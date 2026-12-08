@@ -232,7 +232,7 @@ public partial class PauseMenu : Control
         Item(column, "Restart", "重开这一天", () => RestartPressed?.Invoke());
         Item(column, "Settings", "设置", () => SettingsPressed?.Invoke());
         Item(column, "ToTitle", "回到标题", () => TitlePressed?.Invoke());
-        _back = ChamberStyle.Text("Back", "回到标题后，「继续」从这一天开局。", ChamberStyle.SmallSize, ChamberStyle.Muted);
+        _back = ChamberStyle.Text("Back", "回到标题后，「继续」从这一天开始。", ChamberStyle.SmallSize, ChamberStyle.Muted);
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 2) });
         column.AddChild(_back);
     }
@@ -317,10 +317,6 @@ public partial class SettingsPanel : Control
         Switch("首次提示", () => _settings.Hints, v => _settings.Hints = v);
         Switch("图鉴自动弹出", () => _settings.CodexPopup, v => _settings.CodexPopup = v);
 
-        var note = ChamberStyle.Text("Note", "画质「自动」：帧率一直偏低时自己降一档。\n新手引导只在第 1 天出现；已经看过的不会再出。", ChamberStyle.SmallSize, ChamberStyle.Muted);
-        note.AddThemeConstantOverride("line_spacing", ChamberStyle.LineSpacing);
-        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 2) });
-        column.AddChild(note);
         var back = ChamberStyle.Button("Back", "返回", ChamberStyle.BodySize, primary: true);
         back.CustomMinimumSize = new Vector2(140, ChamberStyle.BarHeight);
         back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
