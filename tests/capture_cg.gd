@@ -69,14 +69,19 @@ func _cg1() -> void:
 	await _wait(0.3)
 	var hint := cut.find_child("SkipHint", true, false) as Label
 	_check(hint.visible and game.call("CutscenePlayingForTest"), "CG1 按一次：出「%s」、没跳过" % hint.text)
-	await _shot("cg1-c-再按一次跳过")
+	await _shot("cg1-c-长按E跳过")
 	await _wait(2.4)
 	_check(not hint.visible and game.call("CutscenePlayingForTest"), "CG1 提示约 2 秒后消失、仍在播")
+	# 12-09（Xingtong 8）：连按不跳过，按住 E 约 1 秒才跳过；按住不到 1 秒松开不跳过。
 	await _press()
 	await _wait(0.3)
 	await _press()
 	await _wait(0.2)
-	_check(not game.call("CutscenePlayingForTest") and not cut.get_node("Root").visible, "CG1 两次按键跳过")
+	_check(game.call("CutscenePlayingForTest"), "CG1 连按两次不跳过")
+	await _hold_e(0.5)
+	_check(game.call("CutscenePlayingForTest"), "CG1 按住 E 半秒松开不跳过")
+	await _hold_e(1.3)
+	_check(not game.call("CutscenePlayingForTest") and not cut.get_node("Root").visible, "CG1 按住 E 约 1 秒跳过")
 	await _wait(1.5)
 	_check(_score_db() > -1, "CG1 播完配乐总线回来（Score %.1f dB）" % _score_db())
 	_check(hud.get_node("Opening").visible, "CG1 播完开局那行字出来（%s）" % hud.get_node("Opening").text)
@@ -198,11 +203,8 @@ func _cg4() -> void:
 	print("CG: 播 CG4 时帧率 平均 %.1f 最低 %.1f" % [during.x, during.y])
 	var peak := await _peak(1.5)
 	print("CG: CG4 Music 总线峰值 %.1f dB" % peak)
-	await _press()
-	await _wait(0.4)
-	await _press()
-	await _wait(0.3)
-	_check(not game.call("CutscenePlayingForTest"), "CG4 两次按键跳过")
+	await _hold_e(1.3)
+	_check(not game.call("CutscenePlayingForTest"), "CG4 按住 E 跳过")
 	await _wait(0.5)
 	_check("灯不在原来的位置了" in String(game.call("StoryCaptionForTest")), "CG4 之后第一屏字照常出")
 	await _shot("cg4-c-跳过后第一屏字")
@@ -252,6 +254,18 @@ func _press() -> void:
 	down.pressed = true
 	Input.parse_input_event(down)
 	await process_frame
+	var up := down.duplicate()
+	up.pressed = false
+	Input.parse_input_event(up)
+	await process_frame
+
+func _hold_e(seconds: float) -> void:
+	var down := InputEventKey.new()
+	down.keycode = KEY_E
+	down.physical_keycode = KEY_E
+	down.pressed = true
+	Input.parse_input_event(down)
+	await _wait(seconds)
 	var up := down.duplicate()
 	up.pressed = false
 	Input.parse_input_event(up)
