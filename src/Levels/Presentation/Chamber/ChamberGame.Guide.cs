@@ -266,6 +266,12 @@ public partial class ChamberGame
         _asking = false;
         _tutorialLayer.Dismiss();
         _progress.Mark("tutorial");
+        // 12-09 策划案：走完（或跳过）引导就在设置里把「新手引导」关掉，玩家在设置里再打开就能重新进入，不是让它再也找不到。
+        if (_settings.Tutorial)
+        {
+            _settings.Tutorial = false;
+            if (_keepFiles) SaveFiles.Write(SaveFiles.SettingsPath, _settings);
+        }
     }
 
     /// <summary>设置里「重新打开引导」的替身（调试键 tutorial.json restartKey）：回到第 1 天，重新问一遍。</summary>

@@ -271,6 +271,8 @@ public partial class SettingsPanel : Control
 {
     public event Action? BackPressed;
     public event Action<GameSettings>? Changed;
+    /// <summary>12-09: 新手引导 switched from 关 to 开 — the game brings the tutorial back (day 1 asks again).</summary>
+    public event Action? TutorialEnabled;
 
     private GameSettings _settings = new();
     private readonly PanelContainer _panel;
@@ -313,7 +315,12 @@ public partial class SettingsPanel : Control
         Choice("画面方案", new[] { ("default", "默认"), ("dawn", "温室清晨") },
             () => _settings.Look is { Length: > 0 } look ? look : ChamberLook.Key(ChamberLook.Current), v => _settings.Look = v);
         Choice("画面", new[] { ("full", "全屏"), ("window", "窗口") }, () => _settings.Fullscreen ? "full" : "window", v => _settings.Fullscreen = v == "full");
-        Switch("新手引导", () => _settings.Tutorial, v => _settings.Tutorial = v);
+        Switch("新手引导", () => _settings.Tutorial, v =>
+        {
+            bool was = _settings.Tutorial;
+            _settings.Tutorial = v;
+            if (v && !was) TutorialEnabled?.Invoke();
+        });
         Switch("首次提示", () => _settings.Hints, v => _settings.Hints = v);
         Switch("图鉴自动弹出", () => _settings.CodexPopup, v => _settings.CodexPopup = v);
 

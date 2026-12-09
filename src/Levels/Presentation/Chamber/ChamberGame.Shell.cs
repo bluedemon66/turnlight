@@ -138,6 +138,21 @@ public partial class ChamberGame
         _sound.Play(Sfx.F1);   // 最终版: a key, not a page (F2 is opening the settings)
     }
 
+    /// <summary>
+    /// 12-09: 设置里「新手引导」从关切到开。引导走完或跳过时设置会自己关掉它（EndTutorial），玩家在这里再打开就能重新进入：
+    /// 只忘掉「已完成」，不动当前这一局（不跳天、不碰存档）；下一次进第 1 天（新开一局、从标题「开始」）时再问一遍。
+    /// </summary>
+    private void TutorialSwitchedOn() => _progress.Forget("tutorial");
+
+    public bool TutorialSettingForTest() => _settings.Tutorial;
+    /// <summary>Tests: the 新手引导 row of the settings, switched.</summary>
+    public void SwitchTutorialSettingForTest(bool on)
+    {
+        bool was = _settings.Tutorial;
+        _settings.Tutorial = on;
+        if (on && !was) TutorialSwitchedOn();
+    }
+
     private void OpenSettings()
     {
         _settingsPanel.Open(_settings);
@@ -173,6 +188,7 @@ public partial class ChamberGame
         _settingsPanel = new SettingsPanel();
         root.AddChild(_settingsPanel);
         _settingsPanel.Changed += SettingsChanged;
+        _settingsPanel.TutorialEnabled += TutorialSwitchedOn;
         _settingsPanel.BackPressed += () => { _settingsPanel.Visible = false; _sound.Play(Sfx.F3); };
 
         _shellCover = new ColorRect { Name = "Cover", Color = Colors.Black with { A = 0 }, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
