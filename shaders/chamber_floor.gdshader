@@ -77,6 +77,84 @@ uniform float soil_extent = 2.5;
 
 int oct_mist() { return detail >= 2 ? 4 : 2; }
 
+// ---- 12-09 钢笔素描 (interface.sketchFloor; ChamberLook.SketchOn) ---------------------------------------
+// 0 = the floor as it was. 1: the stone is paper, shaded with ink: hatching and cross-hatching drawn from the light that
+// reaches it (the brightest light leaves the paper blank, the dark gets dense cross-hatching), pen lines along the pit
+// edges and the joints, short dashes and dots on the soil. Every line lies on the floor (world x, z), so it holds still
+// when the camera turns or zooms; where the strokes get closer than a few pixels they merge into their average tone.
+uniform float sketch = 0.0;
+uniform vec3 paper_color : source_color = vec3(0.43, 0.45, 0.5);
+uniform vec3 ink_color : source_color = vec3(0.02, 0.028, 0.06);
+uniform vec3 far_paper : source_color = vec3(0.05, 0.055, 0.07);
+uniform float pit_inset = 0.09;
+
+// One family of parallel pen strokes at angle ang (radians, on the floor), spacing world units apart. density: the share
+// of strokes drawn (0..1; a stroke appears where the tone asks for it, so the strokes thin out toward the light one by
+// one); weight scales their width. dq = (dq/dx, dq/dy) of the point, for the width of a pixel.
+float strokes(vec2 q, vec4 dq, float ang, float spacing, float density, float weight, float seed, float wob) {
+	if (density <= 0.002) return 0.0;
+	vec2 dir = vec2(cos(ang), sin(ang));
+	vec2 across = vec2(-dir.y, dir.x);
+	float du = length(vec2(dot(dq.xy, across), dot(dq.zw, across))) / spacing;   // stroke periods per pixel
+	float u = dot(q, across) / spacing + wob;
+	float idx = floor(u);
+	float h = hash(vec2(idx, seed));
+	float h2 = hash(vec2(seed + 7.3, idx * 1.37));
+	float on = smoothstep(h - 0.1, h + 0.1, density);
+	// The pen lifts now and then and starts again a little off; each piece is thicker in its middle.
+	float a = dot(q, dir) / spacing * (0.06 + 0.04 * h2) + h * 17.0;
+	float piece = floor(a);
+	float hp = hash(vec2(piece, idx + seed));
+	float gap = step(hp, 0.2);
+	float taper = sin(3.14159 * fract(a));
+	float half_w = (0.06 + 0.05 * h2) * weight * (0.5 + 0.6 * sqrt(taper));
+	float d = abs(fract(u) - 0.5 + (h2 - 0.5) * 0.14 + (hp - 0.5) * 0.06);
+	float line = clamp((half_w - d) / max(du, 1e-4) + 0.5, 0.0, 1.0) * on * (1.0 - gap);
+	// Far away (strokes closer than ~3 px) the strokes become their average tone instead of shimmering.
+	float avg = 2.0 * 0.085 * weight * 0.8 * density * 0.86;
+	return mix(line, avg, smoothstep(0.16, 0.42, du));
+}
+
+// A pen line along an edge at distance d (world units) with half width w (world), at least ~0.6 px wide.
+float pen(float d, float w, float px) {
+	float wp = max(w / px, 0.6);
+	return clamp(wp - abs(d) / px + 0.5, 0.0, 1.0) * min(1.0, w / px * 1.6 + 0.35);
+}
+
+// Soil: rows of short dashes along the furrows and a stipple of dots, by tone, instead of the stone's hatching.
+float soil_marks(vec2 p, vec4 dq, float tone, float wob) {
+	vec2 g = p + grid_size * 0.5;
+	float density = smoothstep(0.92, 0.35, tone);
+	float dots = smoothstep(0.75, 0.15, tone);
+	// dashes
+	float rows = 10.0;
+	float du = length(vec2(dq.y, dq.w)) * rows;
+	float u = g.y * rows + wob * 0.5;
+	float row = floor(u);
+	float hr = hash(vec2(row, 41.0));
+	float a = g.x * 6.0 + hr * 9.0;
+	float da = length(vec2(dq.x, dq.z)) * 6.0;
+	float k = floor(a);
+	float hk = hash(vec2(k, row + 17.0));
+	float len = 0.22 + 0.4 * hash(vec2(row, k + 5.0));
+	float fa = fract(a);
+	float along = clamp((len * 0.5 - abs(fa - 0.5 + (hk - 0.5) * 0.2)) / max(da, 1e-4) + 0.5, 0.0, 1.0);
+	float half_w = (0.07 + 0.05 * hk) * mix(1.5, 1.0, tone);
+	float d = abs(fract(u) - 0.5 + (hr - 0.5) * 0.35 + 0.12 * sin(fa * 3.0 + hk * 6.0));
+	float dash = clamp((half_w - d) / max(du, 1e-4) + 0.5, 0.0, 1.0) * along * smoothstep(hk - 0.1, hk + 0.1, density);
+	dash = mix(dash, 2.0 * 0.095 * mix(1.5, 1.0, tone) * 0.4 * density, smoothstep(0.16, 0.42, max(du, da)));
+	// dots
+	float freq = 26.0;
+	vec2 c = floor(g * freq);
+	float hd = hash(c + 3.3);
+	vec2 o = vec2(hash(c + 9.1), hash(c + 1.7)) * 0.5 + 0.25;
+	float px = max(length(dq.xy), length(dq.zw)) * freq;
+	float r = 0.1 + 0.08 * hd;
+	float dot_ = clamp((r - length(fract(g * freq) - o)) / max(px, 1e-4) + 0.5, 0.0, 1.0) * step(hd, dots * 0.55);
+	dot_ = mix(dot_, 3.14 * r * r * dots * 0.55, smoothstep(0.25, 0.6, px));
+	return max(dash, dot_);
+}
+
 // ---- light ----------------------------------------------------------------------------
 
 float footprint_r(vec2 p) {
@@ -210,6 +288,10 @@ void fragment() {
 		if (wall) albedo *= 0.5 + 0.5 * clamp(1.0 + world_pos.y * 4.0, 0.0, 1.0);   // pit walls darken downward
 		else if (outside < 0.5) albedo *= 0.9;                                      // the narrow rims between pits
 	}
+	// 12-09 钢笔素描: the coordinates the strokes lie on (a pit wall's own: along it and up) and how much of them a pixel
+	// spans, taken here outside any branch.
+	vec2 q = (wall && surface < 0.5) ? vec2(dot(p, vec2(-n.z, n.x)), world_pos.y * 1.6) : p;
+	vec4 dq = vec4(dFdx(q), dFdy(q));
 
 	vec3 to_lamp = normalize(lamp_position - world_pos);
 	float facing = mix(0.35, 1.0, clamp(dot(n, to_lamp), 0.0, 1.0));
@@ -253,10 +335,76 @@ void fragment() {
 	vec3 col = albedo * light;
 	col += select_color * outline * 0.6;
 
+	if (sketch > 0.5) {
+		// 12-09 钢笔素描. The tone is the light that reaches the point (the stone's own marks only a little): the lamp's
+		// pool leaves the paper blank, a weaker light gets a few strokes, the dark dense cross-hatching.
+		float ref = surface > 0.5 ? 0.27 : 0.36;
+		float shade = clamp(dot(albedo, vec3(0.3, 0.59, 0.11)) / ref, 0.25, 1.35);
+		float lit = dot(light, vec3(0.3, 0.59, 0.11)) * mix(1.0, shade, 0.7);
+		float tone = 1.0 - exp(-lit * 1.15);
+		vec3 paper = paper_color * mix(1.0, shade, 0.35);
+		float px = max(length(dq.xy), length(dq.zw));
+		float wob = (vnoise(q * 1.4 + 3.0) - 0.5) * 1.4;   // the hand's slow wander
+		float far_out = smoothstep(grid_size * 0.55, grid_size * 1.45, length(p));
+		float ink = 0.0;
+		if (surface > 0.5) {
+			paper *= vec3(0.8, 0.7, 0.58);   // the soil: a warmer, darker wash, dashes and dots instead of hatching
+			ink = soil_marks(p, dq, tone, wob);
+			vec2 f = fract(p + grid_size * 0.5) - 0.5;
+			float e = 0.5 - pit_inset - max(abs(f.x), abs(f.y));
+			ink = max(ink, pen(e - 0.008 - 0.004 * wob, 0.007, px) * 0.8);   // where the soil meets the wall
+		} else {
+			vec2 id, f; float jw; bool in_field;
+			slab_at(p, grid_size, id, f, jw, in_field);
+			float hs = hash(id + 0.71);
+			float ang;
+			if (wall) ang = 1.571 + (hs - 0.5) * 0.35;
+			else if (in_field) ang = (hs < 0.5 ? 0.785 : -0.785) + (hash(id + 5.1) - 0.5) * 0.4;
+			else {
+				// Out on the plate: one direction, each big slab a little off it (across the low sun at dawn).
+				ang = dawn > 0.0 ? atan(dawn_dir.y, dawn_dir.x) + 0.6 : 0.6;
+				ang += (hs - 0.5) * 0.35;
+			}
+			// Out past the field fewer strokes the farther out, and never more than two layers.
+			float sparse = 1.0 - 0.9 * smoothstep(grid_size * 0.5, grid_size * 1.2, length(p));
+			float deep = in_field || wall ? 1.0 : 0.0;
+			// Drawn tile by tile: a little darker toward a slab's edges, and the cross layers laid in patches.
+			float rim = wall ? 0.0 : smoothstep(0.25, 0.5, max(abs(f.x), abs(f.y)));
+			float t = tone - 0.12 * rim;
+			float blot = smoothstep(-0.45, 0.45, wob + (hs - 0.5));
+			float w = mix(1.15, 0.75, t);
+			float s1 = strokes(q, dq, ang, 0.042, smoothstep(0.84, 0.5, t) * sparse, w, 1.0 + hs * 50.0, wob);
+			float s2 = strokes(q, dq, ang + 1.571 + (hs - 0.5) * 0.4, 0.046, smoothstep(0.6, 0.32, t + 0.1 * blot) * sparse * mix(1.0 - far_out, 1.0, deep), w, 2.0 + hs * 40.0, wob * 0.8);
+			float s3 = strokes(q, dq, ang + 0.785 + (hs - 0.5) * 0.3, 0.04, smoothstep(0.36, 0.14, t + 0.1 * (1.0 - blot)) * deep, w * 0.9, 3.0 + hs * 30.0, -wob);
+			float s4 = strokes(q, dq, ang + 0.05, 0.042, smoothstep(0.2, 0.04, t) * deep, w * 0.85, 4.0 + hs * 20.0, wob + 0.5);
+			ink = (1.0 - (1.0 - s1) * (1.0 - s2) * (1.0 - s3) * (1.0 - s4)) * 0.8;
+			if (!wall) {
+				if (in_field) {
+					// The pit edges, each its own stroke, overshooting the corners a little as drawn by hand.
+					vec2 g = p + grid_size * 0.5;
+					vec2 gf = fract(g) - 0.5;
+					vec2 cid = floor(g);
+					vec2 af = abs(gf);
+					float hw = 0.5 - pit_inset;
+					float os = 0.015 + 0.035 * hash(cid + 2.2);
+					float wv = 0.006 + 0.005 * hash(cid + sign(gf.x) * 0.37);
+					float wh = 0.006 + 0.005 * hash(cid + sign(gf.y) * 0.53 + 9.0);
+					float lv = pen(af.x - hw - 0.005 * wob, wv, px) * step(af.y, hw + os);
+					float lh = pen(af.y - hw + 0.005 * wob, wh, px) * step(af.x, hw + os);
+					ink = max(ink, max(lv, lh) * 0.9);
+				} else {
+					// The joints between the big slabs out on the plate, fainter farther out.
+					float jd = (0.5 - max(abs(f.x), abs(f.y))) * 2.0;
+					ink = max(ink, pen(jd - 0.008 + 0.006 * wob, 0.006, px) * 0.75 * (1.0 - 0.6 * far_out));
+				}
+			}
+		}
+		col = mix(paper, ink_color, clamp(ink, 0.0, 1.0) * 0.92) * light + select_color * outline * 0.6;
+	}
 	// Ink hatching: thin, faint lines only in the darkest stone outside the field, never near light.
 	float lum = dot(col, vec3(0.33));
 	float hatch = smoothstep(11.0, 3.5, dist) * (1.0 - surface) * outside * smoothstep(grid_size * 0.55, grid_size * 0.75, length(p));
-	if (hatch > 0.0 && lum < 0.07) {   // 迭代 4: the noise only where hatching can show (same picture)
+	if (sketch < 0.5 && hatch > 0.0 && lum < 0.07) {   // 迭代 4: the noise only where hatching can show (same picture)
 		float h1 = smoothstep(0.86, 0.98, sin((p.x * 0.8 + p.y) * 22.0 + 2.0 * vnoise(p * 3.0)));
 		float h2 = smoothstep(0.88, 0.98, sin((p.x * 0.8 - p.y) * 22.0 + 2.0 * vnoise(p * 3.0 + 9.0)));
 		col *= 1.0 - hatch * (0.22 * h1 * smoothstep(0.07, 0.03, lum) + 0.18 * h2 * smoothstep(0.04, 0.015, lum));
@@ -294,7 +442,7 @@ void fragment() {
 	float far = smoothstep(grid_size * 0.76, grid_size * 1.8, length(p * vec2(1.0, 1.15)));
 	if (far > 0.0) {   // 迭代 4: no mist noise inside (same picture)
 		float mist = far * (0.35 + 0.65 * fbm_n(p * 0.33 + vec2(TIME * 0.025, -TIME * 0.012), oct_mist()));
-		col = mix(col, mist_color, mist * 0.9);
+		col = mix(col, sketch > 0.5 ? far_paper : mist_color, mist * 0.9);
 	}
 	ALBEDO = col;
 }

@@ -75,7 +75,9 @@ public sealed record InterfaceSettings(
     // 12-08 三段 CG (ChamberGame.Cutscenes.cs): 第 6 天开头、首次破顶后、结局后. false = no CG, as before.
     bool Cutscenes = true,
     // 12-08 过关解锁卡 (ChamberGame.Unlocks.cs; 文字在 data/texts.json 的 unlocks). false = 没有解锁卡，图鉴「新记录」照旧.
-    bool UnlockCards = true)
+    bool UnlockCards = true,
+    // 12-09 钢笔素描（ChamberLook.SketchOn）：地面、土、穹顶画成钢笔素描（default、dawn 两套）。false = 原来的地面和穹顶。
+    bool SketchFloor = true)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).

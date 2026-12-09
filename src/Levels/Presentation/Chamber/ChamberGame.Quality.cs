@@ -29,6 +29,13 @@ public partial class ChamberGame
     /// <summary>Tests and captures (tests/capture_iterate10.gd): default / paper / dawn / feed.</summary>
     public void SetLookForTest(string name) => SetLook(ChamberLook.Parse(name));
 
+    /// <summary>Tests and captures (tests/capture_sketch.gd): 12-09 钢笔素描 on / off, overriding interface.sketchFloor.</summary>
+    public void SetSketchForTest(bool on)
+    {
+        ChamberLook.SketchOverride = on;
+        _view.ApplyLook();
+    }
+
     /// <summary>
     /// interface.qualityAutoLower: while the day runs (no story, no pause), a frame rate under
     /// GraphicsQuality.LowerBelowFps for LowerAfterSeconds in a row drops one step, once per step, never back up.
