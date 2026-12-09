@@ -1166,6 +1166,7 @@ public partial class FieldOverlay : Control
             float flood = FloodLight(slot);
             light = Mathf.Max(light, flood);
             if (sim.Slots[slot] is { Wilted: false }) starve *= 1 - flood;
+            else if (sim.Slots[slot] != null && PretendUpright != null) starve *= 1 - Mathf.Clamp(PretendUpright(slot), 0, 1);   // 12-09: the ending; remains stay as they are
         }
         view.SetLight(light, sim.Light.Sky[slot], starve, fog ? 1 : 0);
     }
@@ -1221,9 +1222,9 @@ public partial class FieldOverlay : Control
             view.SetTurn(nextForm == null ? 0 : (float)sim.TurnProgress(slot), nextForm);
             view.Stretch = 1; view.Nodes = plant.Nodes; view.Buds = plant.Buds;
             view.Fit(_view.CellPixels(slot));
-            view.DarkSeed = plant.Wilted && plant.Stage == GrowthStage.Seed;
+            view.DarkSeed = plant.Wilted && plant.Stage == GrowthStage.Seed && !Upright(slot);
             bool pretendWilted = PretendWilt != null && plant.Stage != GrowthStage.Seed && !plant.Column && PretendWilt(slot) >= .5f;
-            view.Show(pretendWilted ? PlantSprite.Wilted : PictureOf(plant), animate: !fresh);
+            view.Show(pretendWilted ? PlantSprite.Wilted : Upright(slot) ? (int)plant.Stage : PictureOf(plant), animate: !fresh);   // 12-09: the ending stands wilted plants up
             bool lit = sim.TierOf(slot, sim.Light) >= LightTier.Normal;
             Light(sim, view, slot, plant.Column, Giving && !GiftTakes(sim, slot));
             view.Position = _view.Screen(FootCenter(sim, slot, -ChamberView.PitDepth * .55f));
@@ -1281,7 +1282,7 @@ public partial class FieldOverlay : Control
             double per = sim.Campaign.Get(vine.Species).Trait(TraitTypes.Climb)?["growthPerNode", 20] ?? 20;
             float climb = vine.Stage >= GrowthStage.Normal ? vine.Nodes + (float)Math.Clamp(vine.Growth / per, 0, 1) : 0;
             int cap = sim.VineCap(slot);
-            rig.SetVine(view, climb, cap, vine.Wilted, sim.VineReachedLamp && vine.Nodes >= cap, fresh);
+            rig.SetVine(view, climb, cap, vine.Wilted && !Upright(slot), sim.VineReachedLamp && vine.Nodes >= cap, fresh);
         }
         SyncBar(sim, slot, vine, view, false, fresh);
     }
@@ -1307,6 +1308,6 @@ public partial class FieldOverlay : Control
         int paneNodes = pane != null && !sim.IsPaneBroken(pane.Id) ? pane.Nodes : 0;
         bool lastPane = sim.Campaign.Panes.All(p => sim.IsPaneBroken(p.Id));
         rig.Sync(FootCenter(sim, slot, -ChamberView.PitDepth * .55f), plant.Nodes, (float)Math.Clamp(plant.Growth / per, 0, 1),
-            paneNodes, plant.Column, plant.Wilted || (!plant.Column && PretendWilt?.Invoke(slot) >= .5f), lastPane, slot * .731f, fresh);
+            paneNodes, plant.Column, (plant.Wilted && !Upright(slot)) || (!plant.Column && PretendWilt?.Invoke(slot) >= .5f), lastPane, slot * .731f, fresh);
     }
 }

@@ -49,6 +49,8 @@ public partial class ChamberGame
         _endingT = 0;
         _endingLast = -1;
         _overlay.FloodLight = EndingFlood;
+        // 12-09（Xingtong 5）：蔫着的在光到的那一圈直起来（画面；残骸不算），整体暖光随光漫开（EndingAt）。
+        _overlay.PretendUpright = _endingWarmOff ? null : EndingFlood;
         _overlay.HideBars = true;   // no gauges over the plants in the last picture
         PlantFaces.Wide(120);   // the dozing column opens its eyes for all of it
 
@@ -91,6 +93,9 @@ public partial class ChamberGame
         if (_endingT < 0) return;
         _endingT = -1;
         _overlay.FloodLight = null;
+        _overlay.PretendUpright = null;
+        _overlay.Warmth = 0;
+        _view.SetEndingWarmth(0);
         _overlay.HideBars = false;
         _overlay.EndingRig?.EndingLamp(-1, 0);
     }
@@ -125,9 +130,23 @@ public partial class ChamberGame
         _endingLast = _endingT = time;
 
         rig?.EndingLamp(EndingDrop(time), EndingSwing(time));
+        float warmth = _endingWarmOff ? 0 : EndingWarmth(time);
+        _overlay.Warmth = warmth;
+        _view.SetEndingWarmth(warmth);
         if (time < EndSpread) PlantFaces.LookUp(.3f);   // every face follows the lamp
         _view.StoryCamera(EndingCamera(time, rig));
     }
+
+    /// <summary>
+    /// 12-09: the whole picture turns warm as the light spreads from the column (EndSpread on, about as long as the rings
+    /// take to reach the far corner), and stays so through the round and the resting picture.
+    /// </summary>
+    private static float EndingWarmth(float time) => Smooth01((time - EndSpread - .2f) / 3.4f);
+
+    /// <summary>Captures only (tests/capture_1209.gd): the ending as it was before 12-09, without the warm light and the plants standing up.</summary>
+    public void SetEndingWarmOffForTest(bool off) => _endingWarmOff = off;
+    private bool _endingWarmOff;
+    public float EndingWarmthForTest() => _overlay.WarmthForTest();
 
     private float EndingRing(int cell)
     {
