@@ -590,7 +590,10 @@ public partial class FieldOverlay : Control
             _view.SetLightMap(bytes);
         }
         float origin = (n - 1) * .5f;
-        _view.SetSkyLight(sim.Landings.Values.Select(l => new Vector2(l.X - origin, l.Y - origin)).ToList());
+        // 12-09: each pane's sunlight comes down from its own hole (SkyHole) onto its own landing.
+        _view.SetSkyLight(sim.Landings.OrderBy(kv => kv.Key)
+            .Select(kv => (new Vector2(kv.Value.X - origin, kv.Value.Y - origin), SkyHole(sim, kv.Key) is { } h ? new Vector2(h.X - origin, h.Y - origin) : (Vector2?)null))
+            .ToList());
         _view.SetSelectedBeam(sim.Level.LampControl && sim.Auxiliary.Count > 0 ? SelectedLamp : -1);
         var fog = new List<Vector4>();
         foreach (var pressure in sim.Pressures)
@@ -599,6 +602,23 @@ public partial class FieldOverlay : Control
         _view.SetFog(fog);
         _view.SetFogShields(FogShields.Select(c => new Vector2(c % n - origin, c / n - origin)).ToList());
             } finally { PerfProbe.Stop("overlay.SyncLight", __probe); }
+    }
+
+    /// <summary>
+    /// 12-09: the cell under a broken pane's hole (grid x, y). The hole is torn where the bamboo that broke it stands
+    /// (BambooRig.DrawHole: the glass straight above the column's foot), so: that pane's column if it is on the field,
+    /// else the pane's marker, else its own cell. Null for a pane the data does not know, or off a smaller field.
+    /// </summary>
+    public static (int X, int Y)? SkyHole(LevelSimulation sim, int paneId)
+    {
+        int n = sim.GridSize;
+        for (int i = 0; i < sim.SlotCount; i++)
+            if (sim.Slots[i] is { Species: SpeciesIds.Bamboo, Column: true } p && p.Pane == paneId && sim.AnchorOf(i) == i)
+                return (i % n, i / n);
+        var pane = sim.Campaign.Panes.FirstOrDefault(p => p.Id == paneId);
+        if (pane == null) return null;
+        var (x, y) = pane.Marker is [var mx, var my] ? (mx, my) : (pane.X, pane.Y);
+        return x < n && y < n ? (x, y) : null;
     }
 
     /// <summary>Cells the fern light passes, from the cell after the fern to the end of its band.</summary>

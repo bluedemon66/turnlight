@@ -812,26 +812,47 @@ public partial class ChamberView : Node3D
         else _lightMap.Update(image);
     }
 
-    /// <summary>Sunlight through broken panes: a crisp white shaft slanting down onto each landing cell.</summary>
-    public void SetSkyLight(IReadOnlyList<Vector2> landings)
+    /// <summary>
+    /// Sunlight through broken panes: a crisp white shaft slanting down onto each landing cell.
+    /// 12-09（Xingtong 4：新的光不从破损处射入）：each shaft now starts at its own pane's hole — the glass straight above
+    /// the column that broke it (<paramref name="landings"/>' Hole, floor x / z) — and runs to its landing, slanted as
+    /// the two happen to lie; it used to come in from one fixed sun direction (upper left), wherever the hole was.
+    /// A landing without a hole (none given) keeps the old sun direction.
+    /// </summary>
+    public void SetSkyLight(IReadOnlyList<(Vector2 Landing, Vector2? Hole)> landings)
     {
-        if (landings.SequenceEqual(_skyLandings)) return;
+        var key = landings.SelectMany(l => new[] { l.Landing, l.Hole ?? new Vector2(float.NaN, 0) }).ToList();
+        if (key.SequenceEqual(_skyLandings)) return;
         _skyLandings.Clear();
-        _skyLandings.AddRange(landings);
+        _skyLandings.AddRange(key);
         _skyEntries.Clear();
         for (int i = 0; i < landings.Count; i++)
         {
-            var floor = new Vector3(landings[i].X, 0, landings[i].Y);
-            var far = floor + SunDirection * 40 * RoomScale;
-            var entry = DomeEntry(floor, far);
+            var (landing, hole) = landings[i];
+            var floor = new Vector3(landing.X, 0, landing.Y);
+            Vector3 entry;
+            Vector2 tilt;
+            if (hole is { } h)
+            {
+                entry = new Vector3(h.X, 0, h.Y);
+                entry.Y = GlassHeightAt(entry);
+                tilt = (new Vector2(entry.X, entry.Z) - landing) / Mathf.Max(entry.Y, .5f);
+            }
+            else
+            {
+                entry = DomeEntry(floor, floor + SunDirection * 40 * RoomScale);
+                tilt = new Vector2(SunDirection.X, SunDirection.Z) / SunDirection.Y;
+            }
             _skyEntries.Add(entry);
             if (3 + i < MaxShafts)
-                SetShaft(3 + i, new Shaft(landings[i], Vector2.One * .41f, Vector2.Right, 0,
-                    new Vector2(SunDirection.X, SunDirection.Z) / SunDirection.Y, 1, SkyColor * 2.6f));
+                SetShaft(3 + i, new Shaft(landing, Vector2.One * .41f, Vector2.Right, 0, tilt, 1, SkyColor * 2.6f));
         }
         for (int i = 3 + landings.Count; i < MaxShafts; i++) SetShaft(i, null);
         UpdateEntries();
     }
+
+    /// <summary>Tests: where each sunlight shaft starts on the glass (x, y, z), in landing order.</summary>
+    public Vector3[] SkyEntriesForTest() => _skyEntries.ToArray();
 
     /// <summary>迷雾 areas on the floor: x, z of the centre, radius, amount (announced ≈ 0.35, covering 1).</summary>
     public void SetFog(IReadOnlyList<Vector4> areas)
