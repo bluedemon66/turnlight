@@ -137,6 +137,20 @@ public static class ChamberLook
     }
     public static float Sketch => SketchOn ? 1f : 0f;
 
+    // ---- 12-10 贴图地面（interface.photoFloor）----------------------------------------------------------
+    // 落雪 12-10「先把土壤换成这个图片的样子，然后按照这个风格生成混凝土的纹理做地板」。所有画面方案都起作用。
+    private static bool? _photoConfig;
+    /// <summary>Tests and captures (SetPhotoFloorForTest): overrides interface.photoFloor; null = the config.</summary>
+    public static bool? PhotoOverride { get; set; }
+    public static bool PhotoOn
+    {
+        get
+        {
+            _photoConfig ??= LevelDemoConfig.Load().Ui.PhotoFloor;
+            return PhotoOverride ?? _photoConfig.Value;
+        }
+    }
+
     /// <summary>The paper the floor is drawn on (lit by the chamber's light like the stone was): grey-blue sketch paper by default, an old warm sheet at dawn.</summary>
     public static Color SketchPaper => Current == Kind.Dawn ? new Color(.47f, .44f, .39f) : new Color(.41f, .42f, .45f);
     /// <summary>The ink: deep blue-black.</summary>

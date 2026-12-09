@@ -45,6 +45,13 @@ public partial class ChamberGame
         _view.ApplyLook();
     }
 
+    /// <summary>Tests and captures (tests/capture_photo_floor.gd): 12-10 贴图地面 on / off, overriding interface.photoFloor.</summary>
+    public void SetPhotoFloorForTest(bool on)
+    {
+        ChamberLook.PhotoOverride = on;
+        _view.ApplyLook();
+    }
+
     /// <summary>
     /// interface.qualityAutoLower: while the day runs (no story, no pause), a frame rate under
     /// GraphicsQuality.LowerBelowFps for LowerAfterSeconds in a row drops one step, once per step, never back up.

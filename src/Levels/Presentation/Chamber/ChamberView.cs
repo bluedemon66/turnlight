@@ -316,6 +316,12 @@ public partial class ChamberView : Node3D
         _soil = Material("res://shaders/chamber_floor.gdshader");
         _soil.SetShaderParameter("surface", 1f);
         _glass = Material("res://shaders/chamber_glass.gdshader");
+        // 12-10 贴图地面 (interface.photoFloor): the painted soil and concrete; ApplyLook turns them on.
+        foreach (var m in new[] { _stone, _soil })
+        {
+            if (Load("res://art/textures/floor/soil.png") is { } soilTexture) m.SetShaderParameter("soil_photo", soilTexture);
+            if (Load("res://art/textures/floor/concrete.png") is { } concreteTexture) m.SetShaderParameter("concrete_photo", concreteTexture);
+        }
         if (Load("res://art/textures/glass_droplets.png") is { } glassTexture)
             _glass.SetShaderParameter("droplets", glassTexture);
         _beamMaterial = Material("res://shaders/chamber_beam_volume.gdshader");
@@ -569,6 +575,7 @@ public partial class ChamberView : Node3D
             m.SetShaderParameter("ink_color", ChamberLook.SketchInk);
         }
         foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("far_paper", ChamberLook.SketchFar);
+        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("photo", ChamberLook.PhotoOn ? 1f : 0f);   // 12-10 贴图地面
         DawnVeil.Apply(this);   // 12-07: dawn's dark band and outlined top-bar words (nothing for the other looks)
     }
 

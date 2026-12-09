@@ -74,6 +74,17 @@ uniform sampler2D baked_stone : filter_linear_mipmap, repeat_disable;
 uniform sampler2D baked_soil : filter_linear_mipmap, repeat_disable;
 uniform vec2 stone_extent = vec2(10.0);
 uniform float soil_extent = 2.5;
+// 12-10 贴图地面 (interface.photoFloor; ChamberLook.PhotoOn): 0 = the computed stone and soil. 1: the soil is a painted
+// soil texture (art/textures/floor/soil.png, from 落雪's reference) and the floor a concrete painted in the same hand
+// (concrete.png); joints, bevels, the pit lips, light, fog and mist stay as they were. Each cell / slab takes the
+// texture at its own offset so the repeat does not line up.
+uniform float photo = 0.0;
+uniform sampler2D soil_photo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D concrete_photo : source_color, filter_linear_mipmap, repeat_enable;
+uniform float soil_tile = 0.75;       // world units one soil texture covers
+uniform float concrete_tile = 1.5;
+uniform float soil_gain = 1.3;        // the texture's mean brought to the computed soil's
+uniform float concrete_gain = 0.9;
 
 int oct_mist() { return detail >= 2 ? 4 : 2; }
 
@@ -213,7 +224,7 @@ vec4 cells_at(vec2 p, vec4 s) {
 
 // ---- materials ------------------------------------------------------------------------
 
-vec3 stone_at(vec2 p, float lod, bool plate, out float outside) {
+vec3 stone_at(vec2 p, vec4 dp, float lod, bool plate, out float outside) {
 	vec2 id, f; float jw; bool in_field;
 	slab_at(p, grid_size, id, f, jw, in_field);
 	float edge = max(abs(f.x), abs(f.y));
@@ -234,9 +245,11 @@ vec3 stone_at(vec2 p, float lod, bool plate, out float outside) {
 	}
 	vec3 stone = vec3(0.41, 0.42, 0.45) * (0.62 + 0.55 * grain) * (0.88 + 0.24 * rnd);
 	stone = mix(stone, stone * vec3(0.8, 1.02, 0.95), smoothstep(0.55, 0.8, moss));   // a little moss
+	vec3 tex = textureGrad(concrete_photo, p / concrete_tile + vec2(rnd * 5.3, hash(id + 8.1) * 3.7), dp.xy / concrete_tile, dp.zw / concrete_tile).rgb;
+	if (photo > 0.5) stone = tex * concrete_gain * (0.94 + 0.12 * rnd);
 	if (crack_mask > 0.0) {
 		float crack = smoothstep(0.022, 0.0, crack_d) * crack_mask;
-		stone *= 1.0 - 0.55 * crack;
+		stone *= 1.0 - (photo > 0.5 ? 0.3 : 0.55) * crack;
 	}
 	if (!in_field) {
 		float joint = smoothstep(0.5 - 0.022 * jw, 0.5 - 0.004 * jw, edge);
@@ -247,7 +260,7 @@ vec3 stone_at(vec2 p, float lod, bool plate, out float outside) {
 	return stone;
 }
 
-vec3 soil_at(vec2 p, float lod) {
+vec3 soil_at(vec2 p, vec4 dp, float lod) {
 	vec2 g = p + grid_size * 0.5;
 	vec2 id = floor(g);
 	vec2 f = fract(g) - 0.5;
@@ -267,6 +280,8 @@ vec3 soil_at(vec2 p, float lod) {
 	float furrow = sin((f.y + 0.035 * wobble) * 6.2832 * 5.0);
 	dirt *= 0.82 + 0.2 * furrow * lod;
 	dirt *= 0.85;
+	vec3 tex = textureGrad(soil_photo, p / soil_tile + vec2(rnd * 7.3, hash(id + 2.9) * 4.1), dp.xy / soil_tile, dp.zw / soil_tile).rgb;
+	if (photo > 0.5) { dirt = tex * soil_gain; lod = 0.0; }
 	if (lod > 0.0) {   // 迭代 5: the fine grain and pebbles only where they show (same picture)
 		dirt *= 1.0 + 0.3 / 0.85 * vnoise(p * 34.0) * lod;
 		dirt += vec3(0.16, 0.13, 0.1) * smoothstep(0.83, 0.95, vnoise(p * 21.0 + 3.0)) * lod;   // pebbles
@@ -286,10 +301,11 @@ void fragment() {
 	bool wall = abs(n.y) < 0.5;
 	float outside = 0.0;
 	vec3 albedo;
-	if (surface > 0.5) albedo = soil_at(p, lod);
+	vec2 sp = wall ? vec2(dot(p, vec2(-n.z, n.x)), world_pos.y) * 2.0 + p * 0.3 : p;
+	vec4 dp = vec4(dFdx(sp), dFdy(sp));   // 12-10 贴图地面: the textures' footprint, taken outside any branch
+	if (surface > 0.5) albedo = soil_at(p, dp, lod);
 	else {
-		vec2 sp = wall ? vec2(dot(p, vec2(-n.z, n.x)), world_pos.y) * 2.0 + p * 0.3 : p;
-		albedo = stone_at(sp, lod, !wall, outside);
+		albedo = stone_at(sp, dp, lod, !wall, outside);
 		if (wall) albedo *= 0.5 + 0.5 * clamp(1.0 + world_pos.y * 4.0, 0.0, 1.0);   // pit walls darken downward
 		else if (outside < 0.5) albedo *= 0.9;                                      // the narrow rims between pits
 	}
