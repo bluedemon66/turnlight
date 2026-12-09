@@ -384,7 +384,6 @@ public partial class ChamberView : Node3D
         _beamMaterial.SetShaderParameter("dome_radius", RoomRadius);
         _beamMaterial.SetShaderParameter("dome_width", DomeWidth);
         _glass.SetShaderParameter("dome_height", RoomRadius);
-        _glass.SetShaderParameter("strut_half", .05f * RoomScale);   // 12-09 钢笔素描: the ink line runs just outside the strut
         GetNode<MeshInstance3D>("BaseRing").Scale = new Vector3(DomeWidth, .45f, 1) * RoomScale;
         _stone.SetShaderParameter("clip_radius", RoomRadius);
         foreach (var material in new[] { _stone, _soil })
@@ -561,14 +560,6 @@ public partial class ChamberView : Node3D
         foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("dawn", ChamberLook.Sunrise);
         _strutMaterial.SetShaderParameter("base_color", Pick(ChamberLook.Strut));
         if (GetNodeOrNull<MeshInstance3D>("BaseRing")?.MaterialOverride is StandardMaterial3D ring) ring.AlbedoColor = ChamberLook.Ring;
-        // 12-09 钢笔素描 (interface.sketchFloor): the floor, the soil and the dome drawn in pen; 0 leaves them as they were.
-        foreach (var m in new[] { _stone, _soil, _glass, _strutMaterial })
-        {
-            m.SetShaderParameter("sketch", ChamberLook.Sketch);
-            m.SetShaderParameter("paper_color", ChamberLook.SketchPaper);
-            m.SetShaderParameter("ink_color", ChamberLook.SketchInk);
-        }
-        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("far_paper", ChamberLook.SketchFar);
         DawnVeil.Apply(this);   // 12-07: dawn's dark band and outlined top-bar words (nothing for the other looks)
     }
 
@@ -1112,12 +1103,8 @@ public partial class ChamberView : Node3D
             _panelCenters.Add(mid);
             // The panel's centre, for chamber_glow to light the whole panel a beam crosses.
             var code = mid / DomeRadius * .5f + Vector3.One * .5f;
-            // 12-09 钢笔素描: UV2 is the corner's barycentric weight, so chamber_glass can ink the panel's edges.
-            var corners = new[] { new Vector2(1, 0), new Vector2(0, 1), Vector2.Zero };
-            int corner = 0;
             foreach (var v in new[] { a, b, c })
             {
-                st.SetUV2(corners[corner++]);
                 st.SetColor(new Color(code.X, code.Y, code.Z));
                 st.SetNormal(normal);
                 st.SetUV(new Vector2((v - a).Dot(e1), (v - a).Dot(e2)) * .55f);

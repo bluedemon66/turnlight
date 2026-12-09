@@ -170,14 +170,6 @@ public partial class ChamberGame : Node
         Changed();
     }
 
-    /// <summary>Tests only (12-09 素描地板截图): the stored light of a plant (灯笼草 glows with it).</summary>
-    public void SetChargeForTest(int slot, double charge)
-    {
-        var plants = Field<LevelPlant?>("_slots");
-        plants[slot] = plants[slot]! with { Charge = charge };
-        Changed();
-    }
-
     /// <summary>Tests only: make the plant in a slot another species (after SetPlantForTest, which puts the base one).</summary>
     public void SetSpeciesAtForTest(int slot, string species)
     {

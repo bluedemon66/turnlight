@@ -88,9 +88,7 @@
     "taskLine": true,
     "// 难度": "12-08：设置里的「难度」。没照到光时黑暗值累积的系数，普通（默认）darkScaleNormal，难 darkScaleHard（1 = 原来的数值）。只乘累积，消退、生长、目标、迷雾倍率都不动。改了设置当下就生效。测试脚本固定用难。",
     "darkScaleNormal": 0.7,
-    "darkScaleHard": 1,
-    "// 钢笔素描": "12-09：地面、土、穹顶画成钢笔素描（默认、温室清晨两套画面方案）。地砖是纸色打底，墨色排线、交叉排线按受光画明暗，亮处留白、暗处线密；格子边和砖缝是抖动的墨线；种植格的土用短划和点；穹顶骨架描墨线、玻璃上很淡的斜排线；田外越远线越疏。false 回到原来的地面和穹顶。",
-    "sketchFloor": true
+    "darkScaleHard": 1
   },
   "species": "res://data/species.json",
   "days": "res://data/days.json"
