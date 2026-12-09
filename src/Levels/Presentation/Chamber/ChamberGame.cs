@@ -527,14 +527,40 @@ public partial class ChamberGame : Node
             _beamCenter = target;
             _beamAngle = angle;
             _beamPlaced = true;
+            ResetGlide();
         }
         float k = 1 - Mathf.Exp(-16 * delta);
-        _beamCenter = _beamCenter.Lerp(target, k);
-        _beamAngle = Mathf.LerpAngle(_beamAngle, angle, k);
         var (major, minor) = LevelSimulation.BeamAxes(direction, _game.Level.LightRange);
+        var axes = new Vector2((float)major, (float)minor) * scale;
+        if (_showLampOn || _showAim != null)
+        {
+            // 追加版 (第 7 天演出): the show's own lamp, its drift and swing, and its dead keys keep their own easing.
+            _beamCenter = _beamCenter.Lerp(target, k);
+            _beamAngle = Mathf.LerpAngle(_beamAngle, angle, k);
+            _glideLive = false;
+        }
+        else
+        {
+            // 12-09（蛋包饭 11）：the rules' light, glided (ChamberGame.Glide.cs). Coming back from the show's lamp, the gap
+            // between the two springs back as before.
+            if (!_glideLive)
+            {
+                ResetGlide();
+                var start = GlidedAim(0);
+                _nudge = _beamCenter - start.Center;
+                _nudgeAngle = Mathf.AngleDifference(start.Angle, _beamAngle);
+                _glideLive = true;
+            }
+            var glided = GlidedAim(delta);
+            _nudge *= 1 - k;
+            _nudgeAngle *= 1 - k;
+            _beamCenter = glided.Center + _nudge;
+            _beamAngle = glided.Angle + _nudgeAngle;
+            axes = glided.Axes;
+        }
         _view.LampsFixed = !LampLooksFree && !_game.TurningActive;
-        _view.SetAuxiliaryBeams(_game.Auxiliary);
-        _view.SetBeam(_beamCenter, _beamAngle, new Vector2((float)major, (float)minor) * scale);
+        _view.SetAuxiliaryBeams(_glideLive ? GlidedAuxiliary() : _game.Auxiliary);
+        _view.SetBeam(_beamCenter, _beamAngle, axes);
     }
 
     /// <summary>Where the beam of a lamp standing at (x, y) and facing <paramref name="direction"/> falls: its footprint's middle and angle.</summary>
@@ -872,7 +898,9 @@ public partial class ChamberGame : Node
         _sound.Play(Sfx.B3);
         if (_selectedLamp == 0)
         {
-            if (turn != 0) _beamAngle += turn * .16f;
+            // 12-09: over the glide the push goes on its own (_nudge), and springs back the same way as before.
+            if (turn != 0) { if (_glideLive) _nudgeAngle += turn * .16f; else _beamAngle += turn * .16f; }
+            else if (_glideLive) _nudge += new Vector2(x, y).Normalized() * .2f;
             else _beamCenter += new Vector2(x, y).Normalized() * .2f;
         }
         Notify(turn != 0 ? "在边缘处无法旋转" : "灯已到达边缘", Ui.StuckMessageSeconds);
