@@ -979,9 +979,9 @@ public partial class ChamberGame : Node
         }
         if (_game.IsPitEmpty(cell) || (_sowing && onColumn))
         {
+            // 12-09（Dagaz 2 / 蛋包饭 12）：暂停时也能播种（以前这里回「已暂停。点「继续」后可以播种。」）。规则层马上生效，时间不走。
             bool sown = false;
-            if (_paused) Refuse("已暂停。点「继续」后可以播种。");
-            else if (!_sowing) Refuse("先点左下角的种子，再点要播种的空坑。");
+            if (!_sowing) Refuse("先点左下角的种子，再点要播种的空坑。");
             else if (_game.TryPlant(cell, _sowSpecies))
             {
                 sown = true;
@@ -1061,8 +1061,8 @@ public partial class ChamberGame : Node
     private void Shovel(int cell)
     {
         if (_game.Relocating) { Move(cell); return; }
-        if (_paused) Refuse("已暂停。点「继续」后可以用铲子。");
-        else if (_game.IsPitEmpty(cell)) Refuse("这里没有可铲的东西。");
+        // 12-09（Dagaz 2）：暂停时也能铲（以前在这里拦下）。
+        if (_game.IsPitEmpty(cell)) Refuse("这里没有可铲的东西。");
         else if (_game.Slots[_game.AnchorOf(cell)] is { Column: true }) Refuse("竹柱铲不动。");
         else if (_game.TryShovel(cell))
         {
@@ -1074,8 +1074,7 @@ public partial class ChamberGame : Node
 
     private void Harvest(int slot)
     {
-        if (_paused) Refuse("已暂停。点「继续」后可以收割。");
-        else if (_game.TryHarvest(slot)) { }
+        _game.TryHarvest(slot);   // 12-09（Dagaz 2）：暂停时也能收割
         Refresh();
     }
 
@@ -1275,7 +1274,7 @@ public partial class ChamberGame : Node
             ? $"已选  {PlantInfo.Name(_game, _sowSpecies)} ×{_game.SeedCount(_sowSpecies)}"
             : $"{seedName} ×{SowableSeeds}{(kinds.Count > 1 ? " ▴" : "")}";
         _seeds.Icon = PlantCatalog.Get(_overlay.Species ?? PlantInfo.ArtOf(_game, _sowing ? _sowSpecies : kinds.FirstOrDefault() ?? SpeciesIds.Pansy)).Icon;
-        _seeds.Disabled = over || _game.TurningActive || _paused || SowableSeeds == 0;
+        _seeds.Disabled = over || _game.TurningActive || SowableSeeds == 0;   // 12-09: also while paused
         _seeds.Visible = Experiment || SowableSeeds > 0;
         _seeds.AddThemeStyleboxOverride("normal", ChamberStyle.Box(ChamberStyle.Panel, _sowing ? ChamberStyle.Cream : ChamberStyle.Gold, _sowing ? 2 : 1));
         if (_seeds.Disabled) _sowing = _picking = false;
@@ -1298,7 +1297,7 @@ public partial class ChamberGame : Node
         if (offer != null) { _buyLamp.Text = $"副光 {_game.Auxiliary.Count + 1} · {offer.Price} 点"; _buyLamp.Modulate = _game.RewardPoints < offer.Price ? Colors.Gray : Colors.White; }
         _shop.Visible = true;
         _shop.Disabled = over || _paused || _game.TurningActive;
-        if (over || _paused || _sowing) _shopRow.Visible = false;
+        if (over || _paused || _sowing) _shopRow.Visible = false;   // 12-09: the shop stays shut while paused (not asked for)
         if (_shopRow.Visible)
             foreach (var (id, price) in _game.Campaign.Shop)
             {
@@ -1310,7 +1309,7 @@ public partial class ChamberGame : Node
         int toolCost = moving ? _game.RelocateCost : _game.Rules.ShovelCost;
         string tool = moving ? "搬家" : "铲子";
         _shovel.Text = _shoveling ? $"已选  {tool}" : toolCost > 0 ? $"{tool} · {toolCost} 点" : tool;
-        _shovel.Disabled = over || _game.TurningActive || _paused || _game.RewardPoints < toolCost;
+        _shovel.Disabled = over || _game.TurningActive || _game.RewardPoints < toolCost;   // 12-09: also while paused
         _shovel.TooltipText = moving ? (_game.Campaign.Relocation is { Swap: true } ? "搬到空格，或和另一株交换位置" : "搬到空格") : "";
         _shovel.Visible = true;
         _shovel.AddThemeStyleboxOverride("normal", ChamberStyle.Box(ChamberStyle.Panel, _shoveling ? ChamberStyle.Warn : ChamberStyle.Gold, _shoveling ? 2 : 1));
@@ -1328,9 +1327,9 @@ public partial class ChamberGame : Node
         _journalText.Text = JournalText();
         LayoutBar();
 
-        _overlay.Sowing = _sowing && !_paused && !over;
+        _overlay.Sowing = _sowing && !over;
         _overlay.SowSpecies = _sowSpecies;
-        _overlay.Shoveling = _shoveling && !_paused && !over;
+        _overlay.Shoveling = _shoveling && !over;
         _overlay.Moving = moving;
         _overlay.MovingFrom = _movingFrom;
         _overlay.Giving = _givingFrom >= 0 && !over;
@@ -1538,13 +1537,14 @@ public partial class ChamberGame : Node
         if (over || _story.Running) _hint.Text = "";
         else if (_messageTime > 0) _hint.Text = _message;
         else if (_show != ShowPart.None) _hint.Text = _show is ShowPart.Normal or ShowPart.Failing ? LampKeysLine : "";
-        else if (_paused) _hint.Text = "已暂停　点击植株可查看状态";
         else if (_givingFrom >= 0) _hint.Text = "点一株植物，把花苞送给它";
         else if (_shoveling && _game.Relocating) _hint.Text = _movingFrom < 0 ? "点要搬的植株或残骸　右键取消"
             : _game.Campaign.Relocation is { Swap: true } ? "点空格搬过去，或点另一株交换位置　右键取消" : "点一个空格搬过去　右键取消";
         else if (_shoveling) _hint.Text = "点植株或残骸铲除　再点铲子取消";
         else if (_picking) _hint.Text = "选一种种子";
         else if (_sowing) _hint.Text = _game.Campaign.Get(_sowSpecies).OnColumn ? "点竹柱，种在它的根部" : "点空坑播种";
+        // 12-09: paused, the seeds and the shovel still work (their own lines above); with nothing in hand, say what pausing allows.
+        else if (_paused) _hint.Text = "已暂停　可以播种、铲除、收割　空格 继续";
         else if (_game.TurningActive) _hint.Text = "灯无法移动";
         else if (_readyToStart) _hint.Text = _game.Level.LampControl ? "点种子，再点空坑播种" : "点「开始」　灯已经无法移动";
         else _hint.Text = _game.Level.LampControl ? LampKeysLine : "灯无法移动　点阳光花将花苞送给植物";
