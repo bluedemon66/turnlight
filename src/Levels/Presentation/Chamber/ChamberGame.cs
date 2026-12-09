@@ -805,6 +805,7 @@ public partial class ChamberGame : Node
             if (control is Key.Space or Key.Enter or Key.Escape) { _story.Skip(); GetViewport().SetInputAsHandled(); }
             return;
         }
+        if (control == Key.Space && SpacePause()) { GetViewport().SetInputAsHandled(); return; }
         if (_game.Status != LevelRunStatus.Playing || _paused) return;
         if (!GuideAllowsKey(control)) { GetViewport().SetInputAsHandled(); return; }
         if (_game.TurningActive) { StuckOpening(); GetViewport().SetInputAsHandled(); return; }
@@ -836,6 +837,29 @@ public partial class ChamberGame : Node
     }
 
     private static int Held(Key key) => Input.IsPhysicalKeyPressed(key) ? 1 : 0;
+
+    /// <summary>
+    /// 12-09（Dagaz 1）：空格 = 点「暂停」按钮（开始 / 暂停 / 继续）。走到这里时解锁卡、菜单和设置、过场旁白、CG、
+    /// 结算卡都已经先拿走了空格（UnlockKey、ShellKey、_story、CutscenePlayer._Input、Status）。第 7 天起不能暂停：
+    /// 时间在走时只回一句置灰按钮悬停时的那句话；还没开始时不替玩家开始。引导步骤没放行空格时空格什么也不做。
+    /// True = 空格被这里拿走。
+    /// </summary>
+    private bool SpacePause()
+    {
+        if (_game.Status != LevelRunStatus.Playing) return false;
+        if (!GuideAllowsKey(Key.Space)) return true;
+        if (_game.TurningActive) return true;
+        if (!CanPauseLooks)
+        {
+            if (!_readyToStart) Refuse(NoPauseLine);
+            return true;
+        }
+        ToggleClock();
+        return true;
+    }
+
+    /// <summary>Tests only: whether the clock is held by the pause button (not the menu, a story or the tutorial).</summary>
+    public bool PausedForTest() => _paused;
 
     /// <summary>
     /// 迭代 7: the light is at the edge (or cannot turn there). It used to say 「卡住了」, the word of the day-7
@@ -1506,11 +1530,14 @@ public partial class ChamberGame : Node
         _seenHour = hour;
     }
 
+    /// <summary>The standing keys line; 12-09: 「空格 暂停」 only on days that can pause (and the day-7 show's first parts, which still look like them).</summary>
+    private string LampKeysLine => CanPauseLooks ? "WASD 移动光线　Q / E 转向　空格 暂停" : "WASD 移动光线　Q / E 转向";
+
     private void RefreshHint(bool over)
     {
         if (over || _story.Running) _hint.Text = "";
         else if (_messageTime > 0) _hint.Text = _message;
-        else if (_show != ShowPart.None) _hint.Text = _show is ShowPart.Normal or ShowPart.Failing ? "WASD 移动光线　Q / E 转向" : "";
+        else if (_show != ShowPart.None) _hint.Text = _show is ShowPart.Normal or ShowPart.Failing ? LampKeysLine : "";
         else if (_paused) _hint.Text = "已暂停　点击植株可查看状态";
         else if (_givingFrom >= 0) _hint.Text = "点一株植物，把花苞送给它";
         else if (_shoveling && _game.Relocating) _hint.Text = _movingFrom < 0 ? "点要搬的植株或残骸　右键取消"
@@ -1520,7 +1547,7 @@ public partial class ChamberGame : Node
         else if (_sowing) _hint.Text = _game.Campaign.Get(_sowSpecies).OnColumn ? "点竹柱，种在它的根部" : "点空坑播种";
         else if (_game.TurningActive) _hint.Text = "灯无法移动";
         else if (_readyToStart) _hint.Text = _game.Level.LampControl ? "点种子，再点空坑播种" : "点「开始」　灯已经无法移动";
-        else _hint.Text = _game.Level.LampControl ? "WASD 移动光线　Q / E 转向" : "灯无法移动　点阳光花将花苞送给植物";
+        else _hint.Text = _game.Level.LampControl ? LampKeysLine : "灯无法移动　点阳光花将花苞送给植物";
         _frame.HintHalfWidth = ChamberStyle.Serif.GetStringSize(_hint.Text, HorizontalAlignment.Left, -1, ChamberStyle.BodySize).X * .5f;
     }
 
