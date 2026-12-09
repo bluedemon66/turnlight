@@ -290,7 +290,7 @@ public partial class LevelDish : Control
     {
         GrowthStage.Seed => "种子",
         GrowthStage.Seedling => "幼苗",
-        GrowthStage.Normal => "常规",
+        GrowthStage.Normal => "成株",
         GrowthStage.Mother => "母体",
         _ => ""
     };

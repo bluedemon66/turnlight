@@ -1,0 +1,14 @@
+ok   再启动先出标题
+ok   再启动后标题上有「继续　第 2 天」（继续　　第 2 天　标准关）
+guide.json：["codex:camera","codex:growth","codex:harvest","codex:lamp","codex:light","codex:pansy","codex:points","codex:shovel","codex:time","codex:vitality","day:1","day:2","hint:day2","hint:seedsLeft","tutorial"]
+ok   继续进第 2 天开局
+ok   关掉再开，读回的田和第一次存的一样
+第 3 天：状态 Playing，时间 20.1，生机 ?，提示「跳到第 3 天」
+第 5 天：状态 Playing，时间 20.1，生机 ?，提示「迷雾就要从左侧通风口出来了」
+第 6 天：状态 Playing，时间 20.1，生机 ?，提示「迷雾就要从左侧通风口出来了」
+第 7 天：状态 Playing，时间 20.1，生机 ?，转折 
+第 8 天：状态 Playing，时间 20.1，生机 ?，提示「迷雾就要从里侧通风口出来了」
+第 12 天：状态 Playing，时间 20.1，生机 ?，提示「跳到第 12 天」
+菜单开着按 Ctrl+3：菜单 false，第 3 天，表在走 false
+ok   跳天时菜单关掉
+RESULT OK

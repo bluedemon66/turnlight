@@ -27,7 +27,7 @@ public partial class LevelsDemo : Control
     public override void _Ready()
     {
         _config = LevelDemoConfig.Load();
-        _game = new LevelSimulation(_config.Rules, _config.Levels[0], _config.GridSize);
+        _game = new LevelSimulation(_config.Rules, _config.Levels![0], _config.GridSize);
         _dish = GetNode<LevelDish>("Dish");
         _level = GetNode<Label>("Level");
         _timer = GetNode<Label>("Timer");

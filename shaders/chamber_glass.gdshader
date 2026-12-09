@@ -1,30 +1,91 @@
 shader_type spatial;
-// Triangular dome panels: dark glass with condensation. The panel the beam passes
-// through glows around the entry point; the lamp itself stays out of view.
+// Triangular dome panels (12-06 重审, after lookdev/dome): dark frosted glass, a different depth
+// per panel, a little colder and lighter toward the top where the outside shows through, a thin
+// reflection along each panel's edges, frost, and the warm light of the field on the low panels.
+// Where beams pass through is drawn by chamber_glow (an added pass). COLOR codes the panel's centre.
 render_mode blend_mix, cull_disabled, depth_draw_never, unshaded, shadows_disabled;
 
-uniform sampler2D droplets : hint_default_black, filter_linear_mipmap, repeat_enable;
-uniform vec3 glass_color : source_color = vec3(0.12, 0.17, 0.26);
-uniform vec3 droplet_color : source_color = vec3(0.62, 0.7, 0.8);
-uniform float base_alpha = 0.55;
-uniform float droplet_scale = 1.6;
-uniform vec3 beam_color : source_color = vec3(1.0, 0.86, 0.6);
+uniform sampler2D droplets : hint_default_black, filter_linear_mipmap, repeat_enable;   // kept for old scenes, unused
+uniform float dome_height = 7.9;
+uniform vec3 low_color : source_color = vec3(0.035, 0.05, 0.085);
+uniform vec3 high_color : source_color = vec3(0.09, 0.13, 0.2);
+uniform vec3 warm : source_color = vec3(1.0, 0.72, 0.42);
+uniform float warm_amount = 0.6;
 uniform vec3 entry_point = vec3(0.0, 100.0, 0.0);
-uniform float entry_radius = 1.1;
+// 温室清晨 (12-07): the sky outside. 0 = none (every other look). The sun is low in sun_dir (xz, unit): the panels
+// that face it carry its peach near the horizon, the zenith stays a clear morning blue, and the low panels are
+// misted over with the night's condensation, running in streaks.
+uniform float sun_amount = 0.0;
+uniform vec2 sun_dir = vec2(0.8, -0.6);
+uniform vec3 sun_color : source_color = vec3(1.0, 0.7, 0.46);
+uniform vec3 mist_tint : source_color = vec3(0.62, 0.66, 0.7);
+// 最终版 (12-07), dawn only, each its own switch: drops = drops running slowly down the misted glass, each leaving a
+// clear track behind it; glint = the chamber's warm light glancing off the panes that face the right way.
+uniform float drops = 0.0;
+uniform float glint = 0.0;
 
 varying vec3 world_pos;
+varying float panel_rnd;
+varying vec3 to_field;   // view space, from the vertex toward the middle of the field (glint)
+
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	panel_rnd = hash(COLOR.rg * 37.0 + COLOR.b * 11.0);
+	to_field = (VIEW_MATRIX * vec4(vec3(0.0, 1.2, 0.0) - world_pos, 0.0)).xyz;
 }
 
 void fragment() {
+	float h = clamp(world_pos.y / dome_height, 0.0, 1.0);
 	float fresnel = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
-	float drop = texture(droplets, UV * droplet_scale).r;
-	float glow = exp(-pow(distance(world_pos, entry_point) / entry_radius, 2.0));
-	vec3 col = glass_color * (0.7 + 0.9 * fresnel);
-	col += droplet_color * drop * 0.28;
-	col += beam_color * glow * (1.1 + drop * 1.4);
-	ALBEDO = col;
-	ALPHA = clamp(base_alpha + fresnel * 0.25 + drop * 0.3 + glow * 0.35, 0.0, 0.96);
+	vec3 glass = mix(low_color, high_color, pow(h, 0.8)) * (0.75 + 0.5 * panel_rnd);
+	// Blurred shapes of whatever is outside, and frost creeping in from the top.
+	glass += 0.018 * vnoise(vec2(world_pos.x + world_pos.z, world_pos.y) * 0.9);
+	glass += vec3(0.03, 0.035, 0.045) * smoothstep(0.7, 0.92, vnoise(vec2(world_pos.x - world_pos.y * 0.6, world_pos.z) * 3.0 + panel_rnd * 30.0)) * h;
+	glass += vec3(0.03, 0.04, 0.06) * fresnel;
+	// The field's warm light on the low panels.
+	glass += warm * warm_amount * 0.05 * exp(-world_pos.y * 0.5) * (0.6 + 0.4 * panel_rnd);
+	if (sun_amount > 0.0) {
+		vec2 out_dir = normalize(world_pos.xz + vec2(0.0001));
+		float toward = dot(out_dir, sun_dir) * 0.5 + 0.5;
+		// Sunrise: strongest low and toward the sun, a pale wash of it round half the horizon.
+		float low = 1.0 - h;
+		float rise = toward * toward * toward * low * sqrt(low);
+		glass += sun_color * sun_amount * (0.55 * rise + 0.1 * toward * (1.0 - h)) * (0.8 + 0.4 * panel_rnd);
+		// Condensation on the low glass, thinner where the sun has reached it; streaks where drops have run.
+		float across = (world_pos.x + world_pos.z) * 7.0 + panel_rnd * 20.0;
+		float streak = vnoise(vec2(across, world_pos.y * 0.7));
+		float wet = smoothstep(0.55, 0.0, h) * (0.55 + 0.45 * panel_rnd) * (1.0 - 0.5 * rise);
+		float mist = wet * sun_amount * (0.62 - 0.22 * smoothstep(0.55, 0.8, streak));
+		float bead = 0.0;
+		if (drops > 0.0 && wet > 0.05) {
+			// One lane in three carries a drop. It creeps down (a few centimetres a second), wipes the mist behind it
+			// into a clear track that slowly closes again, and catches a point of light at its head.
+			float lane = floor(across * 1.3);
+			float pick = hash(vec2(lane, 3.7));
+			float gone = fract(world_pos.y * 0.3 + TIME * (0.012 + 0.03 * hash(vec2(lane, 9.1))) + pick * 7.0);
+			float off = abs(fract(across * 1.3) - 0.5 + 0.2 * sin(world_pos.y * 11.0 + pick * 40.0));
+			float on_lane = step(0.66, pick) * drops;
+			float track = smoothstep(0.2, 0.08, off) * smoothstep(0.0, 0.03, gone) * (1.0 - smoothstep(0.03, 0.6, gone));
+			mist *= 1.0 - 0.85 * track * on_lane;
+			bead = on_lane * smoothstep(0.2, 0.06, off) * smoothstep(0.012, 0.004, abs(gone - 0.008));
+		}
+		glass = mix(glass, mist_tint * (0.9 + 0.2 * rise), mist);
+		glass += (vec3(0.22, 0.23, 0.25) + 0.3 * sun_color * rise) * bead;
+	}
+	if (glint > 0.0) {
+		// The warm light of the field mirrored in the glass: where a pane's reflection of the eye's ray points back at
+		// the middle of the field it carries a soft warm patch, different on every pane.
+		vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
+		float mirror = max(dot(reflect(-VIEW, n), normalize(to_field)), 0.0);
+		mirror *= mirror; mirror *= mirror;
+		glass += warm * glint * (0.42 * mirror * mirror + 0.1 * mirror) * (0.6 + 0.8 * panel_rnd);
+	}
+	ALBEDO = glass;
+	ALPHA = 0.96;
 }

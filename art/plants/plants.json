@@ -1,72 +1,199 @@
 {
- "alfalfa": {
-  "name": "苜蓿",
-  "cell_px": 474.1,
-  "span": 1
- },
- "pansy_a": {
-  "name": "三色堇·甲",
-  "cell_px": 429,
-  "span": 1
- },
- "pansy_b": {
-  "name": "三色堇·乙",
-  "cell_px": 432.3,
-  "span": 1
- },
- "pansy_c": {
-  "name": "三色堇·丙",
-  "cell_px": 464.2,
-  "span": 1
- },
- "parasite": {
-  "name": "寄生藤",
-  "cell_px": 440,
-  "span": 1
- },
- "lantern": {
-  "name": "灯笼草",
-  "cell_px": 477,
-  "span": 1
- },
- "shade": {
-  "name": "避光草",
-  "cell_px": 514.8,
-  "span": 1
- },
- "rapid": {
-  "name": "速生草",
-  "cell_px": 438.9,
-  "span": 1
- },
- "bamboo": {
-  "name": "窜天竹",
-  "cell_px": 685,
-  "span": 1
- },
- "moss": {
-  "name": "润泽苔",
-  "cell_px": 529.1,
-  "span": 1
- },
- "sunbloom": {
-  "name": "阳光花",
-  "cell_px": 246.5,
-  "span": 2
- },
- "fern": {
-  "name": "折光蕨",
-  "cell_px": 539,
-  "span": 1
- },
- "rootnet": {
-  "name": "光络根",
-  "cell_px": 489.5,
-  "span": 1
- },
- "bodhi": {
-  "name": "菩提藤",
-  "cell_px": 668,
-  "span": 1
- }
+  "alfalfa": {
+    "name": "苜蓿",
+    "cell_px": 474.1,
+    "span": 1,
+    "profile": "alfalfa/profile.json",
+    "icon": "alfalfa/seed_alfalfa.png",
+    "states": {
+      "seed": "alfalfa/alfalfa_0_seed.png",
+      "seedling": "alfalfa/alfalfa_1_seedling.png",
+      "normal": "alfalfa/alfalfa_2_normal.png",
+      "mother": "alfalfa/alfalfa_3_mother.png",
+      "wilted": "alfalfa/alfalfa_4_wilted.png",
+      "remains": "alfalfa/alfalfa_5_remains.png"
+    }
+  },
+  "pansy": {
+    "name": "三色堇",
+    "cell_px": 386.1,
+    "span": 1,
+    "profile": "pansy/profile.json",
+    "icon": "pansy/seed_pansy.png",
+    "states": {
+      "seed": "pansy/pansy_0_seed.png",
+      "seedling": "pansy/pansy_1_seedling.png",
+      "normal": "pansy/pansy_2_normal.png",
+      "mother": "pansy/pansy_3_mother.png",
+      "wilted": "pansy/pansy_4_wilted.png",
+      "remains": "pansy/pansy_5_remains.png"
+    },
+    "forms": {
+      "pansy_3_mother_cyan": "pansy/pansy_3_mother_cyan.png",
+      "pansy_3_mother_yellow": "pansy/pansy_3_mother_yellow.png",
+      "pansy_3_mother_green": "pansy/pansy_3_mother_green.png"
+    },
+    "forms_order": [
+      "cyan",
+      "yellow",
+      "green"
+    ]
+  },
+  "parasite": {
+    "name": "寄生藤",
+    "cell_px": 440,
+    "span": 1,
+    "profile": "parasite/profile.json",
+    "icon": "parasite/seed_parasite.png",
+    "states": {
+      "seed": "parasite/parasite_0_seed.png",
+      "seedling": "parasite/parasite_1_seedling.png",
+      "normal": "parasite/parasite_2_normal.png",
+      "mother": "parasite/parasite_3_mother.png",
+      "wilted": "parasite/parasite_4_wilted.png",
+      "remains": "parasite/parasite_5_remains.png"
+    }
+  },
+  "lantern": {
+    "name": "灯笼草",
+    "cell_px": 477,
+    "span": 1,
+    "profile": "lantern/profile.json",
+    "icon": "lantern/seed_lantern.png",
+    "states": {
+      "seed": "lantern/lantern_0_seed.png",
+      "seedling": "lantern/lantern_1_seedling.png",
+      "normal": "lantern/lantern_2_normal.png",
+      "mother": "lantern/lantern_3_mother.png",
+      "wilted": "lantern/lantern_4_wilted.png",
+      "remains": "lantern/lantern_5_remains.png"
+    }
+  },
+  "shade": {
+    "name": "避光草",
+    "cell_px": 514.8,
+    "span": 1,
+    "profile": "shade/profile.json",
+    "icon": "shade/seed_shade.png",
+    "states": {
+      "seed": "shade/shade_0_seed.png",
+      "seedling": "shade/shade_1_seedling.png",
+      "normal": "shade/shade_2_normal.png",
+      "mother": "shade/shade_3_mother.png",
+      "wilted": "shade/shade_4_wilted.png",
+      "remains": "shade/shade_5_remains.png"
+    }
+  },
+  "rapid": {
+    "name": "速生草",
+    "cell_px": 438.9,
+    "span": 1,
+    "profile": "rapid/profile.json",
+    "icon": "rapid/seed_rapid.png",
+    "states": {
+      "seed": "rapid/rapid_0_seed.png",
+      "seedling": "rapid/rapid_1_seedling.png",
+      "normal": "rapid/rapid_2_normal.png",
+      "mother": "rapid/rapid_3_mother.png",
+      "wilted": "rapid/rapid_4_wilted.png",
+      "remains": "rapid/rapid_5_remains.png"
+    }
+  },
+  "bamboo": {
+    "name": "窜天竹",
+    "cell_px": 685,
+    "span": 1,
+    "profile": "bamboo/profile.json",
+    "icon": "bamboo/seed_bamboo.png",
+    "states": {
+      "seed": "bamboo/bamboo_0_seed.png",
+      "seedling": "bamboo/bamboo_1_seedling.png",
+      "normal": "bamboo/bamboo_2_normal.png",
+      "mother": "bamboo/bamboo_3_mother.png",
+      "wilted": "bamboo/bamboo_4_wilted.png",
+      "remains": "bamboo/bamboo_5_remains.png"
+    }
+  },
+  "moss": {
+    "name": "润泽苔",
+    "cell_px": 529.1,
+    "span": 1,
+    "profile": "moss/profile.json",
+    "icon": "moss/seed_moss.png",
+    "states": {
+      "seed": "moss/moss_0_seed.png",
+      "seedling": "moss/moss_1_seedling.png",
+      "normal": "moss/moss_2_normal.png",
+      "mother": "moss/moss_3_mother.png",
+      "wilted": "moss/moss_4_wilted.png",
+      "remains": "moss/moss_5_remains.png"
+    }
+  },
+  "sunbloom": {
+    "name": "阳光花",
+    "cell_px": 493,
+    "span": 1,
+    "profile": "sunbloom/profile.json",
+    "icon": "sunbloom/seed_sunbloom.png",
+    "states": {
+      "seed": "sunbloom/sunbloom_0_seed_mutant.png",
+      "seedling": "sunbloom/sunbloom_1_seedling.png",
+      "normal": "sunbloom/sunbloom_2_normal.png",
+      "mother": "sunbloom/sunbloom_3_mother.png",
+      "wilted": "sunbloom/sunbloom_4_wilted.png",
+      "remains": "sunbloom/sunbloom_5_remains.png"
+    },
+    "branch": {
+      "states": {
+        "sunbloom_branch_1_sprout": "sunbloom/sunbloom_branch_1_sprout.png",
+        "sunbloom_branch_2_grown": "sunbloom/sunbloom_branch_2_grown.png",
+        "sunbloom_branch_4_wilted": "sunbloom/sunbloom_branch_4_wilted.png",
+        "sunbloom_branch_5_remains": "sunbloom/sunbloom_branch_5_remains.png"
+      },
+      "cell_px": 901.8
+    }
+  },
+  "fern": {
+    "name": "折光蕨",
+    "cell_px": 539,
+    "span": 1,
+    "profile": "fern/profile.json",
+    "icon": "fern/seed_fern.png",
+    "states": {
+      "seed": "fern/fern_0_seed.png",
+      "seedling": "fern/fern_1_seedling.png",
+      "normal": "fern/fern_2_normal.png",
+      "mother": "fern/fern_3_mother.png",
+      "wilted": "fern/fern_4_wilted.png",
+      "remains": "fern/fern_5_remains.png"
+    },
+    "forms": {
+      "fern_3_mother_seeded": "fern/fern_3_mother_seeded.png"
+    }
+  },
+  "bodhi": {
+    "name": "菩提藤",
+    "cell_px": 668,
+    "span": 1,
+    "profile": "bodhi/profile.json",
+    "icon": "bodhi/seed_bodhi.png",
+    "states": {
+      "seed": "bodhi/bodhi_0_seed.png",
+      "seedling": "bodhi/bodhi_1_seedling.png",
+      "normal": "bodhi/bodhi_2_normal.png",
+      "mother": "bodhi/bodhi_3_mother.png",
+      "wilted": "bodhi/bodhi_4_wilted.png",
+      "remains": "bodhi/bodhi_5_remains.png"
+    }
+  },
+  "_parts": {
+    "part_bamboo_base": "parts/part_bamboo_base.png",
+    "part_bamboo_segment": "parts/part_bamboo_segment.png",
+    "part_bamboo_top": "parts/part_bamboo_top.png",
+    "part_bodhi_aerial_root": "parts/part_bodhi_aerial_root.png",
+    "part_bodhi_segment": "parts/part_bodhi_segment.png",
+    "part_bodhi_tip": "parts/part_bodhi_tip.png",
+    "part_sunbloom_bud": "parts/part_sunbloom_bud.png",
+    "part_sunbloom_bud_flying": "parts/part_sunbloom_bud_flying.png"
+  }
 }

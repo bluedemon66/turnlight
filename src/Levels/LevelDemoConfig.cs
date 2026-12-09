@@ -20,7 +20,62 @@ public sealed record InterfaceSettings(
     int[]? ClockMilestoneHours = null,
     string? PlantSpecies = null,
     double RoomLoopDb = -22,
-    double CardHoverGraceSeconds = 0.6)
+    double CardHoverGraceSeconds = 0.6,
+    float LightFeedbackSeconds = .25f,
+    float MediumFeedbackSeconds = .75f,
+    float HeavyFeedbackSeconds = 1.5f,
+    int HeavyFeedbackPerDay = 3,
+    // 12-07 the player's camera: nearest distance as a share of the default (the default is the far end and
+    // shows the whole field), how far it turns sideways / up / down, one wheel notch, and degrees per dragged pixel.
+    float CameraNearZoom = .5f,
+    float CameraYawDegrees = 32,
+    float CameraPitchUpDegrees = 9,
+    float CameraPitchDownDegrees = 7,
+    float CameraWheelStep = .09f,
+    float CameraDragDegreesPerPixel = .18f,
+    // 12-07 阶段切换和开局: the breakthrough's view (lower by this pitch, nearer by this zoom), how much of the monitor
+    // finish goes (0–1), how long the shift after 「现在，轮到你了」 takes; a new day's camera starts at arriveZoom and eases out.
+    float BreakthroughPitchDegrees = -3,
+    float BreakthroughZoom = .95f,
+    float BreakthroughLive = .6f,
+    float PhaseShiftSeconds = 3,
+    float CameraArriveSeconds = 1.4f,
+    float CameraArriveZoom = .9f,
+    // 迭代 2: the picture answering sowing, moving, growing, harvesting and giving a bud (ActionFeedback).
+    bool ActionFeedback = true,
+    // 迭代 3: 窜天竹 / 菩提藤 painted (BambooPaint: grain, veins, brush-weight ink, the broken-glass hole, the vine
+    // creeping over the pane to a lamp just above it, the long bamboo shadow); false: the 12-07 flat drawing.
+    bool BambooPainted = true,
+    // 迭代 3: a soft dark spot on the soil where each plant meets it (FieldOverlay.DrawContacts).
+    bool SoilContact = true,
+    // 迭代 4: picture quality, high / medium / low (GraphicsQuality); high is 迭代 3's picture. With QualityAutoLower the
+    // game drops one step when the frame rate stays low while a day runs.
+    string Quality = "high",
+    bool QualityAutoLower = false,
+    // 迭代 10: 画面方案 (ChamberLook): default / paper / dawn / feed. Default is the picture as it was.
+    string Look = "default",
+    // 迭代 13: the day's optional tasks shown under the goal at the top right while the day is played (TaskLines).
+    bool TaskLine = true,
+    // 12-07 UI 质感 (UiFinish): the finish over buttons and panels — sheen, corner ticks, eased hover and press,
+    // soft shadows. false gives the flat boxes back.
+    bool UiFinish = true,
+    // 最终版 (12-07) 温室清晨, each on its own switch (dawn only): drops running slowly down the misted glass, a warm
+    // glint of the chamber's light on the panes, a leaf drifting down the side now and then (DawnLeaves).
+    bool DawnDrops = true,
+    bool DawnGlint = true,
+    bool DawnLeaves = true,
+    // 追加版 (12-07) 结尾拉灯与环视 (ChamberGame.Ending.cs); false = the earlier, shorter ending.
+    bool EndingPull = true,
+    // 追加版 (12-07) 拟人化 (PlantFaces): from PlantFacesFromDay on the plants have faces; false = none at all.
+    bool PlantFaces = true,
+    int PlantFacesFromDay = 7,
+    // 12-08 难度（设置里「难度」）：没照到光时黑暗值累积的系数。普通（默认）0.7，难 1 = 原来的数值。
+    double DarkScaleNormal = .7,
+    double DarkScaleHard = 1,
+    // 12-08 三段 CG (ChamberGame.Cutscenes.cs): 第 6 天开头、首次破顶后、结局后. false = no CG, as before.
+    bool Cutscenes = true,
+    // 12-08 过关解锁卡 (ChamberGame.Unlocks.cs; 文字在 data/texts.json 的 unlocks). false = 没有解锁卡，图鉴「新记录」照旧.
+    bool UnlockCards = true)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).

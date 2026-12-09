@@ -22,7 +22,9 @@ internal static class StandardLevelChecks
         string Read(string name) => File.ReadAllText(Path.Combine(TestData.Dir, name));
         var file = JsonSerializer.Deserialize<RulesFile>(Read("camera-levels.json"), CampaignData.Options)!;
         var (campaign, days) = CampaignData.Parse(Read("species.json"), Read("days.json"));
-        var standard = days[1] with { Number = 1, Seeds = null, AddedSeeds = days[1].Seeds![SpeciesIds.Base], Rewards = null, ClearField = false };
+        // The 11-26 standard level: one plain species without forms (the old alfalfa) and its target of 105.
+        // Day 2 of the campaign is the pansy version with a target of 100; that one is checked in CampaignChecks.
+        var standard = days[1] with { Number = 1, GridSize = null, Seeds = null, AddedSeeds = days[1].Seeds![SpeciesIds.Pansy], Rewards = null, ClearField = false, TargetVitality = 105 };
         return (file.GridSize, file.Rules, standard, campaign, days);
     }
 

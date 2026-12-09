@@ -2,8 +2,8 @@ extends SceneTree
 
 ## Every day of the campaign in the chamber scene, through the debug jump (跳到第 N 天):
 ## the planning bot (tests/godot/CampaignBot.cs) plays it to a win, then the day is played again
-## doing nothing and must be lost. Day 6's win runs the turning scene, day 9's the first sight of
-## the lamp, day 10's the ending. Set ONE_BEAM_DAYS_CAPTURE to a folder to save PNGs (needs a window).
+## doing nothing and must be lost. Day 6's win shows the experiment log, day 11's the first sight of
+## the lamp, day 12's the ending. Set ONE_BEAM_DAYS_CAPTURE to a folder to save PNGs (needs a window).
 
 var game: Node
 var hud: Control
@@ -27,80 +27,111 @@ func _run() -> void:
 	bot = load("res://tests/godot/CampaignBot.cs").new()
 	root.add_child(bot)
 
-	for day in range(1, 11):
-		game.call("JumpToDayForTest", day)
+	for day in range(1, 13):
+		if day >= 7:
+			bot.call("LoadLateOpening", game, day)
+		else:
+			game.call("JumpToDayForTest", day)
 		await _frames(2)
 		if not _check(game.call("DayForTest") == day, "jumped to day %d" % day):
 			return
+		if day == 7 and not await _finish_turning():
+			return
+		normal_pose = root.get_camera_3d().transform
 		bot.call("Begin")
 		bot.call("Play", game, 40.0 if day < 7 else 10.0)
 		await _wait(0.6)
 		await _capture("d%02d-play.png" % day)
 		bot.call("Play", game, 400.0)
 		await _wait(0.9)
-		if not _check(game.call("StatusForTest") == "Won", "day %d is won by the bot" % day):
+		# 结籽演出（变异种子 3 秒、花苞变种子 1.2 秒）播完才出结算卡。
+		# 迭代 14: real time with a cap, not 400 frames (only ~2.9 s at headless ~140 frames a second, shorter than the 3 s show).
+		var show_started := Time.get_ticks_msec()
+		while game.call("SeedShowRunningForTest") and Time.get_ticks_msec() - show_started < 8000:
+			await process_frame
+		await _frames(2)
+		if not _check(game.call("StatusForTest") == "Won", "day %d is won by the bot (%s)" % [day, (hud.get_node("Score") as Label).text]):
 			return
 		if day == 6:
-			# 转折: no result card; the scene runs and ends on day 7.
-			if not _check(game.call("StoryRunningForTest") and not (hud.get_node("Result") as Control).visible, "day 6 runs the turning scene instead of a result"):
-				return
-			await _capture("d06-turning-1.png")
-			for i in 3:
-				game.call("SkipStoryForTest")
-				await _frames(2)
-			if not _check(game.call("StoryCaptionForTest") == "现在，轮到你了", "the turning scene ends on 「现在，轮到你了」"):
-				return
-			await _capture("d06-turning-2.png")
-			game.call("SkipStoryForTest")
-			await _frames(3)
-			if not _check(game.call("DayForTest") == 7 and game.call("StatusForTest") == "Playing", "and goes on to day 7"):
-				return
-		elif day == 9:
-			if not _check(game.call("StoryRunningForTest"), "the last pane shows the lamp first"):
+			if not _check(game.call("StoryRunningForTest") and game.call("StoryCaptionForTest") == "实验成功。" and not (hud.get_node("Result") as Control).visible, "day 6 ends with the experiment log before its result"):
 				return
 			game.call("SkipStoryForTest")
 			await _frames(2)
-			await _wait(1.6)
+			if not _check(not game.call("StoryRunningForTest") and (hud.get_node("Result") as Control).visible and game.call("ClockTextForTest") == "24:00", "day 6 ends at midnight with its regular result"):
+				return
+			hud.get_node("Result").find_child("Next", true, false).pressed.emit()
+			await _frames(2)
+			if not _check(game.call("DayForTest") == 7, "normal day-six result advances to day seven"):
+				return
+			# 追加版: won day 6 → the whole day-7 show, opening as if it were still the experiment (tests/day7_show.gd plays it through).
+			if not _check(game.call("Day7ShowPartForTest") == "normal" and game.call("Day7MaskedForTest") and game.call("JournalTitleForTest").begins_with("实验日志"), "day seven from day six opens the whole show"):
+				return
+			game.call("SkipDay7ShowForTest")
+			await _frames(2)
+			if not _check(game.call("ClockTextForTest") == "00:00" and not game.call("StoryRunningForTest") and game.call("Day7ShowPartForTest") == "", "the show ends at day seven setup"):
+				return
+			hud.get_node("Restart").pressed.emit()
+			await _frames(3)
+			if not _check(game.call("ClockTextForTest") == "00:00" and not hud.get_node("Speed").disabled, "day-seven retry stays in setup"):
+				return
+		elif day == 11:
+			if not _check(game.call("StoryRunningForTest"), "the last pane shows the lamp first"):
+				return
+			# 迭代 14: the story is a 1 s flash, then 4.5 s looking up. By now 0.9 s (+ the seed-show / pane wait) has gone,
+			# so a blind skip sometimes skipped the look-up itself. Skip only the flash, then watch for the camera going up.
+			if game.call("StoryCaptionForTest") == "":
+				game.call("SkipStoryForTest")
+			await _frames(2)
+			var look_started := Time.get_ticks_msec()
+			while game.call("StoryRunningForTest") and root.get_camera_3d().transform.basis.z.y >= normal_pose.basis.z.y and Time.get_ticks_msec() - look_started < 3000:
+				await process_frame
 			if not _check(root.get_camera_3d().transform.basis.z.y < normal_pose.basis.z.y, "camera looks up at the lamp"):
 				return
-			await _capture("d09-lamp.png")
+			await _wait(0.5)
+			await _capture("d11-lamp.png")
 			game.call("SkipStoryForTest")
 			await _wait(0.3)
 			if not _check(root.get_camera_3d().transform.is_equal_approx(normal_pose), "skipping restores the field camera before the result"):
 				return
-			await _capture("d09-win.png")
-		elif day == 10:
-			for i in 4:
+			await _capture("d11-win.png")
+		elif day == 12:
+			for i in 9:   # 追加版: eight parts (拉灯与环视) and 「这里是一间实验室。」 before the black screen
 				game.call("SkipStoryForTest")
 				await _frames(2)
-			if not _check(root.get_camera_3d().position.y > normal_pose.origin.y and root.get_camera_3d().position.z > normal_pose.origin.z, "ending pulls up and back on skip"):
+			# 追加版: the camera has gone round the field, so "back" is away from the middle, not +z.
+			if not _check(root.get_camera_3d().position.y > normal_pose.origin.y and root.get_camera_3d().position.length() > normal_pose.origin.length(), "ending pulls up and away on skip"):
 				return
-			if not _check(game.call("EndedForTest"), "day 10 ends the game"):
+			if not _check(game.call("EndedForTest"), "day 12 ends the game"):
 				return
-			await _capture("d10-end.png")
+			await _capture("d12-end.png")
 		else:
 			if not _check((hud.get_node("Result") as Control).visible, "day %d shows its result" % day):
 				return
 			await _capture("d%02d-win.png" % day)
 
 		# The same day, doing nothing.
-		if day == 10:
+		if day == 12:
 			continue
 		game.call("JumpToDayForTest", day)
 		await _frames(2)
-		game.call("AdvanceForTest", 130.0)
+		if day == 7 and not await _finish_turning():
+			return
+		game.call("AdvanceForTest", 140.0)   # 迭代 1: day 11 lasts 135 s
 		await _wait(0.9)
 		if not _check(game.call("StatusForTest") == "Lost" and (hud.get_node("Result") as Control).visible, "day %d is lost doing nothing" % day):
 			return
 		await _capture("d%02d-lose.png" % day)
 
 	game.call("JumpToDayForTest", 6)
-	if not _check(root.get_camera_3d().transform.is_equal_approx(normal_pose) and not game.call("EndedForTest") and not game.call("StoryRunningForTest"), "jump resets ending and camera"):
+	normal_pose = root.get_camera_3d().transform
+	if not _check(root.get_camera_3d().transform.basis.z.y > 0 and not game.call("EndedForTest") and not game.call("StoryRunningForTest"), "jump resets ending and camera"):
 		return
 	bot.call("Begin")
 	bot.call("Play", game, 400.0)
 	await _frames(2)
-	if not _check(game.call("StoryRunningForTest"), "second turning scene starts"):
+	game.call("SkipStoryForTest")
+	await _frames(2)
+	if not _check(not game.call("StoryRunningForTest") and game.call("StatusForTest") == "Won" and game.call("DayForTest") == 6, "day six remains on the result until continued"):
 		return
 	game.call("JumpToDayForTest", 3)
 	hud.get_node("Pause").pressed.emit()
@@ -109,6 +140,25 @@ func _run() -> void:
 		return
 	print("PASS campaign days")
 	quit(0)
+
+
+func _finish_turning() -> bool:
+	# 追加版: with the day-7 show on, a jump into day 7 skips its first three parts (no false day, no withering) and
+	# plays from the lamp stopping: 「灯慢慢停住了。」, the light going out ring by ring, the sun flower's four lines.
+	# 迭代 12: wait on real time, not frames.
+	var started := Time.get_ticks_msec()
+	while not game.call("StoryRunningForTest") and Time.get_ticks_msec() - started < 15000:
+		await process_frame
+	if not _check(game.call("Day7ShowPartForTest") == "wake" and not game.call("Day7MaskedForTest"), "a jump into day seven plays no false day"):
+		return false
+	if not _check(game.call("StoryRunningForTest") and game.call("StoryCaptionForTest") == "灯慢慢停住了。", "day seven starts the turning scene with the lamp, not the experiment log"):
+		return false
+	for step in 12:
+		if not game.call("StoryRunningForTest"):
+			break
+		game.call("SkipStoryForTest")
+		await process_frame
+	return _check(game.call("ClockTextForTest") == "00:00" and not game.call("StoryRunningForTest"), "turning ends at day seven setup")
 
 
 func _frames(count: int) -> void:

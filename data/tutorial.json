@@ -1,0 +1,145 @@
+{
+  "// 来源": "落雪/文案定稿_一束光线.md 第二、三节（0.6，2026-12-07；第 6 天的两条提示按星彤的命名改叫光源母体）。改文字只改这里；步骤的条件见下面「字段」。",
+  "// 字段": "steps 按顺序走。when：这一步什么时候出（after 上一步做完就出；delay 再等 delay 秒；stage 等第一株植物长到 stage：2 常规、3 母体）。highlight：高亮什么（vitality 生机、seeds 种子栏、litEmpty 受光的空格、bars 植株头顶的条、plant 记住的那一株、beam 光斑、card 那一株的信息卡、harvest 信息卡上的收割、pause、speed、journalTab、tasks 右上角的任务行），第一个是提示框贴着的对象。pause：时间停住（需要动灯的步骤，按下方向键后时间恢复）。advance：做什么往下走（choice 选一项；click 点任意处；sowing 拿起种子；planted 种下第 count 颗；lamp 光动了一格；turn 光转了一次朝向（Q / E，最终版）；darkness 有植株的黑暗值到 darkness；lit 那一株重新被照到；card 打开那一株的信息卡；speed 倍速调到 speed；harvested 收割；sownOwn 收割后种下一颗）。autoSeconds：到时间自动往下走，timeoutGo 指定跳到哪一步。keys：这一步放行的按键。",
+  "enabled": true,
+  "day": 1,
+  "idleSeconds": 15,
+  "idleText": "还要继续引导吗",
+  "idleContinue": "继续",
+  "idleQuit": "退出引导",
+  "skipText": "跳过引导",
+  "clickText": "点任意处继续",
+  "// 重新打开": "没有设置界面，先留一个键：restartKey（只在调试版有效）回到第 1 天并重新出引导。forceAsk 为真时每次进第 1 天都问。",
+  "restartKey": "F1",
+  "forceAsk": false,
+  "// goalLine": "第 1 天引导过后没过关、重来时顶部留的一行；{target} 是当天的生机目标。",
+  "goalLine": "目标：生机到 {target}",
+  "// 最终版": "12-07：第 1 天在 B3（把光挪回来）之后加 BQ 教 Q / E 转光（椭圆光的朝向），B1 只放行 W A S D，B2 超时跳到 BQ；引导 9 步变 10 步。C4 改成指向右上角的任务行。最后修补：BQ 做完以后引导余下的步骤都不锁 W A S D Q E（代码里，不看 keys）；BQ 那一转让哪株离开了光，就先回到 B3（同一句）指着它，做完接着 B4。第 6 天「它死了，这一天就失败」拆出来，光源母体种下时就出（sunPlanted）。文案定稿 0.8。",
+  "// 迭代 7": "16 步并成 9 步（文案定稿 0.4）：A1 和 A2、A3 和 A4、A5 和 A6、C1 和 C2 合并，B5（信息卡说明）、B6（倍速）删掉；B2 改成不出字的等待（text 为空：不出框、不锁操作，玩家自己看条暗下来）。B4、C3 晚一点出（delay），让玩家先看到光回来、种子飞进种子栏。",
+  "steps": [
+    {
+      "id": "A0",
+      "text": "第一次进实验舱？",
+      "advance": "choice",
+      "choices": [
+        { "text": "带我走一遍流程", "go": "next" },
+        { "text": "直接开始", "go": "quit" }
+      ]
+    },
+    {
+      "id": "A1",
+      "highlight": [ "seeds", "vitality" ],
+      "text": "今天的目标：生机达到 30。植物长得越大，生机越高。\n点击种子，把它拿起来。",
+      "advance": "sowing"
+    },
+    {
+      "id": "A3",
+      "highlight": [ "litEmpty" ],
+      "text": "将两颗种子种在有光的格子里。\n种下第一颗种子后，开始计时。",
+      "advance": "planted",
+      "count": 2,
+      "autoSeconds": 10
+    },
+    {
+      "id": "A6",
+      "when": "stage",
+      "stage": 2,
+      "highlight": [ "plant", "vitality" ],
+      "pause": true,
+      "text": "它长了一截，生机逐渐提高。\n头顶的条满一次就长一截，只有被光照射才会生长。",
+      "advance": "click"
+    },
+    {
+      "id": "B1",
+      "highlight": [ "beam" ],
+      "pause": true,
+      "text": "你可以操控灯。按 W A S D，把光往旁边挪一格。",
+      "advance": "lamp",
+      "keys": [ "W", "A", "S", "D" ]
+    },
+    {
+      "id": "B2",
+      "text": "",
+      "advance": "darkness",
+      "darkness": 14,
+      "autoSeconds": 9,
+      "timeoutGo": "BQ"
+    },
+    {
+      "id": "B3",
+      "highlight": [ "plant" ],
+      "pause": true,
+      "text": "它照不到光，头顶的条从右边开始变暗。\n黑暗积累多了植物会蔫，再多就会死亡。把光挪回来。",
+      "advance": "lit",
+      "keys": [ "W", "A", "S", "D", "Q", "E" ]
+    },
+    {
+      "id": "BQ",
+      "highlight": [ "beam" ],
+      "pause": true,
+      "text": "按 Q 或 E，把光转个方向。",
+      "advance": "turn",
+      "keys": [ "Q", "E" ]
+    },
+    {
+      "id": "B4",
+      "when": "delay",
+      "delay": 0.8,
+      "highlight": [ "plant" ],
+      "text": "点它一下，看看它怎么样了。",
+      "advance": "card"
+    },
+    {
+      "id": "C1",
+      "when": "stage",
+      "stage": 3,
+      "highlight": [ "harvest", "plant" ],
+      "pause": true,
+      "resetSpeed": true,
+      "openCard": true,
+      "text": "长成母体了。它会在青、黄、绿三种形态轮转，\n绿色时收割，种子最多。\n这次先不等，点「收割」。",
+      "advance": "harvested"
+    },
+    {
+      "id": "C3",
+      "when": "delay",
+      "delay": 0.9,
+      "highlight": [ "seeds", "litEmpty" ],
+      "text": "种子到手了。每日发放的种子有限，往后要靠自己收。\n把它种下去。",
+      "advance": "sownOwn"
+    },
+    {
+      "id": "C4",
+      "highlight": [ "tasks" ],
+      "text": "引导到这里。右上角的两条可选做，完成后获得奖励点。\n滚轮调整镜头距离，按住左键拖动可以转镜头。",
+      "advance": "click"
+    }
+  ],
+  "// hints": "第 1 天之后第一次遇到时出的提示：屏幕下方一行，hintSeconds 秒后自己收，每条只出一次（repeat 为真的每次都出）。when.type：dayStart（day）、event（kind 是规则事件名，可加 species、value、day、fromDay）、result（day、won、seedsLeft）、shop 第一次打开商店、lampOffer 买得起副光、moveTool 第一次点搬家、turningDone 第 7 天灯卡住之后、bambooDark 破顶日窜天竹种下后没照到光。{格子} {植物} 由事件填；{sun} 第 1～6 天是「光源母体」，第 7 天起是「阳光花」（12-08）。",
+  "hintSeconds": 5,
+  "hints": [
+    { "id": "seedsLeft", "when": { "type": "result", "day": 1, "seedsLeft": true }, "text": "没种下去的种子会折算为奖励点。" },
+    { "id": "day2", "when": { "type": "dayStart", "day": 2 }, "text": "今天的田和昨天一样大，但目标提高了不少。" },
+    { "id": "died", "when": { "type": "event", "kind": "Died", "toDay": 6 }, "text": "它死了，留下的残骸占着格子。用铲子清理需要消耗奖励点。" },
+    { "id": "shop", "when": { "type": "shop" }, "text": "奖励点在这里兑换种子。" },
+    { "id": "lampOffer", "when": { "type": "lampOffer" }, "text": "商店里增加了一盏副光。购买后点下面的「主光」「副光 1」，切换要操控的灯。" },
+    { "id": "green", "when": { "type": "event", "kind": "FormTurned", "value": 2, "fromDay": 2 }, "text": "有一株母体转成了绿形。这时收割，种子最多。" },
+    { "id": "fog", "when": { "type": "event", "kind": "FogWarning" }, "text": "通风口要放雾了。雾中的光会弱两档。" },
+    { "id": "yellow", "when": { "type": "event", "kind": "FormTurned", "value": 1, "fromDay": 3 }, "text": "黄形能挡雾：它和上下左右四格不受迷雾影响。" },
+    { "id": "fern", "when": { "type": "event", "kind": "StageUp", "species": "fern", "value": 2 }, "text": "折光蕨长好了。点它选一个方向，可将照射它的光传导出去。" },
+    { "id": "day5", "when": { "type": "dayStart", "day": 5 }, "text": "窜天竹只能往上长。今天结束前需长到 4 节。" },
+    { "id": "mutant", "when": { "type": "event", "kind": "MutantSeedMade" }, "text": "年头最久的那株三色堇结出了一颗不一样的种子。明天种下观察观察。" },
+    { "id": "sunPlanted", "when": { "type": "event", "kind": "Planted", "species": "sun", "day": 6 }, "text": "光源母体种下了。死亡会导致实验失败。" },
+    { "id": "sun", "when": { "type": "event", "kind": "StageUp", "species": "sun", "value": 3 }, "text": "{sun}长成后会结出花苞。" },
+    { "id": "bud", "when": { "type": "event", "kind": "BudMade" }, "text": "{sun}结出了花苞。点击它，再点「送出花苞」，然后点一株植物，把花苞送给它。" },
+    { "id": "stuck", "when": { "type": "turningDone" }, "text": "灯无法移动。只能移动田里的植物。" },
+    { "id": "move", "when": { "type": "moveTool" }, "text": "铲子换成了搬家：先点要搬的植物，再点空格完成搬家；点另一株则是对调。搬家会消耗奖励点。" },
+    { "id": "day8", "when": { "type": "dayStart", "day": 8 }, "text": "标了金线的那一格留给窜天竹。它要长到 6 节，才能碰到头顶那块玻璃。" },
+    { "id": "bambooDark", "when": { "type": "bambooDark" }, "text": "窜天竹在暗处无法生长，需要送给它花苞。" },
+    { "id": "pane", "when": { "type": "event", "kind": "PaneBroken" }, "text": "玻璃破了，一束光洒落下来。" },
+    { "id": "lanternSeed", "when": { "type": "event", "kind": "BudsBecameSeeds", "day": 8 }, "text": "阳光花的花苞结成了一颗灯笼草种子。" },
+    { "id": "lantern", "when": { "type": "event", "kind": "Planted", "species": "lantern" }, "text": "灯笼草储存光后，离开强光就会照亮自己和上下左右四格。" },
+    { "id": "unblock", "repeat": true, "seconds": 7, "when": { "type": "event", "kind": "Unblocked" }, "text": "田种满了，标记格也被占着。{格子} 的 {植物} 被清走了，把标记格上的搬过去。" },
+    { "id": "day12", "when": { "type": "dayStart", "day": 12 }, "text": "把菩提藤种在竹柱脚下。" }
+  ]
+}

@@ -1,0 +1,48 @@
+ok   正常启动先出标题
+ok   没有存档：第一个按钮是「开始」（开始）
+ok   按开始进第 1 天
+Choice0 在 [P: (490.0, 315.0), S: (118.0, 36.0)]，可见 true，引导层 [P: (0.0, 0.0), S: (1280.0, 720.0)]
+ok   第一项是「带我走一遍」（带我走一遍）
+引导 A1：今天的目标：生机到 30。植物长得越大，生机越高。点种子，把它拿起来。
+引导 A3：种在有光的格子里，两颗都种下。第一颗落地，时间就开始走。
+ok   两格亮着的空坑
+引导 A6：它长了一截，生机跟着涨了。头顶的条满一次就长一截，照着光才会长。
+引导 B1：灯归你管。按 W A S D，把光往旁边挪一格。
+引导 B3：它照不到光，头顶的条从右边暗下来了。暗久了会蔫，再久会死。把光挪回来。
+引导 B4：点它一下，看看它怎么样了。
+引导 C1：长成母体了。它会青、黄、绿轮着换颜色，绿色时收割，种子最多。这次先不等，点「收割」。
+ok   母体的信息卡上有「收割」
+引导 C3：种子到手了。发的种子就这么几颗，往后要靠自己收。把它种下去。
+引导 C4：引导到这里。今天还有两件可做可不做的事，写在实验日志里。滚轮拉近拉远，按住左键拖动可以转镜头。
+ok   引导走完
+引导走完，第 1 天时间 36.6 秒，生机 ?
+第 1 天结束：Won，生机 ?
+ok   第 1 天过关
+ok   第 2 天开局写进了 user://save.json
+ok   Esc 打开菜单，第 2 天停表
+ok   菜单里点设置
+音量条 3 根
+音量 0 改小后总线 Master -14.0 dB
+音量 0：改成 CodexPopup=true Effects=0.9 Fullscreen=false Hints=true Master=0.2 Music=0.8 Quality=auto Tutorial=true → 改回 CodexPopup=true Effects=0.9 Fullscreen=false Hints=true Master=1.0 Music=0.8 Quality=auto Tutorial=true
+音量 1 改小后总线 Music -14.0 dB
+音量 1：改成 CodexPopup=true Effects=0.9 Fullscreen=false Hints=true Master=1.0 Music=0.2 Quality=auto Tutorial=true → 改回 CodexPopup=true Effects=0.9 Fullscreen=false Hints=true Master=1.0 Music=0.8 Quality=auto Tutorial=true
+音量 2 改小后总线 Effects -14.0 dB
+音量 2：改成 CodexPopup=true Effects=0.2 Fullscreen=false Hints=true Master=1.0 Music=0.8 Quality=auto Tutorial=true → 改回 CodexPopup=true Effects=0.9 Fullscreen=false Hints=true Master=1.0 Music=0.8 Quality=auto Tutorial=true
+Option_low → Option_auto：CodexPopup=true Effects=0.9 Fullscreen=false Hints=true Master=1.0 Music=0.8 Quality=low Tutorial=true
+Option_high → Option_auto：CodexPopup=true Effects=0.9 Fullscreen=false Hints=true Master=1.0 Music=0.8 Quality=high Tutorial=true
+Option_medium → Option_auto：CodexPopup=true Effects=0.9 Fullscreen=false Hints=true Master=1.0 Music=0.8 Quality=medium Tutorial=true
+全屏后窗口模式 3、大小 (1366, 768)
+Option_full → Option_window：CodexPopup=true Effects=0.9 Fullscreen=true Hints=true Master=1.0 Music=0.8 Quality=auto Tutorial=true
+开关 0 关 → 开：CodexPopup=true Effects=0.9 Fullscreen=false Hints=true Master=1.0 Music=0.8 Quality=auto Tutorial=false
+开关 1 关 → 开：CodexPopup=true Effects=0.9 Fullscreen=false Hints=false Master=1.0 Music=0.8 Quality=auto Tutorial=true
+开关 2 关 → 开：CodexPopup=false Effects=0.9 Fullscreen=false Hints=true Master=1.0 Music=0.8 Quality=auto Tutorial=true
+设置文件改前：（没有文件）
+设置文件改回后：CodexPopup=true Effects=0.9 Fullscreen=false Hints=true Master=1.0 Music=0.8 Quality=auto Tutorial=true
+ok   设置每项改回后写盘的值和默认一样
+ok   返回到菜单
+ok   回到标题
+ok   标题上有「继续　第 2 天」（继续　　第 2 天　标准关）
+ok   继续回到第 2 天开局
+ok   继续读回的田和存的一样
+第一次启动走完；关掉游戏
+RESULT OK

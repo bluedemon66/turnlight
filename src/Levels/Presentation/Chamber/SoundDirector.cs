@@ -20,6 +20,15 @@ public enum Sfx
     J1, J2, J3, J4, J5,                  // sun flower: bud, pick, flies, lands, plant leans
     K1, K2, K3, K4,                      // dome: glass highlight, bamboo grows, glass breaks, sunlight
     L1, L2, L3, L4, L5,                  // ending: vine climbs, climbs towards the lamp, wraps it, pulls it, lab room
+    // 最终版 (12-07, 12 天版): events added after 音效案 1.4, each on a file already in audio/sfx (see Aliases).
+    M1, M2, M3, M4, M5,                  // pansy turns form, a task / pact lost, met at the result, seeds of the result show, phase shift
+    // 追加版 (第 7 天演出): no new files either. A dead key, the camera going AUTO, the sun flower waking, one ring of its light.
+    N1, N2, N3, N4,
+    // 追加版 (结尾拉灯与环视): no new files. The vine tightening, one pull (three times), the lamp coming loose,
+    // the lamp settling inside, the light spreading over the field.
+    P1, P2, P3, P4, P5,
+    // 12-08 过关解锁卡出现（UnlockCard）. No new file either.
+    Q1,
 }
 
 /// <summary>
@@ -65,7 +74,33 @@ public partial class SoundDirector : Node
         [Sfx.L2] = (Sfx.L1, 1.1f, 2),
         // The lamp will not move at all (转折, from day 7): the light B3, lower and louder.
         [Sfx.B3h] = (Sfx.B3, .75f, 6),
+        // 最终版 (12-07): the sounds of the 12-day events that came after 音效案 1.4. No new files.
+        [Sfx.M1] = (Sfx.F5, 1.15f, -9),   // 三色堇换型: old petals falling (F5 Falling on tree leaves, unused since the plant lines went)
+        [Sfx.M2] = (Sfx.F4, 1, -10),      // 任务 / 约定丢了: a pencil stroke, very light (F4 Short pencil writing)
+        [Sfx.M3] = (Sfx.J1, 1.25f, -6),   // 任务 / 约定达成, on the result card: a small high bell (J1 Relaxing bell chime)
+        [Sfx.M4] = (Sfx.D5, .85f, -3),    // 结籽演出 (变异种子、花苞变种子): a lower pod pop (D5 Hard pop click)
+        [Sfx.M5] = (Sfx.A3b, .9f, -2),    // 阶段切换演出: one drop in the plant-sized room as the picture comes back (A3b)
+        // 追加版 (第 7 天演出)。N1 is played quieter each time by the show itself (db), down to nothing.
+        [Sfx.N1] = (Sfx.B3, .55f, -9),    // 操作失效: the refused light, much lower and muffled — a dull 「咔」
+        [Sfx.N2] = (Sfx.E1, 1.35f, -14),  // REC → AUTO: the recording's beep, higher and very quiet
+        [Sfx.N3] = (Sfx.J1, .8f, -5),     // 阳光花醒来: the bell, lower and soft
+        [Sfx.N4] = (Sfx.C4, 1.1f, -13),
+        // 追加版 (结尾拉灯与环视)
+        [Sfx.P1] = (Sfx.L3, 1.3f, -5),    // 收紧: the wrap, higher and shorter
+        [Sfx.P2] = (Sfx.L4, 1.2f, -4),    // 拉（三下）: the pull, tauter
+        [Sfx.P3] = (Sfx.D5, .6f, -2),     // 松脱: a low hard pop
+        [Sfx.P4] = (Sfx.B3, .5f, -4),     // 落定: a dull knock as the lamp comes to rest
+        [Sfx.Q1] = (Sfx.J1, 1.1f, -7),    // 过关解锁卡: the bell, a little higher and soft — something new joins (12-08)
+        [Sfx.P5] = (Sfx.J1, .7f, -6),     // 漫开: the bell, low and soft, as the light spreads   // 光一圈圈传开: the recover sound, very quiet, one per ring (the show plays at most six)
     };
+    /// <summary>
+    /// 最终版: at most this many one-shots start within BurstWindow; past it only sounds above operation priority get
+    /// a voice (a swap, a field of pansies turning, seeds and buds at once never stack up into a burst).
+    /// </summary>
+    private const int BurstMax = 4;
+    private const double BurstWindow = .05;
+    private double _burstStart = -1;
+    private int _burstCount;
     private static readonly Sfx[] Ambience = { Sfx.A1, Sfx.A3, Sfx.L5 };   // kept, quieter, while paused
 
     private readonly Dictionary<Sfx, AudioStream?> _sfx = new();
@@ -97,20 +132,22 @@ public partial class SoundDirector : Node
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
+        ChamberAudio.EnsureBuses();   // 迭代 8: music and effects on their own buses (the settings' volumes)
         for (int i = 0; i < Voices; i++)
         {
-            var p = new AudioStreamPlayer { Name = $"Voice{i}" };
+            var p = new AudioStreamPlayer { Name = $"Voice{i}", Bus = ChamberAudio.Effects };
             AddChild(p);
             _voices.Add((p, 0, Sfx.A1));
         }
         foreach (var id in Loops)
         {
-            var p = new AudioStreamPlayer { Name = $"Loop{id}" };
+            var p = new AudioStreamPlayer { Name = $"Loop{id}", Bus = ChamberAudio.Effects };
             AddChild(p);
             _loops[id] = p;
         }
-        _musicA = new AudioStreamPlayer { Name = "MusicA", VolumeDb = -80 };
-        _musicB = new AudioStreamPlayer { Name = "MusicB", VolumeDb = -80 };
+        // 12-08 CG: the music goes through Score (→ Music), so a CG can fade it out without touching the music's own fades.
+        _musicA = new AudioStreamPlayer { Name = "MusicA", VolumeDb = -80, Bus = ChamberAudio.Score };
+        _musicB = new AudioStreamPlayer { Name = "MusicB", VolumeDb = -80, Bus = ChamberAudio.Score };
         AddChild(_musicA);
         AddChild(_musicB);
         _musicA.Finished += () => LoopAgain(_musicA);
@@ -131,7 +168,9 @@ public partial class SoundDirector : Node
     }
 
     /// <summary>The music stage of a level (3.2): days 1-6 stage 1, 7-9 stage 2, 10 on stage 3.</summary>
-    public static int StageOf(int level) => level <= 6 ? 1 : level <= 9 ? 2 : 3;
+    /// <summary>Music stage by the day's phase: 实验期 1, 破顶 2, 拉灯 3.</summary>
+    public static int StageOf(OneBeam.Levels.Domain.LevelDefinition level) =>
+        level.Phase == OneBeam.Levels.Domain.LevelPhases.Experiment ? 1 : level.Phase == OneBeam.Levels.Domain.LevelPhases.Pull ? 3 : 2;
 
     /// <summary>
     /// A one-shot sound effect. <paramref name="pitch"/> is for sounds that rise on purpose (L2); game
@@ -141,7 +180,9 @@ public partial class SoundDirector : Node
     {
         // 3.3: after the result only the result sounds (and the ambience) play.
         // K4 is the sunlight of a broken pane, 0.6 s after the glass, and may land after the day is won.
-        if (_settled && id is not (Sfx.E5 or Sfx.E6 or Sfx.K4)) return;
+        // M3 (a task met) rings on the result card itself; Q1 (12-08) is the unlock card that comes after it.
+        if (_settled && id is not (Sfx.E5 or Sfx.E6 or Sfx.K4 or Sfx.M3 or Sfx.Q1)) return;
+        if (_cutscene) return;   // 12-08: a CG has the sound to itself
         double now = Now;
         if (_lastPlayed.TryGetValue(id, out double last) && now - last < SameSoundWindow) return;
         _lastPlayed[id] = now;
@@ -156,6 +197,9 @@ public partial class SoundDirector : Node
             foreach (var v in _voices.Where(v => v.Id == id && v.Player.Playing)) v.Player.Stop();
 
         int priority = Priority(id);
+        if (now - _burstStart > BurstWindow) { _burstStart = now; _burstCount = 0; }
+        if (_burstCount >= BurstMax && priority < 2) return;
+        _burstCount++;
         int free = _voices.FindIndex(v => !v.Player.Playing);
         if (free < 0)
         {
@@ -268,10 +312,46 @@ public partial class SoundDirector : Node
         _musicTween.Chain().TweenCallback(Callable.From(() => { _musicA.Stop(); _musicB.Stop(); _musicNow = null; }));
     }
 
+    // ---- 12-08 CG ---------------------------------------------------------------------------------
+    private bool _cutscene;
+    private Tween? _scoreTween;
+    private float _score = 1;
+    private const double CutsceneFadeOut = .8, CutsceneFadeIn = 1.2;
+
+    /// <summary>
+    /// 12-08: a CG starts (on) or ends (off). On: the music fades out (the Score bus, so the stage, pause and result
+    /// states underneath are kept as they are), the loops stop and one-shots are dropped. Off: everything comes back
+    /// to what it was before — the day's music fades back in, the loops it wants start again.
+    /// </summary>
+    public void SetCutscene(bool on)
+    {
+        if (on == _cutscene) return;
+        _cutscene = on;
+        Record(on ? "cutscene" : "cutscene-end");
+        ApplyLoops();
+        _scoreTween?.Kill();
+        _scoreTween = CreateTween();
+        _scoreTween.TweenMethod(Callable.From<float>(SetScore), _score, on ? 0f : 1f, on ? CutsceneFadeOut : CutsceneFadeIn);
+    }
+
+    private void SetScore(float linear)
+    {
+        _score = linear;
+        int bus = AudioServer.GetBusIndex(ChamberAudio.Score);
+        if (bus >= 0) AudioServer.SetBusVolumeDb(bus, linear <= .001f ? -80 : Mathf.LinearToDb(linear));
+    }
+
+    private double _accentSeconds;
+    public void Accent(double duration)
+    {
+        _accentSeconds = Math.Max(_accentSeconds, duration);
+        FadeMusic(.12);
+    }
+
     private float MusicDb()
     {
         float linear = StageVolume[Math.Clamp(_stage, 0, 3)] * _seam
-                       * (_settled ? SettledMusic : _paused ? PausedMusic : 1);
+                       * (_accentSeconds > 0 ? .65f : 1) * (_settled ? SettledMusic : _paused ? PausedMusic : 1);
         return linear <= .001f ? -80 : Mathf.LinearToDb(linear);
     }
 
@@ -301,7 +381,7 @@ public partial class SoundDirector : Node
         foreach (var (id, player) in _loops)
         {
             bool ambience = Ambience.Contains(id);
-            bool want = _loopsWanted.Contains(id) && (!_paused || ambience) && (!_settled || ambience);
+            bool want = _loopsWanted.Contains(id) && (!_paused || ambience) && (!_settled || ambience) && !_cutscene;
             player.VolumeDb = _loopDb.GetValueOrDefault(id) + (ambience && _paused ? PausedAmbienceDropDb : 0);
             if (want && !player.Playing && Stream(id) is { } stream)
             {
@@ -321,6 +401,7 @@ public partial class SoundDirector : Node
 
     public override void _Process(double delta)
     {
+        if (_accentSeconds > 0 && (_accentSeconds -= delta) <= 0) FadeMusic(.3);
         // 3.2 loop seam: dip slightly during the last second of the track.
         if (_musicNow is { Playing: true, Stream: { } track } now && _musicTween?.IsRunning() != true)
         {

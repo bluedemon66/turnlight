@@ -1,0 +1,23 @@
+{
+  "_comment": "追加版 (12-07) 拟人化: where each plant's face sits, in pixels of the stage's own picture (at = x, y of the middle between the eyes; width = how wide the face is, an eye is about a third of it; tilt in degrees). Optional: gap (half the distance between the eyes, in widths, default 0.22), pad (a pale pad under each eye, 0-1), mouthY (the mouth below the eyes, in widths), brightMouth (a light curve instead of an ink one). Keys: art folder -> stage (normal / mother / wilted). A stage without an entry has no face. Bamboo and the vine are placed by BambooRig.",
+  "sunbloom": {
+    "normal": { "at": [172, 100], "width": 190 },
+    "mother": { "at": [236, 142], "width": 230 },
+    "wilted": { "at": [88, 122], "width": 120, "tilt": 12, "pad": 0.25 }
+  },
+  "pansy": {
+    "normal": { "at": [179, 42], "width": 62, "pad": 0.3 },
+    "mother": { "at": [200, 60], "width": 135, "pad": 0.55, "mouthY": 0.2, "brightMouth": true },
+    "wilted": { "at": [172, 96], "width": 95, "pad": 0.3 }
+  },
+  "lantern": {
+    "normal": { "at": [160, 232], "width": 150 },
+    "mother": { "at": [285, 218], "width": 230 },
+    "wilted": { "at": [232, 196], "width": 150 }
+  },
+  "fern": {
+    "normal": { "at": [352, 78], "width": 105, "pad": 0.3, "tilt": 14 },
+    "mother": { "at": [240, 194], "width": 125, "pad": 0.3, "gap": 0.24 },
+    "wilted": { "at": [196, 52], "width": 105, "pad": 0.25 }
+  }
+}

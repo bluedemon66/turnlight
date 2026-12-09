@@ -14,9 +14,9 @@ public sealed class PlantSpecies
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
-    /// <summary>Source pixels per cell width (阳光花: measured so that its picture spans two cells).</summary>
+    /// <summary>Source pixels per cell width from the art handoff.</summary>
     public required float CellPx { get; init; }
-    /// <summary>Cells the plant covers across (阳光花 2).</summary>
+    /// <summary>Art width in cells from the gallery index.</summary>
     public required int Span { get; init; }
     /// <summary>Picture per state; index as PlantSprite.Seed … PlantSprite.Remains.</summary>
     public required Texture2D[] Art { get; init; }
@@ -25,29 +25,23 @@ public sealed class PlantSpecies
     /// <summary>Bottom middle of the seed picture, where it touches the soil.</summary>
     public required Vector2 SeedOrigin { get; init; }
     public required Texture2D Icon { get; init; }
+    /// <summary>Folder under art/plants (the three pansy forms share "pansy").</summary>
+    public required string Folder { get; init; }
 
     /// <summary>The lantern grass mother's side lanterns fold in while it grows; no other picture has them.</summary>
     public bool SideFold => Id == "lantern";
 }
+
+/// <summary>Frames of one change, all the same size and in the plant pictures' pixel scale.</summary>
+/// <param name="First">The frame the sequence starts at. A pansy turn starts at 4: by then its petals have
+/// already changed colour one by one (the turn progress), so only the drawn opening is played.</param>
+public sealed record PlantFrames(Texture2D[] Images, Vector2 Origin, int First = 0);
 
 public static class PlantCatalog
 {
     public const string Default = "lantern";
     private const string Root = "res://art/plants";
     private static readonly string[] States = { "seed", "seedling", "normal", "mother", "wilted", "remains" };
-    private static readonly string[] FileStates = { "0_seed", "1_seedling", "2_normal", "3_mother", "4_wilted", "5_remains" };
-
-    // The lantern grass keeps the landmarks set by hand for the motion study
-    // (植物动画制作/lantern-grass-motion.html); its profile.json is computed and differs a little.
-    private static readonly Vector3[][] LanternByHand =
-    {
-        Array.Empty<Vector3>(),
-        new Vector3[] { new(146, 274, 112), new(144, 211, 130), new(116, 125, 66), new(111, 102, 61), new(111, 75, 76), new(144, 13, 93) },
-        new Vector3[] { new(177, 474, 205), new(174, 398, 251), new(173, 300, 160), new(171, 221, 169), new(170, 135, 169), new(211, 14, 132) },
-        new Vector3[] { new(276, 552, 350), new(282, 438, 470), new(286, 318, 208), new(278, 239, 197), new(276, 146, 216), new(325, 13, 156) },
-        new Vector3[] { new(193, 346, 257), new(188, 315, 296), new(111, 268, 120), new(104, 207, 133), new(102, 136, 127), new(159, 14, 161) },
-    };
-
     private static Dictionary<string, PlantSpecies>? _all;
     private static string[]? _ids;
 
@@ -69,59 +63,137 @@ public static class PlantCatalog
         return _all!.ContainsKey(id);
     }
 
+    private static readonly Dictionary<string, PlantFrames?> FrameSets = new();
+
+    /// <summary>
+    /// Hand-drawn frames of one change of a plant (12-06, Codex): "sprout" seed → seedling, "bloom" normal → mother,
+    /// "turn_cy" / "turn_yg" / "turn_gc" between the pansy forms. Null when that plant has none; loaded on first use.
+    /// Files: art/plants/&lt;folder&gt;/frames/&lt;segment&gt;_0…7.png and frames.json (origin = where the stem meets the soil).
+    /// </summary>
+    public static PlantFrames? Frames(string folder, string segment)
+    {
+        string key = $"{folder}/{segment}";
+        if (FrameSets.TryGetValue(key, out var known)) return known;
+        PlantFrames? set = null;
+        string index = $"{Root}/{folder}/frames/frames.json";
+        if (FileAccess.FileExists(index))
+        {
+            using var doc = JsonDocument.Parse(FileAccess.GetFileAsString(index));
+            if (doc.RootElement.TryGetProperty(segment, out var info))
+            {
+                var origin = info.GetProperty("origin");
+                set = new PlantFrames(
+                    Enumerable.Range(0, info.GetProperty("count").GetInt32())
+                        .Select(i => LoadTexture($"{Root}/{folder}/frames/{segment}_{i}.png")).ToArray(),
+                    new Vector2(origin[0].GetSingle(), origin[1].GetSingle()), segment.StartsWith("turn_") ? 4 : 0);
+            }
+        }
+        return FrameSets[key] = set;
+    }
+
+    private static readonly string[] Segments = { "sprout", "bloom", "turn_cy", "turn_yg", "turn_gc" };
+
+    /// <summary>
+    /// Read the drawn frames of these species now (their folders), so the first sprout or bloom of a day does
+    /// not stall the picture while eight PNGs are decoded: a frame sequence runs on the clock and would be half over.
+    /// </summary>
+    public static void PreloadFrames(IEnumerable<string> species)
+    {
+        foreach (string folder in species.Select(id => Get(id).Folder).Distinct())
+            foreach (string segment in Segments) Frames(folder, segment);
+    }
+
+    private static Texture2D? _petalOrder;
+    /// <summary>
+    /// 三色堇: which petal changes colour when (R: 0 first … 1 last, A: the flowers), in the crop box the three
+    /// mother pictures share. plant_lit.gdshader uses it to show the turn progress petal by petal.
+    /// </summary>
+    public static Texture2D PetalOrder => _petalOrder ??= LoadTexture($"{Root}/pansy/pansy_petal_order.png");
+
+    private static readonly Dictionary<string, Texture2D> Pieces = new();
+    public static Texture2D Piece(string name) { Load(); return Pieces[name]; }
+
     private static void Load()
     {
         if (_all != null) return;
         using var index = JsonDocument.Parse(FileAccess.GetFileAsString($"{Root}/plants.json"));
         _all = new Dictionary<string, PlantSpecies>();
+        foreach (var item in index.RootElement.GetProperty("_parts").EnumerateObject())
+            Pieces[item.Name] = LoadTexture($"{Root}/{item.Value.GetString()}");
         var ids = new List<string>();
         foreach (var entry in index.RootElement.EnumerateObject())
         {
             string id = entry.Name;
-            ids.Add(id);
-            _all[id] = Read(id, entry.Value);
+            if (id == "_parts") continue;
+            if (id == "pansy")
+            {
+                foreach (var form in entry.Value.GetProperty("forms_order").EnumerateArray())
+                {
+                    string variant = $"pansy_{form.GetString()}";
+                    ids.Add(variant);
+                    _all[variant] = Read(id, entry.Value, variant: variant, form: $"pansy_3_mother_{form.GetString()}");
+                }
+            }
+            else
+            {
+                ids.Add(id);
+                _all[id] = Read(id, entry.Value);
+                // Another mother picture of the same plant (折光蕨结籽后: fern_3_mother_seeded → "fern_seeded").
+                if (entry.Value.TryGetProperty("forms", out var forms))
+                    foreach (var form in forms.EnumerateObject())
+                    {
+                        string variant = $"{id}_{form.Name[(form.Name.LastIndexOf('_') + 1)..]}";
+                        ids.Add(variant);
+                        _all[variant] = Read(id, entry.Value, variant: variant, form: form.Name);
+                    }
+            }
         }
         _ids = ids.ToArray();
     }
 
-    private static PlantSpecies Read(string id, JsonElement info)
+    private static Texture2D LoadTexture(string path)
+    {
+        if (ResourceLoader.Exists(path) && GD.Load<Texture2D>(path) is { } imported) return imported;
+        using var image = Image.LoadFromFile(path);
+        if (image == null || image.IsEmpty()) throw new InvalidOperationException($"无法读取植物图 {path}");
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static PlantSpecies Read(string id, JsonElement info, string? variant = null, string? form = null)
     {
         string folder = $"{Root}/{id}";
         using var profile = JsonDocument.Parse(FileAccess.GetFileAsString($"{folder}/profile.json"));
         var p = profile.RootElement;
         var profiles = new Vector3[States.Length][];
+        var keys = (string[])States.Clone();
+        var files = States.Select(k => info.GetProperty("states").GetProperty(k).GetString()!).ToArray();
+        if (form != null) { keys[3] = form; files[3] = info.GetProperty("forms").GetProperty(form).GetString()!; }
+        bool isBranch = variant == "sunbloom_branch";
+        if (isBranch)
+        {
+            var states = info.GetProperty("branch").GetProperty("states");
+            string[] parts = { "1_sprout","1_sprout","2_grown","2_grown","4_wilted","5_remains" };
+            for (int i = 0; i < parts.Length; i++) { keys[i] = $"sunbloom_branch_{parts[i]}"; files[i] = states.GetProperty(keys[i]).GetString()!; }
+        }
         profiles[0] = Array.Empty<Vector3>();
         for (int i = 1; i < States.Length; i++)
-            profiles[i] = Steady(p.GetProperty(States[i]).GetProperty("points").EnumerateArray()
+            profiles[i] = Ordered(p.GetProperty(keys[i]).GetProperty("points").EnumerateArray()
                 .Select(v => new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle())).ToArray());
-        if (id == "lantern")
-            for (int i = 1; i < LanternByHand.Length; i++) profiles[i] = LanternByHand[i];
         var origin = p.GetProperty("seed").GetProperty("origin");
         return new PlantSpecies
         {
-            Id = id,
-            Name = info.GetProperty("name").GetString() ?? id,
-            CellPx = info.GetProperty("cell_px").GetSingle(),
+            Id = variant ?? id,
+            Folder = id,
+            Name = isBranch ? "光络根" : info.GetProperty("name").GetString() ?? id,
+            CellPx = (isBranch ? info.GetProperty("branch") : info).GetProperty("cell_px").GetSingle(),
             Span = info.GetProperty("span").GetInt32(),
-            Art = FileStates.Select(s => GD.Load<Texture2D>($"{folder}/{id}_{s}.png")).ToArray(),
+            Art = files.Select(file => LoadTexture($"{Root}/{file}")).ToArray(),
             Profiles = profiles,
             SeedOrigin = new Vector2(origin[0].GetSingle(), origin[1].GetSingle()),
-            Icon = GD.Load<Texture2D>($"{folder}/seed_{id}.png"),
+            // 12-06: the light mother's seed is the mutant seed a pansy bears; it has its own icon.
+            // ResourceLoader, not FileAccess: an exported game has only the imported picture, not the .png itself.
+            Icon = LoadTexture(ResourceLoader.Exists($"{folder}/seed_{id}_mutant.png") ? $"{folder}/seed_{id}_mutant.png" : $"{folder}/seed_{id}.png"),
         };
-    }
-
-    /// <summary>
-    /// The computed landmarks take the middle and width of whatever the plant covers at each height,
-    /// so they jump where a flower head leans out to one side. Bending the strips along them tears
-    /// the picture in the stage motions (速生草, 阳光花 wilting; 三色堇 growing). Keep their heights,
-    /// but put every landmark over the root and give them one width (the widest), so the motions only
-    /// stretch and lean the plant as a whole.
-    /// </summary>
-    private static Vector3[] Steady(Vector3[] points)
-    {
-        points = Ordered(points);
-        float x = points[0].X, width = points.Max(v => v.Z);
-        return points.Select(v => new Vector3(x, v.Y, width)).ToArray();
     }
 
     /// <summary>

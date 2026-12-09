@@ -20,6 +20,9 @@ func _run() -> void:
 	await scene_changed
 	await _frames(3)
 	game = current_scene
+	# 迭代 14: day 1 is 3×3 since the 12-day version; the slots below are on a 5×5 field (day 5 is the first 5×5 day).
+	game.call("JumpToDayForTest", 5)
+	await _frames(3)
 
 	# slot = row * 5 + column; the light starts on A1-B1. Stages: 0 seed, 1 seedling, 2 normal, 3 mother.
 	# (slot, stage, growth, darkness, wilted, seeds)

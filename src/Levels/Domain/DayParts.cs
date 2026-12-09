@@ -6,7 +6,7 @@ namespace OneBeam.Levels.Domain;
 /// <summary>
 /// One fog of a day (关卡具体数值 4.2): it is announced WarningSeconds before, then covers the
 /// cells within Radius of its source for Seconds. Times are clock hours (0–24 over the day).
-/// A fog with Every repeats every that many game seconds from AtHour (第 10 天, 不限时).
+/// A fog with Every repeats every that many game seconds from AtHour (第 12 天, 不限时).
 /// The source is a named vent, a fixed point, or the vent nearest to a plant of a species.
 /// With several Vents they take turns.
 /// </summary>
@@ -15,6 +15,8 @@ public sealed record FogDefinition
     public double AtHour { get; init; }
     public double? Every { get; init; }
     public double Seconds { get; init; } = 20;
+    public double? MinSeconds { get; init; }
+    public double DarkMultiplier { get; init; } = 1;
     public double WarningSeconds { get; init; } = 15;
     public double Radius { get; init; } = 2;
     public string[] Vents { get; init; } = Array.Empty<string>();
@@ -27,13 +29,16 @@ public sealed record FogDefinition
 /// A condition for winning, losing or a reward task. New conditions only add a type in
 /// <see cref="Conditions"/>.
 /// Types: vitality (min), bambooNodes (min), firstBud, breakPane (pane), vineReachesLamp,
-/// speciesDies (species, plantedToday), noWiltedAtEnd, noDeaths.
+/// speciesDies (species, plantedToday), noWiltedAtEnd, noDeaths, darkAtEnd (max).
 /// </summary>
 public sealed record ConditionDefinition(string Type)
 {
     public double Min { get; init; }
+    /// <summary>最终版: darkAtEnd — at most this many plants left in the dark.</summary>
+    public double Max { get; init; }
     public string? Species { get; init; }
     public int Pane { get; init; }
+    public double BeforeHour { get; init; }
     public bool PlantedToday { get; init; }
     /// <summary>Reward tasks: points and the text on the result card.</summary>
     public int Points { get; init; }
@@ -58,14 +63,6 @@ public sealed record RewardDefinition
     public IReadOnlyList<ConditionDefinition> Tasks { get; init; } = Array.Empty<ConditionDefinition>();
 }
 
-/// <summary>A seed put straight into the field at the start of the day (二阶段没有种子库).</summary>
-public sealed record PlantAtDefinition(string Species)
-{
-    /// <summary>Plant on this pane's marker.</summary>
-    public int Pane { get; init; }
-    public int[]? Cell { get; init; }
-}
-
 /// <summary>A plant in the debug opening of a day (「预期开局场面」).</summary>
 public sealed record StartPlant(string Species, int X, int Y)
 {
@@ -76,6 +73,34 @@ public sealed record StartPlant(string Species, int X, int Y)
     public double Charge { get; init; }
     public int Buds { get; init; }
     public bool Column { get; init; }
+    /// <summary>三色堇母体: its form and the seconds it has collected towards the next one.</summary>
+    public PansyForm Form { get; init; }
+    public double Turn { get; init; }
+    public BeamDirection? FernDirection { get; init; }
+}
+
+/// <summary>
+/// 第 5 天过关: the mother of From with the highest root age makes Count seeds of Species (变异种子).
+/// Fallback: still given when there is no such mother (otherwise day 6 cannot be played).
+/// </summary>
+public sealed record MutantSeedDefinition
+{
+    public string Species { get; init; } = SpeciesIds.Sun;
+    public string From { get; init; } = SpeciesIds.Pansy;
+    public int Count { get; init; } = 1;
+    public bool Fallback { get; init; } = true;
+}
+
+/// <summary>
+/// 结算时花苞变种子: each bud still on a plant of From becomes a seed of Species with Chance; after
+/// that the bag holds at least Min of them (第 8、10 天保底).
+/// </summary>
+public sealed record BudSeedDefinition
+{
+    public string Species { get; init; } = SpeciesIds.Lantern;
+    public string From { get; init; } = SpeciesIds.Sun;
+    public double Chance { get; init; }
+    public int Min { get; init; }
 }
 
 /// <summary>The debug opening of a day: plants, panes already broken, seeds and points on hand.</summary>
@@ -89,4 +114,8 @@ public sealed record DayOpening
     public IReadOnlyList<StartPlant> Vines { get; init; } = Array.Empty<StartPlant>();
 }
 
-public enum LightTier { None, Weak, Standard, Direct }
+/// <summary>
+/// Strong: the lamp, and the sky under a broken pane. Normal: strong light a plant has stored or
+/// passed on once (it still makes plants grow, slower). Weak: passed on twice, or the lamp inside fog.
+/// </summary>
+public enum LightTier { None, Weak, Normal, Strong }
