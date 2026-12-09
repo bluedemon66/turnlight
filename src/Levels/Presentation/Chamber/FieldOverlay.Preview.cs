@@ -138,18 +138,14 @@ public partial class FieldOverlay
 
     private void BudPlates(LevelSimulation sim)
     {
+        // 12-09（Xingtong 6）：only the plant under the mouse says what the bud would do; the others say nothing (every plant
+        // that could take it used to carry a plate, a screen full of them).
         int hovered = Hover >= 0 ? sim.AnchorOf(Hover) : -1;
-        for (int i = 0; i < sim.SlotCount; i++)
-        {
-            if (sim.AnchorOf(i) != i) continue;
-            var p = sim.PreviewBud(GivingFrom, i);
-            if (!p.Valid) continue;
-            var (effects, color) = BudEffects(p);
-            bool lead = i == hovered;
-            // Every plate names what the bud would do; the one under the mouse says all of it.
-            string text = lead || effects.Count <= 2 ? string.Join("，", effects) : $"{effects[0]}，{effects[1]}";
-            _preview.Add(new DecisionPreview.Plate(PlateAt(i, .34f), new[] { text }, new[] { color }, lead, p.StillWilted));
-        }
+        if (hovered < 0) return;
+        var p = sim.PreviewBud(GivingFrom, hovered);
+        if (!p.Valid) return;
+        var (effects, color) = BudEffects(p);
+        _preview.Add(new DecisionPreview.Plate(PlateAt(hovered, .34f), new[] { string.Join("，", effects) }, new[] { color }, true, p.StillWilted));
     }
 
     private static readonly string[] FormNames = { "青", "黄", "绿" };

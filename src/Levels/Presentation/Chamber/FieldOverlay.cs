@@ -439,11 +439,11 @@ public partial class FieldOverlay : Control
             foreach (int c in sim.CellsOf(sim.AnchorOf(Hover)))
                 Dashed(_view.PitOutline(c, .02f), ChamberStyle.Warn with { A = .9f }, 1.8f);
 
-        if (Giving)
-            for (int i = 0; i < sim.SlotCount; i++)
-                if (sim.AnchorOf(i) == i && GiftTakes(sim, i))
-                    foreach (int c in sim.CellsOf(i))
-                        Dashed(_view.PitOutline(c, .02f), new Color(1, .86f, .4f, c == Hover ? .95f : .35f), 1.6f);
+        // 12-09（Xingtong 6：送花苞时满屏都是框）：only the plant under the mouse, if it can take the bud, gets a light
+        // outline; the others have none (they used to have a faint frame each). An empty pit or one that cannot take it: nothing.
+        if (Giving && Hover >= 0 && sim.AnchorOf(Hover) is var target and >= 0 && GiftTakes(sim, target))
+            foreach (int c in sim.CellsOf(target))
+                Dashed(_view.PitOutline(c, .02f), new Color(1, .86f, .4f, .8f), 1.6f);
 
         if (Moving && MovingFrom >= 0)
         {

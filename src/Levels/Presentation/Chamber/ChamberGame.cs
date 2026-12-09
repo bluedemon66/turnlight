@@ -1537,7 +1537,7 @@ public partial class ChamberGame : Node
         if (over || _story.Running) _hint.Text = "";
         else if (_messageTime > 0) _hint.Text = _message;
         else if (_show != ShowPart.None) _hint.Text = _show is ShowPart.Normal or ShowPart.Failing ? LampKeysLine : "";
-        else if (_givingFrom >= 0) _hint.Text = "点一株植物，把花苞送给它";
+        else if (_givingFrom >= 0) _hint.Text = "点一株植物，把花苞送给它　右键取消";   // 12-09: the one line that says where to click (no plates on every plant)
         else if (_shoveling && _game.Relocating) _hint.Text = _movingFrom < 0 ? "点要搬的植株或残骸　右键取消"
             : _game.Campaign.Relocation is { Swap: true } ? "点空格搬过去，或点另一株交换位置　右键取消" : "点一个空格搬过去　右键取消";
         else if (_shoveling) _hint.Text = "点植株或残骸铲除　再点铲子取消";
