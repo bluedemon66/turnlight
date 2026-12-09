@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Subsystem documents V1.1 in the camera-feed scene: day labels and the 24-hour clock,
-## the stuck message, diagonal keys, several info cards and their rules, remains, the shovel,
+## the stuck message, diagonal keys, the active info card and its rules, remains, the shovel,
 ## harvesting, the failed-day result and the sound events.
 ## Set ONE_BEAM_V11_CAPTURE to a folder to save PNGs (needs a window, not --headless).
 
@@ -104,14 +104,14 @@ func _run() -> void:
 	if not _check(game.call("OpenCardSlots").is_empty(), "hovering a plant does not show its card"):
 		return
 	_click(game.call("CellScreen", 8))
+	await _frames(2)
+	var remains_card := hud.get_node("Cards/Card8")
+	if not _check((remains_card.find_child("CardTitle", true, false) as Label).text == "C3 · 苜蓿残骸", "the remains card says 残骸 (of the species)"):
+		return
 	_click(game.call("CellScreen", 1))
 	_mouse_to(Vector2(640, 700))
 	await _frames(3)
-	open = game.call("OpenCardSlots")
-	if not _check(open.has(8) and open.has(1) and open[open.size() - 1] == 1, "two clicked cards stay open; the last one is on top"):
-		return
-	var remains_card := hud.get_node("Cards/Card8")
-	if not _check((remains_card.find_child("CardTitle", true, false) as Label).text == "C3 · 苜蓿残骸", "the remains card says 残骸 (of the species)"):
+	if not _check(Array(game.call("OpenCardSlots")) == [1] and hud.get_node_or_null("Cards/Card8") == null, "the mother card replaces the remains card"):
 		return
 	var harvest := hud.get_node("Cards/Card1").find_child("Harvest", true, false) as Button
 	if not _check(harvest.visible and not harvest.disabled and harvest.text.contains("2"), "the mother card has a harvest button"):
@@ -122,7 +122,7 @@ func _run() -> void:
 	_click_control(hud.get_node("Seeds"))
 	_click(game.call("CellScreen", 8))
 	await _frames(2)
-	if not _check(game.call("HasRemainsForTest", 8) and hint.text.contains("残骸"), "cannot sow on remains"):
+	if not _check(game.call("HasRemainsForTest", 8) and hint.text.contains("格子被占"), "cannot sow on remains"):
 		return
 	# The shovel costs 1 reward point (关卡具体数值 4.3): give the test a few.
 	game.call("SetPointsForTest", 5)
@@ -133,7 +133,7 @@ func _run() -> void:
 		return
 	_right_click(Vector2(640, 360))
 	await _frames(2)
-	if not _check(not game.call("SelectingForTest") and game.call("OpenCardSlots").has(8), "right click drops the shovel and leaves the cards"):
+	if not _check(not game.call("SelectingForTest") and Array(game.call("OpenCardSlots")) == [8], "right click drops the shovel and leaves the current card"):
 		return
 	_click_control(hud.get_node("Shovel"))
 	await _frames(2)
@@ -148,6 +148,9 @@ func _run() -> void:
 	_click_control(hud.get_node("Shovel"))
 	await _frames(1)
 
+	_click(game.call("CellScreen", 1))
+	await _frames(2)
+	harvest = hud.get_node("Cards/Card1").find_child("Harvest", true, false) as Button
 	_click_control(harvest)
 	await _frames(2)
 	if not _check(game.call("SeedsForTest") == seeds_before + 2 and game.call("IsPitEmptyForTest", 1), "harvest: +2 seeds, the mother is gone without remains"):
@@ -167,14 +170,20 @@ func _run() -> void:
 
 	# Speed change closes clicked cards except lit plants'; pause closes everything.
 	_click(game.call("CellScreen", 6))
+	await _frames(2)
+	if not _check(Array(game.call("OpenCardSlots")) == [6], "the unlit plant's card opens before changing speed"):
+		return
+	_click_control(hud.get_node("Speed"))
+	await _frames(2)
+	if not _check(game.call("OpenCardSlots").is_empty(), "changing speed closes the unlit plant's card"):
+		return
 	_click(game.call("CellScreen", 0))
 	_mouse_to(Vector2(640, 700))
 	await _frames(2)
 	_click_control(hud.get_node("Speed"))
 	_mouse_to(Vector2(640, 700))
 	await _frames(2)
-	open = game.call("OpenCardSlots")
-	if not _check(not open.has(6) and open.has(0), "changing speed closes cards except those of lit plants"):
+	if not _check(Array(game.call("OpenCardSlots")) == [0], "changing speed keeps the lit plant's card"):
 		return
 	_click_control(hud.get_node("Pause"))
 	_mouse_to(Vector2(640, 700))

@@ -26,6 +26,7 @@ func _run() -> void:
 	normal_pose = root.get_camera_3d().transform
 	bot = load("res://tests/godot/CampaignBot.cs").new()
 	root.add_child(bot)
+	var reward_total := hud.get_node("Result").find_child("Total", true, false) as Control
 
 	for day in range(1, 13):
 		if day >= 7:
@@ -107,6 +108,12 @@ func _run() -> void:
 		else:
 			if not _check((hud.get_node("Result") as Control).visible, "day %d shows its result" % day):
 				return
+			if day == 1:
+				var points: int = game.call("PointsForTest")
+				if not _check(points > 0 and reward_total.visible and reward_total.get_child_count() == 2
+						and (reward_total.get_child(0) as Label).text == "获得 %d 奖励点" % points,
+						"the first day's winning result highlights the earned points"):
+					return
 			await _capture("d%02d-win.png" % day)
 
 		# The same day, doing nothing.
@@ -119,6 +126,8 @@ func _run() -> void:
 		game.call("AdvanceForTest", 140.0)   # 迭代 1: day 11 lasts 135 s
 		await _wait(0.9)
 		if not _check(game.call("StatusForTest") == "Lost" and (hud.get_node("Result") as Control).visible, "day %d is lost doing nothing" % day):
+			return
+		if day == 1 and not _check(not reward_total.visible, "the first day's failed result hides the reward total"):
 			return
 		await _capture("d%02d-lose.png" % day)
 
