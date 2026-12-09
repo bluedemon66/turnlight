@@ -189,7 +189,7 @@ func _cg4() -> void:
 		await process_frame
 	var step: int = game.call("StoryStepForTest")
 	_check(game.call("CutsceneForTest") == "res://art/cg/cg4.ogv", "CG4 连点跳过结尾仍进 CG4")
-	_check("这里是一间实验室。" in seen and not seen.any(func(c): return "灯不在原来的位置了" in c), "CG4 在退出穹顶之后、黑场两屏字之前（第 %d 段；之前的字 %s）" % [step, seen])
+	_check("这里再也没有黑暗。" in seen and not seen.any(func(c): return "灯不在原来的位置了" in c), "CG4 在退出穹顶之后、黑场两屏字之前（第 %d 段；之前的字 %s）" % [step, seen])
 	await _wait(2.0)
 	await RenderingServer.frame_post_draw
 	var a := root.get_texture().get_image()

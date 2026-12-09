@@ -12,7 +12,7 @@ namespace OneBeam.Levels.Presentation.Chamber;
 ///     first hints; 「重来」 does not play it again (Restart never comes here).
 /// CG3 首次破顶之后 — the moment the first pane breaks (day 8), once the pane's breaking has played; the day then goes
 ///     on (12-08 破顶后继续到当天结束). Days 10 and 11 break later panes: not played.
-/// CG4 大结局之后 — day 12, after 「这里是一间实验室。」 and the black, before the two black lines and the name. A step of
+/// CG4 大结局之后 — day 12, after the camera leaves the dome (12-09: no words there any more) and the black, before the two black lines and the name. A step of
 ///     the ending's StoryScene, so clicking through the ending still arrives at it.
 /// While one plays the day's time stands (TimeRuns), the game takes no input (CutscenePlayer takes it all), the music is
 /// faded out (SoundDirector.SetCutscene) and comes back after. Each CG plays at most once per day entered.

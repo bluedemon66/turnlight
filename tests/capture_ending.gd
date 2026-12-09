@@ -56,7 +56,7 @@ func _ending(look: String) -> void:
 		n += 1
 		await _shot("%s-%02d-%04.1f秒" % [look, n, game.call("EndingTimeForTest")])
 	until = Time.get_ticks_msec() + 20000
-	while Time.get_ticks_msec() < until and game.call("StoryCaptionForTest") != "这里是一间实验室。":
+	while Time.get_ticks_msec() < until and game.call("StoryStepForTest") < 8:   # 12-09: leaving the dome has no words now
 		await process_frame
 	await _wait(2.2)
 	await _shot("%s-18-实验室" % look)
