@@ -358,6 +358,8 @@ public partial class FieldOverlay : Control
     private Vector2 _pressAt;
     /// <summary>True while the left button is turning the camera (no hover, no click).</summary>
     public bool TurningCamera => _dragging;
+    /// <summary>12-10 引导：受控期间镜头不能缩放、转动（点击照常，只放行当前步骤指定的格子）。</summary>
+    public bool CameraLocked { get; set; }
 
     public override void _GuiInput(InputEvent input)
     {
@@ -365,14 +367,14 @@ public partial class FieldOverlay : Control
         // than a few pixels is a drag and does not click; the click itself now lands on release.
         if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
         {
-            _view.ZoomCamera(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1, wheel.Position);
+            if (!CameraLocked) _view.ZoomCamera(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1, wheel.Position);
             AcceptEvent();
         }
         else if (input is InputEventMouseMotion motion)
         {
             if (_pressed && (motion.ButtonMask & MouseButtonMask.Left) != 0)
             {
-                if (!_dragging && motion.Position.DistanceTo(_pressAt) > DragThreshold) _dragging = true;
+                if (!CameraLocked && !_dragging && motion.Position.DistanceTo(_pressAt) > DragThreshold) _dragging = true;
                 if (_dragging) _view.TurnCamera(motion.Relative);
             }
             Hover = _dragging ? -1 : _view.SlotAt(motion.Position);

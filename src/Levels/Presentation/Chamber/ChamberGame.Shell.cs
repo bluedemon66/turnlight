@@ -221,6 +221,8 @@ public partial class ChamberGame
         CancelShow();
         _story.Cancel();
         _tutorialRan = false;
+        _wrapNext = -1;
+        _guidedDay = false;
         _titleMode = true;
         _overlay.HideLabels = true;
         _game = WithDifficulty(new LevelSimulation(_config.Rules, TitleDay, _config.GridSize, _config.Campaign));

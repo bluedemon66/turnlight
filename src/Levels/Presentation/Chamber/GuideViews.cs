@@ -156,6 +156,7 @@ void fragment() {
     {
         if (!Visible) _shown = 0;
         Visible = true;
+        _dim.Visible = _lines.Visible = _bubble.Visible = true;
         PassThrough = passThrough;
         _counter.Text = counter;
         _counter.Visible = counter.Length > 0;
@@ -195,6 +196,19 @@ void fragment() {
     {
         Visible = false;
         _quads.Clear();
+    }
+
+    /// <summary>
+    /// 12-10 受控引导：一步里没有字、只能看的时候（看它长、讲光字幕之外的等待），画面什么都不压、不画，但整屏照旧拦住点击，
+    /// 玩家什么也点不到。
+    /// </summary>
+    public void Watch()
+    {
+        if (!Visible) _shown = 1;
+        Visible = true;
+        PassThrough = false;
+        _quads.Clear();
+        _dim.Visible = _lines.Visible = _bubble.Visible = false;
     }
 
     public override void _Process(double delta)

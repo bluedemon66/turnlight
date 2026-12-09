@@ -493,6 +493,7 @@ public partial class ChamberGame : Node
         {
             long ta = PerfProbe.Start();
             _game.Advance(delta * Speeds[_speedIndex]);
+            GuideRamps(delta * Speeds[_speedIndex]);   // 12-10 引导脚本
             PerfProbe.Stop("规则 Advance", ta);
         }
         UpdateDay7Show(delta);   // 追加版: the day-7 show (ChamberGame.Day7Show.cs)
@@ -632,6 +633,8 @@ public partial class ChamberGame : Node
     private void Restart()
     {
         if (_ended) { JumpToDay(1, fresh: true); return; }
+        // 12-10 引导版第 1 天：引导中重来 = 跳过引导；之后重来 = 普通版第 1 天（60 秒、没有雾）。
+        if (_guidedDay) { if (_step >= 0) EndTutorial(); JumpToDay(1, fresh: true); return; }
         CancelShow();   // 追加版: 重来 never plays the day-7 show again
         _game.RestartCurrent();
         ResetInterface();
@@ -648,6 +651,7 @@ public partial class ChamberGame : Node
         var lastLamp = (X: Mathf.RoundToInt(_game.LampPosition.X), Y: Mathf.RoundToInt(_game.LampPosition.Y), _game.Direction);
         CancelShow();
         if (day >= Days.Length || !_game.TryStartNext(Days[day])) return;
+        _guidedDay = false;
         _view.ResizeField(_game.GridSize);
         if (!PrepareShow(full: true, lastLamp)) _game.StartTurning();
         ResetInterface();
@@ -682,17 +686,19 @@ public partial class ChamberGame : Node
     public void JumpToDay(int number, bool fresh = false) => LoadOpening(number, fresh, null);
 
     internal void LoadOpening(int number, bool fresh, IReadOnlyList<AuxiliaryLamp>? lamps, bool announce = true,
-        (int X, int Y, BeamDirection Direction)? fullShowLamp = null)
+        (int X, int Y, BeamDirection Direction)? fullShowLamp = null, LevelDefinition? levelOverride = null)
     {
         if (number < 1 || number > Days.Length) return;
+        _guidedDay = levelOverride != null;   // 12-10 引导版第 1 天
         CancelShow();
         LeaveTitle();
         // 迭代 9: a jump (Ctrl+数字) with the Esc menu open left the old day's menu over the new day, clock held.
         _pauseMenu.Visible = _settingsPanel.Visible = false;
         if (fresh) _seenFeedback.Clear();
-        if (fresh) _game = WithDifficulty(new LevelSimulation(_config.Rules, Days[number - 1], _config.GridSize, _config.Campaign));
+        var level = levelOverride ?? Days[number - 1];
+        if (fresh) _game = WithDifficulty(new LevelSimulation(_config.Rules, level, _config.GridSize, _config.Campaign));
         _game.TakeEvents();
-        _game.StartDay(Days[number - 1], lamps);
+        _game.StartDay(level, lamps);
         // 追加版: a jump to day 7 with the show on skips its first three parts (only tests ask for all of it).
         if (!PrepareShow(full: fullShowLamp != null, fullShowLamp)) _game.StartTurning();
         _view.ResizeField(_game.GridSize);
@@ -801,7 +807,7 @@ public partial class ChamberGame : Node
     {
         if (input is not InputEventKey { Pressed: true, Echo: false } key) return;
         Key control = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
-        if (OS.IsDebugBuild())
+        if (OS.IsDebugBuild() && !TutorialBlocking)   // 12-10 受控引导里调试键也不放行
         {
             // F3 draws every plant as the next art set; Ctrl+1 … Ctrl+0 jump to a day.
             if (control == Key.F3) { CycleSpecies(); return; }
@@ -854,8 +860,11 @@ public partial class ChamberGame : Node
             if (x == 0 && y == 0) return;
             // Two keys at once (W+D, or D pressed while W is held) make one diagonal step;
             // the rules then slide the light straight to the diagonal cell (光照案, 斜向移动).
-            if (x == 0) x = Held(Key.D) - Held(Key.A);
-            else y = Held(Key.S) - Held(Key.W);
+            if (!TutorialBlocking)   // 受控引导里只认这一个键，不和按着的别的键合成斜步
+            {
+                if (x == 0) x = Held(Key.D) - Held(Key.A);
+                else y = Held(Key.S) - Held(Key.W);
+            }
             if (_game.MoveLampBy(_selectedLamp, x, y)) { Feedback("移光", 1, LampFeedbackSlot()); GuideLampMoved(); }
             else if (_game.Level.LampControl) LampRefused(x, y, 0);
         }
@@ -980,6 +989,7 @@ public partial class ChamberGame : Node
 
     private void PressSlot(int cell)
     {
+        if (!GuideAllowsCell(cell)) return;   // 12-10 受控引导：只有这一步点名的格子能点
         if (_game.Status != LevelRunStatus.Playing || _story.Running) return;
         if (ShowPit(cell)) return;   // 追加版: in the day-7 show a click only opens a card
         // While the lamp is stuck a click on a plant still opens its card (cards open only on a click).
@@ -1544,6 +1554,11 @@ public partial class ChamberGame : Node
     private void RefreshClock()
     {
         int minutes = ClockMinutes();
+        // 12-10 引导：从问询到交还，时钟的位置写「引导中」，也不响整点。
+        bool hide = GuideClockHidden;
+        _clock.Visible = !hide;
+        _guideClock.Visible = hide;
+        if (hide) { _seenHour = minutes / 60; return; }
         int hour = minutes / 60;
         double lateFrom = _game.Level.Unlimited ? double.PositiveInfinity : (_game.Level.ClockHours ?? Ui.HoursPerDay) - Ui.ClockLateHours;
         _clock.Show(minutes, hour >= lateFrom, !_readyToStart || _game.TurningActive, TimeRuns || _game.TurningActive || ShowClockRuns, _paused);

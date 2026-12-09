@@ -1,0 +1,223 @@
+extends SceneTree
+
+## 12-10 受控引导（飞书《关卡引导》第三章）：第 1 天从问询到收尾环节走一遍，并且在每一类步骤里乱按乱点，确认只有被点名的那一个操作有效。
+##   godot --headless --path . --script res://tests/guide_controlled.gd
+var game: Node
+var hud: Control
+var failed := false
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	await scene_changed
+	await _frames(3)
+	game = current_scene
+	hud = game.get_node("Hud/Root")
+	Engine.time_scale = 4.0
+	game.call("EnableGuideForTest")
+	await _frames(4)
+	_expect(await _at("G01"), "day 1 opens with the question")
+	var lamp0: Vector2 = game.call("LampPositionForTest")
+	game.call("PressKeyForTest", "S")
+	await _frames(3)
+	_expect(game.call("LampPositionForTest") == lamp0, "the question takes no lamp key")
+	game.call("TutorialChooseForTest", 0)
+	_expect(await _at("G02"), "「带我走一遍流程」 goes on to the goal")
+	_expect(game.call("GuidedDayForTest") and game.call("GuideClockTextForTest") == "引导中", "the guided day shows 「引导中」 for the clock")
+	_expect(game.call("DayForTest") == 1 and not game.call("FogActiveForTest"), "day 1, no fog yet")
+	game.call("TutorialClickForTest")
+	_expect(await _at("G03"), "the seeds")
+	game.call("PressPitForTest", 1)
+	await _frames(2)
+	_expect(game.call("IsPitEmptyForTest", 1), "a step that asks for the seed bar does not take a cell")
+	hud.get_node("Seeds").pressed.emit()
+	_expect(await _at("G04"), "picking the seed up goes on")
+	game.call("PressPitForTest", 0)
+	await _frames(3)
+	_expect(game.call("IsPitEmptyForTest", 0) and game.call("TutorialStepForTest") == "G04", "G04 takes B1 only, not A1")
+	game.call("PressPitForTest", 1)
+	_expect(await _at("G05"), "B1 sown, then A1")
+	var el: float = game.call("ElapsedSeconds")
+	await _frames(30)
+	_expect(is_equal_approx(game.call("ElapsedSeconds"), el), "G05 holds the day's time")
+	game.call("PressPitForTest", 4)
+	await _frames(2)
+	_expect(game.call("IsPitEmptyForTest", 4), "G05 takes A1 only")
+	game.call("PressPitForTest", 0)
+	_expect(await _at("G06"), "both seeds down")
+	game.call("TutorialClickForTest")
+	await _frames(3)
+	_expect(game.call("TutorialStepForTest") == "G07" and game.call("TutorialBlockingForTest") and not game.call("TutorialShownForTest"), "the silent wait still blocks")
+	game.call("PressKeyForTest", "D")
+	game.call("PressPitForTest", 4)
+	hud.get_node("Seeds").pressed.emit()
+	await _frames(3)
+	_expect(game.call("LampPositionForTest") == lamp0 and game.call("IsPitEmptyForTest", 4), "nothing else works while the bars fill")
+	_expect(await _at("G08", 15.0), "both plants grown one stage")
+	_expect(game.call("StageAtForTest", 0) >= 1 and game.call("StageAtForTest", 1) >= 1, "the script grew them")
+	game.call("TutorialClickForTest")
+	_expect(await _at("G09"), "the lamp")
+	game.call("PressKeyForTest", "D")
+	game.call("PressKeyForTest", "A")
+	game.call("PressKeyForTest", "W")
+	await _frames(3)
+	_expect(game.call("TutorialStepForTest") == "G09", "G09 takes S only")
+	game.call("PressKeyForTest", "S")
+	await _frames(3)
+	_expect(game.call("TutorialStepForTest") == "G10a", "S moves the light and goes on")
+	_expect(await _at("G10b", 12.0), "the two captions")
+	_expect(await _at("G11", 12.0), "the red frame step")
+	_expect(game.call("TutorialHoldingForTest"), "G11 holds the time")
+	_expect(game.call("StatusForTest") == "Playing", "nobody withered")
+	game.call("PressKeyForTest", "S")
+	game.call("PressKeyForTest", "D")
+	await _frames(3)
+	_expect(game.call("TutorialStepForTest") == "G11", "G11 takes W only")
+	game.call("PressKeyForTest", "W")
+	_expect(await _at("G12a", 5.0), "the card")
+	game.call("PressPitForTest", 0)
+	await _frames(3)
+	_expect(game.call("TutorialStepForTest") == "G12a", "G12a takes B1 only")
+	game.call("PressPitForTest", 1)
+	_expect(await _at("G12b", 5.0), "B1's card is open")
+	game.call("TutorialClickForTest")
+	_expect(await _at("G13", 5.0), "the speed")
+	game.call("PressKeyForTest", "Space")
+	await _frames(3)
+	_expect(not game.call("PausedForTest"), "Space does nothing at G13")
+	hud.get_node("Speed").pressed.emit()
+	await _frames(3)
+	_expect(game.call("TutorialStepForTest") == "G14" and (hud.get_node("Speed") as Button).text == "2×", "2× goes on to the quick growth")
+	_expect(await _at("G15", 25.0), "both plants mothers")
+	_expect((hud.get_node("Speed") as Button).text == "1×", "G15 puts the speed back to 1×")
+	_expect(game.call("StageAtForTest", 0) == 3 and game.call("StageAtForTest", 1) == 3, "both are mothers")
+	game.call("TutorialClickForTest")
+	_expect(await _at("G16", 5.0), "the fog warning")
+	_expect(game.call("FogActiveForTest"), "the scripted fog is warning")
+	game.call("TutorialClickForTest")
+	_expect(await _at("G17", 15.0), "B1 turned yellow before the fog")
+	_expect(game.call("FormAtForTest", 1) == "Yellow", "B1 is yellow")
+	game.call("TutorialClickForTest")
+	_expect(await _at("G18", 5.0), "the traits")
+	game.call("TutorialClickForTest")
+	await _frames(3)
+	_expect(game.call("TutorialStepForTest") == "G19", "back to the silent wait while the fog comes and goes")
+	_expect(await _at("G20", 30.0), "the fog is over")
+	game.call("PressKeyForTest", "W")
+	game.call("PressKeyForTest", "A")
+	await _frames(3)
+	_expect(game.call("TutorialStepForTest") == "G20", "G20 takes D only")
+	game.call("PressKeyForTest", "D")
+	await _frames(3)
+	_expect(game.call("TutorialStepForTest") == "G21", "D moves the light right; A1 borrows")
+	_expect(await _at("G22", 20.0), "A1 turned yellow")
+	_expect(game.call("FormAtForTest", 0) == "Yellow", "A1 is yellow")
+	game.call("PressKeyForTest", "A")
+	await _frames(3)
+	_expect(game.call("TutorialStepForTest") == "G23", "A brings the light back")
+	_expect(await _at("G24", 20.0), "B1 turned green")
+	_expect(game.call("FormAtForTest", 1) == "Green", "B1 is green (%s, A1 %s, step %s)" % [game.call("FormAtForTest", 1), game.call("FormAtForTest", 0), game.call("TutorialStepForTest")])
+	var harvest := hud.get_node("Cards").find_child("Harvest", true, false) as Button
+	_expect(harvest != null and harvest.is_visible_in_tree(), "the card is open on its harvest button")
+	harvest.pressed.emit()
+	_expect(await _at("G25", 5.0), "harvested, now sow")
+	_expect(game.call("PointsForTest") >= 0, "points are kept")
+	hud.get_node("Seeds").pressed.emit()
+	await _frames(2)
+	game.call("PressPitForTest", 3)
+	await _frames(2)
+	_expect(game.call("IsPitEmptyForTest", 3), "G25 sows into B1 only")
+	game.call("PressPitForTest", 1)
+	_expect(await _at("G26", 5.0), "the hand-back")
+	game.call("TutorialClickForTest")
+	await _frames(4)
+	_expect(game.call("TutorialStepForTest") == "" and not game.call("TutorialBlockingForTest"), "the tutorial lets go")
+	_expect(game.call("GuideClockTextForTest") == "", "the clock is back")
+	_expect(absf(game.call("RemainingForTest") - 30.0) < 1.0, "30 seconds left (%.1f)" % game.call("RemainingForTest"))
+	_expect(game.call("WrapNextForTest") >= 0, "the wrap-up waits")
+	_expect(game.call("TutorialSettingForTest"), "the settings switch is still on until the wrap-up ends")
+
+	# 自由阶段：把剩下的种子种下，到点过关，收尾环节出场。
+	hud.get_node("Seeds").pressed.emit()
+	for cell in [3, 4, 5, 6]:
+		if game.call("IsPitEmptyForTest", cell):
+			game.call("PressPitForTest", cell)
+			break
+	hud.get_node("Seeds").pressed.emit()
+	for cell in [7, 8, 5, 6]:
+		if game.call("IsPitEmptyForTest", cell):
+			game.call("PressPitForTest", cell)
+			break
+	game.call("AdvanceForTest", 31.0)
+	_expect(await _at("G27", 8.0), "the result card: the bill")
+	var next_button := hud.get_node("Result").find_child("Next", true, false) as Button
+	game.call("PressKeyForTest", "Space")
+	next_button.pressed.emit()
+	await _frames(3)
+	_expect(game.call("TutorialStepForTest") == "G27" and game.call("DayForTest") == 1, "the card's button is shut until its step")
+	game.call("TutorialClickForTest")
+	_expect(await _at("G28", 3.0), "the points")
+	game.call("TutorialClickForTest")
+	_expect(await _at("G29", 3.0), "the next-day button")
+	next_button.pressed.emit()
+	await _frames(3)
+	var wait := 0.0
+	while game.call("TutorialStepForTest") != "G30" and wait < 6.0:
+		if game.call("UnlockCardForTest") != "":
+			game.call("PressKeyForTest", "Space")
+		await process_frame
+		wait += game.get_process_delta_time()
+	print("after next: day %s wrapNext %s unlock %s status %s step %s" % [game.call("DayForTest"), game.call("WrapNextForTest"), game.call("UnlockCardForTest"), game.call("StatusForTest"), game.call("TutorialStepForTest")])
+	_expect(game.call("DayForTest") == 2 and await _at("G30", 4.0), "day 2: the seeds")
+	game.call("TutorialClickForTest")
+	_expect(await _at("G31", 3.0), "the shop")
+	hud.get_node("Seeds").pressed.emit()
+	await _frames(2)
+	_expect(game.call("TutorialStepForTest") == "G31", "G31 takes the shop button only")
+	hud.get_node("Shop").pressed.emit()
+	_expect(await _at("G32", 3.0), "the shelf is open")
+	var points: int = game.call("PointsForTest")
+	var seeds_before: int = game.call("SeedsForTest")
+	hud.get_node("ShopRow/Buy_fern").emit_signal("pressed")
+	await _frames(2)
+	_expect(game.call("PointsForTest") == points, "G32 buys the pansy only")
+	hud.get_node("ShopRow/Buy_pansy").pressed.emit()
+	_expect(await _at("G33", 3.0), "the lamp is mentioned")
+	_expect(game.call("PointsForTest") == points - 2 and game.call("SeedsForTest") == seeds_before + 1, "a real purchase: 2 points for a seed")
+	_expect(game.call("TutorialTextForTest").contains("副光"), "the last step mentions the extra lamp (text only)")
+	game.call("TutorialClickForTest")
+	await _frames(4)
+	_expect(game.call("TutorialStepForTest") == "" and game.call("WrapNextForTest") < 0, "the wrap-up ends")
+	_expect(not game.call("TutorialSettingForTest"), "now the settings switch is off")
+	print("guide_controlled: ", "FAILED" if failed else "ok")
+	Engine.time_scale = 1.0
+	quit(1 if failed else 0)
+
+
+func _at(id: String, seconds := 4.0) -> bool:
+	var waited := 0.0
+	while waited <= seconds:
+		if game.call("TutorialStepForTest") == id and game.call("TutorialShownForTest") or (game.call("TutorialStepForTest") == id and id in ["G01"]):
+			await _frames(2)
+			return true
+		await process_frame
+		waited += game.get_process_delta_time()
+	print("not reached: %s (at %s)" % [id, game.call("TutorialStepForTest")])
+	return false
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		failed = true
+		print("FAIL: ", what)
+		Engine.time_scale = 1.0
+		quit(1)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame

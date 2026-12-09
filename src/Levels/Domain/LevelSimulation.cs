@@ -886,6 +886,7 @@ public sealed partial class LevelSimulation
             if (fogged) foreach (var fog in _pressures.OfType<FogPressure>()) rate *= fog.DarkMultiplier(slot);
             double dark = plant.Darkness + seconds * rate;
             var stage = Rules.Stages[(int)plant.Stage];
+            if (ScriptProtect) dark = Math.Min(dark, stage.WiltAt - .5);   // 12-10 引导：脚本期间不蔫不死
             if (dark >= stage.DieAt - Epsilon) { FogDeath |= fogged; return null; }
             bool wilt = plant.Wilted || dark >= stage.WiltAt - Epsilon;
             if (wilt && !plant.Wilted) _events.Add(new LevelEvent(LevelEventKind.Wilted, slot, plant.Species));
@@ -920,6 +921,7 @@ public sealed partial class LevelSimulation
     private LevelPlant Grow(LevelPlant plant, double amount, int slot, bool vine, bool fromBud = false)
     {
         var def = Campaign.Get(plant.Species);
+        if (ScriptProtect && !_scriptCall && plant.Stage == def.TopStage) return plant;   // 12-10 引导：母体不自己结籽
         double growth = plant.Growth + amount;
         double darkness = plant.Darkness;
         var stage = plant.Stage;

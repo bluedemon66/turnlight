@@ -41,6 +41,18 @@ public sealed record GuideChoice
     public string Go { get; init; } = "next";
 }
 
+/// <summary>12-10 受控引导：一步里让某一株的某个量在 <see cref="Seconds"/>（游戏秒）内平滑推进，用的是规则层的脚本钩子。</summary>
+public sealed record GuideRamp
+{
+    /// <summary>Cell name, e.g. "B1".</summary>
+    public string Cell { get; init; } = "";
+    /// <summary>stage（长到 Stage 阶段）、dark（黑暗值到 To）、turn（转形条走满）。</summary>
+    public string Kind { get; init; } = "";
+    public int Stage { get; init; }
+    public double To { get; init; }
+    public double Seconds { get; init; } = 1;
+}
+
 public sealed record GuideStep
 {
     public string Id { get; init; } = "";
@@ -60,6 +72,27 @@ public sealed record GuideStep
     public GuideChoice[] Choices { get; init; } = Array.Empty<GuideChoice>();
     public bool ResetSpeed { get; init; }
     public bool OpenCard { get; init; }
+    // ---- 12-10 受控引导（《关卡引导》3.2）-----------------------------------------------------------------
+    /// <summary>Cells this step lets the player click (and highlights with "cells"), e.g. ["B1"]; "A1" is column A, row 1.</summary>
+    public string[] Cells { get; init; } = Array.Empty<string>();
+    /// <summary>The cell the step follows (its plant is highlighted, its card opens), e.g. "B1".</summary>
+    public string Track { get; init; } = "";
+    public GuideRamp[] Ramps { get; init; } = Array.Empty<GuideRamp>();
+    /// <summary>Start the day's one scripted fog (left vent, 5 s warning, 6 s long) as this step shows.</summary>
+    public bool Fog { get; init; }
+    /// <summary>For advance "stage": every plant is at least this stage (GrowthStage as a number).</summary>
+    public int AllStage { get; init; }
+    /// <summary>For advance "form": the tracked plant turned to this form (Cyan, Yellow, Green).</summary>
+    public string Form { get; init; } = "";
+    public bool CloseCard { get; init; }
+    /// <summary>Keep the shop row open while this step shows.</summary>
+    public bool KeepShop { get; init; }
+    /// <summary>The step takes no number in 「引导 n / m」.</summary>
+    public bool NoCount { get; init; }
+    /// <summary>Hands the day back to the player: seconds the day still has left (the lamp, seeds and the rest are free again).</summary>
+    public double EndIn { get; init; }
+    /// <summary>The wrap-up steps wait for a moment instead of following at once: "result" (day 1's result card) or "day2" (day 2's set-up).</summary>
+    public string Wrap { get; init; } = "";
 }
 
 public sealed record GuideHint
@@ -85,6 +118,10 @@ public sealed record TutorialData
     public bool ForceAsk { get; init; }
     public string GoalLine { get; init; } = "";
     public GuideStep[] Steps { get; init; } = Array.Empty<GuideStep>();
+    /// <summary>12-10: the guided day 1 lasts this long before the hand-back (it never runs out under the script); ClockHours 24 so 5 s an hour.</summary>
+    public double GuidedSeconds { get; init; } = 600;
+    /// <summary>12-10: seconds the day has left when the tutorial hands it back (days.json day 1 is 60 s; this is the free half).</summary>
+    public double FreeSeconds { get; init; } = 30;
     public double HintSeconds { get; init; } = 5;
     public GuideHint[] Hints { get; init; } = Array.Empty<GuideHint>();
 }

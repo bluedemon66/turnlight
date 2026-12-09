@@ -27,21 +27,34 @@ public partial class ChamberGame
     private bool _keepFiles;
     private int _step = -1;                 // the tutorial step, -1 when no tutorial runs
     private bool _stepShown, _asking, _released, _clicked, _lampMoved, _lampTurned;
-    // 最终版（最后修补）：_lampFree = BQ 做完了，之后不锁 W A S D Q E；_litBeforeTurn = BQ 出来时照着的植株；
-    // _returnTo = 因为 BQ 那一转有植株离开了光，先回到「把光挪回来」那一步，做完接着走的那一步；_number = 已经显示过的最大步数。
-    private bool _lampFree;
-    private readonly List<int> _litBeforeTurn = new();
-    private string? _returnTo;
     private int _number;
     private double _stepTime, _stepWait, _idle;
     private int _tracked = -1, _planted, _harvests, _sownOwn;
     private bool _tutorialRan, _goalLine, _resultSignalled, _lampOfferSeen;
     private readonly HashSet<string> _speciesSeen = new();
+    // 12-10 受控引导（《关卡引导》三）：
+    private int _wrapNext = -1;              // 收尾环节（步骤 27 起）里下一个等着出场的步骤，-1 = 没有
+    private bool _guidedDay;                 // 屏上是引导版第 1 天（Days[0] 的变体，LoadOpening 的 levelOverride）
+    private int _bought;
+    private bool _fogSeen, _nextPressed;
+    private Label _guideClock = null!;
+    private readonly List<ActiveRamp> _ramps = new();
 
-    // 迭代 7: a step with no text is a silent wait (the player watches what happens, nothing is locked).
+    private sealed class ActiveRamp
+    {
+        public int Slot;
+        public string Kind = "";
+        public double Seconds, Elapsed, Start, To, Rate;
+        public int Stage;
+        public bool Done;
+    }
+
+    // 受控：只要有步骤在，键盘、鼠标、镜头都只放行这一步要的那一个；没有字的步骤、步骤之间的等待也一样（引导层留着，只是不画）。
     private bool StepSilent => _step >= 0 && _tutorial.Steps[_step].Text.Length == 0;
-    private bool TutorialBlocking => _step >= 0 && _stepShown && !StepSilent;
-    private bool TutorialHolding => TutorialBlocking && (_asking || (_tutorial.Steps[_step].Pause && !_released));
+    private bool TutorialBlocking => _step >= 0;
+    private bool TutorialHolding => _step >= 0 && _stepShown && (_asking || (_tutorial.Steps[_step].Pause && !_released));
+    /// <summary>The day clock is replaced by 「引导中」 from the question to the hand-back.</summary>
+    private bool GuideClockHidden => _guidedDay && _step >= 0 && _tutorial.Steps[_step].Wrap.Length == 0;
 
     // ---- For scripted checks ---------------------------------------------------------------------
 
@@ -51,12 +64,20 @@ public partial class ChamberGame
         _guided = true;
         _progress = new GuideProgress(false);
         _tutorialRan = false;
+        _wrapNext = -1;
         JumpToDay(1, fresh: true);
         _messageTime = 0;
     }
 
     public string TutorialStepForTest() => _step >= 0 ? _tutorial.Steps[_step].Id : "";
-    public bool TutorialShownForTest() => TutorialBlocking;
+    public bool TutorialShownForTest() => _step >= 0 && _stepShown && !StepSilent;
+    public bool TutorialBlockingForTest() => TutorialBlocking;
+    public double RemainingForTest() => _game.RemainingSeconds;
+    public string FormAtForTest(int slot) => _game.FormOf(slot)?.ToString() ?? "";
+    public bool FogActiveForTest() => _game.ScriptFogActive;
+    public bool GuidedDayForTest() => _guidedDay;
+    public int WrapNextForTest() => _wrapNext;
+    public string GuideClockTextForTest() => _guideClock.Visible ? _guideClock.Text : "";
     public bool TutorialHoldingForTest() => TutorialHolding;
     public bool TutorialAskingForTest() => _asking;
     public string TutorialTextForTest() => _tutorialLayer.Visible ? _tutorialLayer.TextForTest : "";
@@ -109,11 +130,13 @@ public partial class ChamberGame
     {
         _opening = Add(root, ChamberStyle.Text("Opening", "", 15, ChamberStyle.Cream with { A = .82f }), 40, 104, 620, 22);
         root.MoveChild(_opening, _level.GetIndex() + 1);
+        _guideClock = Add(root, ChamberStyle.Text("GuideClock", "引导中", 30, ChamberStyle.Cream), 212, 42, 172, 52);
+        _guideClock.Visible = false;
         _tutorialLayer = new TutorialLayer();
         root.AddChild(_tutorialLayer);
         _tutorialLayer.Clicked += TutorialClicked;
         _tutorialLayer.Chosen += TutorialChosen;
-        _tutorialLayer.Skipped += () => { _sound.Play(Sfx.F3); EndTutorial(); };
+        _tutorialLayer.Skipped += () => { _sound.Play(Sfx.F3); SkipTutorial(); };
         _firstHint = new HintLine();
         root.AddChild(_firstHint);
         _codexCard = new CodexCard(_texts.PopupTitle, _texts.CodexName) { Seconds = _texts.PopupSeconds };
@@ -129,6 +152,7 @@ public partial class ChamberGame
     private void Signal(string type, string? kind = null, string? species = null, int value = 0, bool won = false, bool seedsLeft = false, int slot = -1)
     {
         if (!_guided || _titleMode) return;
+        if (_guidedDay && kind is nameof(LevelEventKind.FogWarning) or nameof(LevelEventKind.FogStarted) or nameof(LevelEventKind.FogCleared)) return;   // 12-10: the scripted fog is the tutorial's own; day 3 still meets its first fog fresh
         var signal = new GuideSignal(type, _game.Level.Number, kind, species, value, won, seedsLeft, slot);
         foreach (var entry in _texts.Codex)
             if (signal.Fits(entry.When) && _progress.Mark("codex:" + entry.Id) && _texts.CodexPopup && _settings.CodexPopup && entry.Popup
@@ -152,6 +176,7 @@ public partial class ChamberGame
         if (_step < 0) return;
         if (e.Kind == LevelEventKind.Planted) { _planted++; if (_harvests > 0) _sownOwn++; }
         if (e.Kind == LevelEventKind.Harvested) _harvests++;
+        if (e.Kind == LevelEventKind.SeedBought) _bought++;
     }
 
     /// <summary>What no event reports: a seed of a new kind in hand, an affordable lamp, a bamboo left in the dark.</summary>
@@ -184,6 +209,9 @@ public partial class ChamberGame
     private void GuideDayStarted()
     {
         _resultSignalled = false;
+        // 12-10 收尾环节步骤 29「进入第 2 天」本身换了天：接着等第 2 天布置阶段的那一步，不当成引导被打断。
+        if (_step >= 0 && _tutorial.Steps[_step].Wrap.Length > 0)
+            _wrapNext = _step + 1 < _tutorial.Steps.Length ? _step + 1 : -1;
         _step = -1;
         _tutorialLayer.Dismiss();
         if (_game.TurningActive || _titleMode || _show != ShowPart.None) return;   // 追加版: the day-7 show starts the day when it ends
@@ -243,6 +271,9 @@ public partial class ChamberGame
         : _game.BreakSeconds >= 0 ? "" : _texts.Day(_game.Level.Number).Fail;
 
     // ---- 第 1 天新手引导 ---------------------------------------------------------------------------
+    // 12-10 受控引导（飞书《关卡引导》第三章）：步骤在 data/tutorial.json；第 1 天走一份单独的当天数据（LoadOpening 的 levelOverride），
+    // 步骤里的「脚本」只给植物加生长、黑暗值、转形进度和放一次雾（规则层 LevelSimulation.Script.cs）；步骤 27 起的收尾环节
+    // 在第 1 天结算卡和第 2 天布置阶段出场（GuideStep.Wrap）。
 
     private void StartTutorial()
     {
@@ -250,21 +281,24 @@ public partial class ChamberGame
         _stepShown = _asking = false;
         _stepWait = 0;
         _tracked = -1;
-        _planted = _harvests = _sownOwn = 0;
+        _planted = _harvests = _sownOwn = _bought = 0;
         _tutorialRan = true;
-        _lampFree = false;
-        _litBeforeTurn.Clear();
-        _returnTo = null;
         _number = 0;
+        _wrapNext = -1;
+        _ramps.Clear();
     }
 
     /// <summary>Tutorial over (finished, skipped, or the day ended under it): never asked again by itself.</summary>
     private void EndTutorial()
     {
-        if (_step < 0) return;
+        bool running = _step >= 0 || _wrapNext >= 0;
         _step = -1;
+        _wrapNext = -1;
         _asking = false;
+        _ramps.Clear();
         _tutorialLayer.Dismiss();
+        ReleaseControl();
+        if (!running) return;
         _progress.Mark("tutorial");
         // 12-09 策划案：走完（或跳过）引导就在设置里把「新手引导」关掉，玩家在设置里再打开就能重新进入，不是让它再也找不到。
         if (_settings.Tutorial)
@@ -274,11 +308,30 @@ public partial class ChamberGame
         }
     }
 
+    /// <summary>「跳过引导」、重来、90 秒后选退出：第 1 天回到普通版的初始布置（空田、2 颗种子、无雾），脚本留下的一切不保留。</summary>
+    private void SkipTutorial()
+    {
+        bool guided = _guidedDay;
+        EndTutorial();
+        if (guided && _game.Level.Number == _tutorial.Day) { JumpToDay(_tutorial.Day, fresh: true); _messageTime = 0; }
+    }
+
+    /// <summary>The hand-back, or the end: the lamp keys, camera, difficulty and the clock are the player's again.</summary>
+    private void ReleaseControl()
+    {
+        _overlay.CameraLocked = false;
+        _game.ScriptProtect = false;
+        if (_guidedDay) _game.DarkScale = DarkScale;
+        if (_guideClock.Visible) { _guideClock.Visible = false; _clock.Visible = true; _seenHour = ClockMinutes() / 60; }
+        _speedIndex = 1;
+    }
+
     /// <summary>设置里「重新打开引导」的替身（调试键 tutorial.json restartKey）：回到第 1 天，重新问一遍。</summary>
     private void ReopenTutorial()
     {
         _progress.Forget("tutorial");
         _tutorialRan = false;
+        _wrapNext = -1;
         JumpToDay(_tutorial.Day, fresh: true);
         _messageTime = 0;
     }
@@ -286,31 +339,55 @@ public partial class ChamberGame
     private void TutorialClicked()
     {
         _idle = 0;
-        if (TutorialBlocking && !_asking) _clicked = true;
+        if (_step >= 0 && _stepShown && !StepSilent && !_asking) _clicked = true;
     }
 
     private void TutorialChosen(int index)
     {
-        if (!TutorialBlocking) return;
+        if (_step < 0 || !_stepShown || StepSilent) return;
         _idle = 0;
         _sound.Play(Sfx.F2);
         if (_asking)
         {
             _asking = false;
-            if (index == 1) EndTutorial();
+            if (index == 1) SkipTutorial();
             return;
         }
         var step = _tutorial.Steps[_step];
-        if (index < step.Choices.Length && step.Choices[index].Go == "quit") EndTutorial();
-        else { _progress.Mark("tutorial"); NextStep(null); }
+        if (index < step.Choices.Length && step.Choices[index].Go == "quit") { SkipTutorial(); return; }
+        // 「带我走一遍流程」：第 1 天换成引导版（长一些、没有目标以外的限制），从问询的下一步开始。
+        int next = _step + 1;
+        var guided = Days[_tutorial.Day - 1] with { DurationSeconds = _tutorial.GuidedSeconds, ClockHours = 24 };
+        LoadOpening(_tutorial.Day, fresh: true, null, announce: false, levelOverride: guided);
+        _tutorialRan = true;
+        _goalLine = false;
+        _messageTime = 0;
+        _game.ScriptProtect = true;
+        _game.DarkScale = Ui.DarkScaleNormal;   // 引导期间难度最低
+        _planted = _harvests = _sownOwn = _bought = 0;
+        _step = next - 1;
+        NextStep(null);
     }
 
-    // 最终版（最后修补）：BQ 做完以后，引导余下的步骤里 W A S D Q E 都不再锁，玩家随时能把光转回来 / 挪回来。
-    private static readonly Key[] LampKeys = { Key.W, Key.A, Key.S, Key.D, Key.Q, Key.E };
-
     private bool GuideAllowsKey(Key key) =>
-        !TutorialBlocking || (_lampFree && LampKeys.Contains(key))
-        || (!_asking && _tutorial.Steps[_step].Keys.Contains(key.ToString()));
+        !TutorialBlocking || (!_asking && _stepShown && _tutorial.Steps[_step].Keys.Contains(key.ToString()));
+
+    /// <summary>The cell a step names ("B1" = column B, row 1) on today's field, -1 when it does not fit.</summary>
+    private int SlotOf(string name)
+    {
+        if (name.Length < 2 || !int.TryParse(name[1..], out int row)) return -1;
+        int x = char.ToUpperInvariant(name[0]) - 'A', y = row - 1, n = _game.GridSize;
+        return x >= 0 && x < n && y >= 0 && y < n ? y * n + x : -1;
+    }
+
+    /// <summary>A click on this cell reaches the game only when the step names it (or its plant).</summary>
+    private bool GuideAllowsCell(int cell)
+    {
+        if (!TutorialBlocking) return true;
+        if (!_stepShown || _asking) return false;
+        int anchor = _game.AnchorOf(cell);
+        return _tutorial.Steps[_step].Cells.Any(name => SlotOf(name) is var s && s >= 0 && (s == cell || s == anchor));
+    }
 
     /// <summary>A lamp key was taken while a step showed: time runs again so the light can travel.</summary>
     private void GuideLampMoved()
@@ -318,34 +395,50 @@ public partial class ChamberGame
         _idle = 0;
         if (!TutorialBlocking) return;
         _lampMoved = _released = true;
-        if (_lampFree) _asking = false;   // 「还要继续引导吗」问着时动了灯：就是在继续
     }
 
-    /// <summary>最终版 (引导 BQ): the main light turned (Q / E) while a step showed.</summary>
+    /// <summary>The main light turned (Q / E) while a step showed.</summary>
     private void GuideLampTurned()
     {
         _idle = 0;
         if (!TutorialBlocking) return;
         _lampTurned = _released = true;
-        if (_lampFree) _asking = false;
-    }
-
-    /// <summary>最终版（最后修补）：BQ 那一转让哪一株离开了光（转之前照着、现在没照着），没有是 -1。先看跟着的那一株。</summary>
-    private int LeftLightByTurn()
-    {
-        foreach (int slot in _litBeforeTurn.OrderBy(s => s == _tracked ? 0 : 1))
-            if (_game.Slots[slot] != null && !Lit(slot)) return slot;
-        return -1;
     }
 
     private void NextStep(string? id)
     {
         int next = id == null ? _step + 1 : Array.FindIndex(_tutorial.Steps, s => s.Id == id);
+        _ramps.Clear();
         if (next < 0 || next >= _tutorial.Steps.Length) { EndTutorial(); return; }
+        // 收尾环节：下一步要等一个时刻（第 2 天布置阶段）就先回到「没有步骤」，到点再出场。
+        if (_step >= 0 && _tutorial.Steps[next].Wrap.Length > 0 && _tutorial.Steps[next].Wrap != _tutorial.Steps[_step].Wrap)
+        {
+            _wrapNext = next;
+            _step = -1;
+            _tutorialLayer.Dismiss();
+            return;
+        }
         _step = next;
         _stepShown = false;
         _stepWait = 0;
-        _tutorialLayer.Dismiss();
+    }
+
+    /// <summary>收尾环节的下一步，到了它等的时刻就出场：「result」= 第 1 天过关的结算卡出来，「day2」= 第 2 天布置阶段。</summary>
+    private void TryStartWrap()
+    {
+        if (_wrapNext < 0 || _step >= 0 || _titleMode || !_guided || _unlockCard.Showing || CutscenePlaying || _story.Running || ShellOpen) return;
+        var step = _tutorial.Steps[_wrapNext];
+        bool ready = step.Wrap switch
+        {
+            "result" => _game.Level.Number == _tutorial.Day && _result.Visible && _game.Status == LevelRunStatus.Won,
+            "day2" => _game.Level.Number == _tutorial.Day + 1 && _readyToStart && _game.Status == LevelRunStatus.Playing,
+            _ => true,
+        };
+        if (!ready) return;
+        _step = _wrapNext;
+        _wrapNext = -1;
+        _stepShown = false;
+        _stepWait = 0;
     }
 
     private int FirstAtStage(int stage)
@@ -355,13 +448,100 @@ public partial class ChamberGame
         return -1;
     }
 
-    private bool Lit(int slot) => slot >= 0 && _game.Slots[slot] != null && _game.CellsOf(slot).Any(_game.IsLit);
+    private bool PlantsAtLeast(int stage)
+    {
+        bool any = false;
+        for (int i = 0; i < _game.SlotCount; i++)
+            if (_game.Slots[i] is { } p) { any = true; if ((int)p.Stage < stage) return false; }
+        return any;
+    }
+
+    private void BeginStep(GuideStep step)
+    {
+        _stepTime = _idle = 0;
+        _released = _clicked = _lampMoved = _lampTurned = _asking = false;
+        _nextPressed = false;
+        _fogSeen = false;
+        _bought = 0;
+        if (step.ResetSpeed) _speedIndex = 1;
+        if (step.Advance is not ("planted" or "sownOwn")) _sowing = false;
+        _shoveling = _picking = false;
+        if (!step.KeepShop) _shopRow.Visible = false;
+        if (step.Track.Length > 0) _tracked = SlotOf(step.Track);
+        if (step.OpenCard && _tracked >= 0) Pin(_tracked);
+        // 迭代 7: a card left open earlier must not cover the plant this step points at.
+        if (step.Highlight.Contains("plant") && PlantBox() is { } aim)
+            _pinned.RemoveAll(s => s != _tracked && _cards.TryGetValue(s, out var c) && c.GetGlobalRect().Intersects(aim));
+        if (step.Advance == "card") _pinned.Remove(_tracked);   // the step is to open it
+        // 脚本：生长、黑暗值、转形进度的平滑推进，和这一天唯一的一场雾。
+        _ramps.Clear();
+        foreach (var r in step.Ramps)
+        {
+            int slot = SlotOf(r.Cell);
+            if (slot < 0 || _game.Slots[slot] is not { } plant) continue;
+            var ramp = new ActiveRamp { Slot = slot, Kind = r.Kind, Seconds = Math.Max(.05, r.Seconds), To = r.To, Stage = r.Stage };
+            if (r.Kind == "stage") ramp.Rate = _game.ScriptGrowthNeeded(slot, (GrowthStage)r.Stage) / ramp.Seconds;
+            else if (r.Kind == "dark") ramp.Start = plant.Darkness;
+            else if (r.Kind == "turn") ramp.Start = _game.TurnProgress(slot);
+            _ramps.Add(ramp);
+        }
+        if (step.Fog)
+        {
+            _game.ScriptFog("left", 5, 6);
+            _game.Advance(.01);   // the warning's arrow and countdown are drawn from the first moment it is in the rules
+        }
+        if (step.Text.Length > 0) _sound.Play(Sfx.F1);
+    }
+
+    /// <summary>Called with the game seconds that just passed (speed included): moves the step's ramps.</summary>
+    private void GuideRamps(double dt)
+    {
+        if (_ramps.Count == 0) return;
+        foreach (var r in _ramps)
+        {
+            if (r.Done || _game.Slots[r.Slot] is not { } plant) { r.Done = true; continue; }
+            r.Elapsed += dt;
+            double t = Math.Min(1, r.Elapsed / r.Seconds);
+            switch (r.Kind)
+            {
+                case "stage":
+                    if ((int)plant.Stage >= r.Stage) { r.Done = true; break; }
+                    _game.ScriptGrow(r.Slot, r.Rate * dt);
+                    if (t >= 1) { _game.ScriptGrow(r.Slot, _game.ScriptGrowthNeeded(r.Slot, (GrowthStage)r.Stage) + .01); r.Done = true; }
+                    break;
+                case "dark":
+                    _game.ScriptDarkness(r.Slot, r.Start + (r.To - r.Start) * t);
+                    r.Done = t >= 1;
+                    break;
+                case "turn":
+                    _game.ScriptTurn(r.Slot, r.Start + (1 - r.Start) * t);
+                    r.Done = t >= 1;
+                    break;
+            }
+        }
+    }
+
+    /// <summary>The hand-back (the last main step): the day has {@link FreeSeconds} left, everything is the player's again.</summary>
+    private void HandBack(GuideStep step)
+    {
+        _game.ScriptEndIn(120, step.EndIn);
+        ReleaseControl();
+        _stepShown = false;
+        int firstWrap = Array.FindIndex(_tutorial.Steps, s => s.Wrap.Length > 0);
+        _wrapNext = firstWrap;
+        _step = -1;
+        _ramps.Clear();
+        _tutorialLayer.Dismiss();
+    }
 
     private void UpdateTutorial(double delta)
     {
-        if (_step < 0) return;
-        if (_game.Status != LevelRunStatus.Playing || _story.Running || _game.Level.Number != _tutorial.Day) { EndTutorial(); return; }
+        _overlay.CameraLocked = _step >= 0;
+        if (_step < 0) { TryStartWrap(); return; }
         var step = _tutorial.Steps[_step];
+        bool wrap = step.Wrap.Length > 0;
+        if (!wrap && (_game.Status != LevelRunStatus.Playing || _story.Running || _game.Level.Number != _tutorial.Day)) { EndTutorial(); return; }
+        if (wrap && _game.Level.Number < _tutorial.Day) { EndTutorial(); return; }
         if (!_stepShown)
         {
             _stepWait += delta;
@@ -371,31 +551,15 @@ public partial class ChamberGame
                 "stage" => (_tracked = FirstAtStage(step.Stage)) >= 0,
                 _ => true,
             };
-            if (!ready) return;
+            if (!ready) { _tutorialLayer.Watch(); return; }
             _stepShown = true;
-            _stepTime = _idle = 0;
-            _released = _clicked = _lampMoved = _lampTurned = _asking = false;
-            if (step.ResetSpeed) _speedIndex = 1;
-            if (step.Advance is not ("planted" or "sownOwn")) _sowing = false;
-            _shoveling = _picking = false;
-            _shopRow.Visible = false;
-            if (step.OpenCard && _tracked >= 0) Pin(_tracked);
-            // 迭代 7: a card left open earlier (引导 B4) must not cover the plant this step points at.
-            if (step.Highlight.Contains("plant") && PlantBox() is { } aim)
-                _pinned.RemoveAll(s => s != _tracked && _cards.TryGetValue(s, out var c) && c.GetGlobalRect().Intersects(aim));
-            if (step.Advance == "card") _pinned.Remove(_tracked);   // the step is to open it
-            if (step.Advance == "turn")
-            {
-                _litBeforeTurn.Clear();
-                for (int i = 0; i < _game.SlotCount; i++)
-                    if (Lit(i)) _litBeforeTurn.Add(i);
-            }
-            if (!StepSilent) _sound.Play(Sfx.F1);
+            BeginStep(step);
         }
-        _stepTime += delta;
+        if (TimeRuns) _stepTime += delta;
         _idle += delta;
         // 迭代 7 (A3 and A4 are one step): the step's own clock starts at the first seed in the ground.
         if (step.Advance == "planted" && _planted == 0) _stepTime = 0;
+        _fogSeen |= _game.ScriptFogActive;
 
         bool gone = _tracked >= 0 && _game.Slots[_tracked] == null;
         bool done = step.Advance switch
@@ -406,43 +570,29 @@ public partial class ChamberGame
             "lamp" => _lampMoved,
             "turn" => _lampTurned,
             "darkness" => (_tracked = Array.FindIndex(_game.Slots.ToArray(), p => p is { } plant && plant.Darkness >= step.Darkness)) >= 0,
-            "lit" => gone || (_released && Lit(_tracked)),
             "card" => gone || _open.Contains(_tracked),
             "speed" => Math.Abs(Speeds[_speedIndex] - step.Speed) < 1e-6,
             "harvested" => _harvests > 0 || gone,
             "sownOwn" => _sownOwn > 0 || SowableSeeds == 0,
+            "stage" => PlantsAtLeast(step.AllStage),
+            "form" => _tracked >= 0 && _game.FormOf(_tracked)?.ToString() == step.Form,
+            "fogEnd" => _fogSeen && !_game.ScriptFogActive,
+            "shop" => _shopRow.Visible,
+            "bought" => _bought > 0,
+            "nextDay" => _nextPressed,
             _ => false,
         };
         if (done)
         {
             if (step.Advance == "harvested") _pinned.Remove(_tracked);
-            if (step.Advance == "turn")
-            {
-                // 最终版（最后修补）：转过以后不再锁灯；这一转让哪株离开了光，就先回到「把光挪回来」那一步（同一句），指着它。
-                _lampFree = true;
-                int left = LeftLightByTurn();
-                int back = Array.FindIndex(_tutorial.Steps, s => s.Advance == "lit");
-                if (left >= 0 && back >= 0 && _step + 1 < _tutorial.Steps.Length)
-                {
-                    _tracked = left;
-                    _returnTo = _tutorial.Steps[_step + 1].Id;
-                    NextStep(_tutorial.Steps[back].Id);
-                    return;
-                }
-            }
-            if (step.Advance == "lit" && _returnTo != null)
-            {
-                string go = _returnTo;
-                _returnTo = null;
-                NextStep(go);
-                return;
-            }
+            if (step.CloseCard) _pinned.Remove(_tracked);
+            if (step.EndIn > 0) { HandBack(step); return; }
             NextStep(null);
             return;
         }
         if (step.AutoSeconds > 0 && _stepTime >= step.AutoSeconds) { NextStep(step.TimeoutGo); return; }
-        if (StepSilent) { _tutorialLayer.Dismiss(); return; }
-        bool waits = step.Advance is "darkness" or "choice" || (step.Advance == "lit" && _released);
+        if (StepSilent) { _tutorialLayer.Watch(); return; }
+        bool waits = step.Advance is "choice" or "stage" or "form" or "fogEnd" or "auto" || step.AutoSeconds > 0;
         if (!_asking && !waits && _idle >= _tutorial.IdleSeconds) { _asking = true; _sound.Play(Sfx.F1); }
 
         var quads = step.Highlight.SelectMany(GuideQuads).ToList();
@@ -451,11 +601,10 @@ public partial class ChamberGame
         else
         {
             bool choice = step.Advance == "choice", click = step.Advance == "click";
-            int shown = _tutorial.Steps.Count(s => s.Advance != "choice" && s.Text.Length > 0);
-            // 最终版（最后修补）：BQ 之后回到「把光挪回来」时步数不往回跳（仍显示 BQ 那一步的数）。
-            int number = _number = Math.Max(_number, _tutorial.Steps.Take(_step + 1).Count(s => s.Advance != "choice" && s.Text.Length > 0));
-            _tutorialLayer.Present(choice ? "" : $"引导 {number:00} / {shown:00}", step.Text, quads,
-                passThrough: !click && !choice && step.Keys.Length == 0 && step.Advance != "darkness",
+            int shown = _tutorial.Steps.Count(s => s.Advance != "choice" && s.Text.Length > 0 && !s.NoCount);
+            int number = _number = Math.Max(_number, _tutorial.Steps.Take(_step + 1).Count(s => s.Advance != "choice" && s.Text.Length > 0 && !s.NoCount));
+            _tutorialLayer.Present(choice || step.NoCount ? "" : $"引导 {number:00} / {shown:00}", step.Text, quads,
+                passThrough: !click && !choice && step.Keys.Length == 0 && step.Advance != "darkness" && step.Advance != "auto",
                 choice ? step.Choices.Select(c => c.Text).ToArray() : null,
                 click ? _tutorial.ClickText : "", choice ? "" : _tutorial.SkipText);
         }
@@ -512,6 +661,20 @@ public partial class ChamberGame
             case "plant":
                 if (PlantBox() is { } box) yield return Quad(box);
                 break;
+            case "cells":   // 12-10: the cells the step names
+                foreach (var name in _tutorial.Steps[_step].Cells)
+                    if (SlotOf(name) is var named and >= 0) yield return _view.PitOutline(named, .04f);
+                break;
+            case "points": yield return Quad(_points.GetGlobalRect().Grow(6)); break;
+            case "next": yield return Quad(_next.GetGlobalRect().Grow(5)); break;
+            case "shop": yield return Quad(_shop.GetGlobalRect().Grow(5)); break;
+            case "shelf":
+                if (_shopRow.Visible) yield return Quad(_shopRow.GetGlobalRect().Grow(5));
+                break;
+            case "ware":   // the pansy's button on the shelf
+                if (_shopRow.Visible && _shopRow.GetNodeOrNull<Button>("Buy_pansy") is { } ware) yield return Quad(ware.GetGlobalRect().Grow(5));
+                break;
+            case "resultCard": yield return Quad(_resultCard.GetGlobalRect().Grow(4)); break;
             case "beam":
                 var lit = Enumerable.Range(0, _game.SlotCount).Where(_game.IsLit).ToList();
                 if (lit.Count == 0) break;

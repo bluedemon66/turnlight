@@ -51,6 +51,7 @@ public partial class ChamberGame
     private void PressNext()
     {
         if (_unlockCard.Showing) return;
+        _nextPressed = true;   // 12-10 收尾环节步骤 29
         if (UnlocksOn && _game.Status == LevelRunStatus.Won && !_ended && UnlockAfter(_game.Level.Number) is { } unlock
             && _progress.Mark("unlock:" + unlock.Id))
         {
