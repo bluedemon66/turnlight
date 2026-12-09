@@ -5,6 +5,9 @@ extends SceneTree
 var game: Node
 var hud: Control
 var failed := false
+var capture := false
+var saved := 0
+const SHOTS := "res://docs/ui-mockup/guide-1210"
 
 
 func _initialize() -> void:
@@ -12,6 +15,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	capture = DisplayServer.get_name() != "headless"
+	if capture:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SHOTS))
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
 	await _frames(3)
@@ -39,15 +45,21 @@ func _run() -> void:
 	game.call("PressPitForTest", 0)
 	await _frames(3)
 	_expect(game.call("IsPitEmptyForTest", 0) and game.call("TutorialStepForTest") == "G04", "G04 takes B1 only, not A1")
-	game.call("PressPitForTest", 1)
-	_expect(await _at("G05"), "B1 sown, then A1")
+	# 真点击（走视口的输入，经过引导层）：A1 点不进去，B1 点得进去。
+	await _click_slot(0)
+	await _click_at(Vector2(30, 200))
+	_expect(game.call("IsPitEmptyForTest", 0) and game.call("TutorialStepForTest") == "G04", "a real click on A1 or on nothing does nothing at G04")
+	await _click_slot(1)
+	_expect(await _at("G05"), "B1 sown by a real click, then A1")
 	var el: float = game.call("ElapsedSeconds")
 	await _frames(30)
 	_expect(is_equal_approx(game.call("ElapsedSeconds"), el), "G05 holds the day's time")
 	game.call("PressPitForTest", 4)
 	await _frames(2)
 	_expect(game.call("IsPitEmptyForTest", 4), "G05 takes A1 only")
-	game.call("PressPitForTest", 0)
+	await _click_slot(4)
+	_expect(game.call("IsPitEmptyForTest", 4), "a real click on the wrong cell does nothing at G05")
+	await _click_slot(0)
 	_expect(await _at("G06"), "both seeds down")
 	game.call("TutorialClickForTest")
 	await _frames(3)
@@ -82,14 +94,18 @@ func _run() -> void:
 	game.call("PressPitForTest", 0)
 	await _frames(3)
 	_expect(game.call("TutorialStepForTest") == "G12a", "G12a takes B1 only")
-	game.call("PressPitForTest", 1)
+	await _click_slot(0)
+	_expect(game.call("TutorialStepForTest") == "G12a", "a real click on A1 does nothing at G12a")
+	await _click_slot(1)
 	_expect(await _at("G12b", 5.0), "B1's card is open")
 	game.call("TutorialClickForTest")
 	_expect(await _at("G13", 5.0), "the speed")
 	game.call("PressKeyForTest", "Space")
 	await _frames(3)
 	_expect(not game.call("PausedForTest"), "Space does nothing at G13")
-	hud.get_node("Speed").pressed.emit()
+	await _click_at(Vector2(30, 200))
+	_expect(game.call("TutorialStepForTest") == "G13", "a real click elsewhere does nothing at G13")
+	await _click_control(hud.get_node("Speed"))
 	await _frames(3)
 	_expect(game.call("TutorialStepForTest") == "G14" and (hud.get_node("Speed") as Button).text == "2×", "2× goes on to the quick growth")
 	_expect(await _at("G15", 25.0), "both plants mothers")
@@ -198,11 +214,50 @@ func _run() -> void:
 	quit(1 if failed else 0)
 
 
+func _click_at(point: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	root.push_input(motion, true)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.position = point
+		e.global_position = point
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		e.pressed = down
+		root.push_input(e, true)
+		await _frames(2)
+
+
+func _click_slot(slot: int) -> void:
+	var size := root.get_visible_rect().size
+	var sum := Vector2.ZERO
+	var n := 0
+	for y in range(80, int(size.y) - 90, 8):
+		for x in range(60, int(size.x) - 60, 8):
+			if game.call("SlotAtScreenForTest", Vector2(x, y)) == slot:
+				sum += Vector2(x, y)
+				n += 1
+	if n > 0:
+		await _click_at(sum / n)
+	else:
+		print("no screen point for cell ", slot)
+
+
+func _click_control(node: Node) -> void:
+	var c := node as Control
+	await _click_at(c.get_global_rect().get_center())
+
+
 func _at(id: String, seconds := 4.0) -> bool:
 	var waited := 0.0
 	while waited <= seconds:
 		if game.call("TutorialStepForTest") == id and game.call("TutorialShownForTest") or (game.call("TutorialStepForTest") == id and id in ["G01"]):
 			await _frames(2)
+			if capture:
+				await _frames(40)
+				_shot(id)
 			return true
 		await process_frame
 		waited += game.get_process_delta_time()
@@ -221,3 +276,9 @@ func _expect(ok: bool, what: String) -> void:
 func _frames(count: int) -> void:
 	for i in count:
 		await process_frame
+
+
+func _shot(stem: String) -> void:
+	var image := root.get_texture().get_image()
+	image.save_png(ProjectSettings.globalize_path("%s/%s.png" % [SHOTS, stem]))
+	saved += 1
