@@ -1095,7 +1095,9 @@ public partial class ChamberGame : Node
         else if (_game.TryShovel(cell))
         {
             Notify($"已铲除 {Plot(cell)}。");
-            _shoveling = _game.RewardPoints >= _game.Rules.ShovelCost;
+            // 12-09（豪猪 5：铲子用完仍然选中，容易误铲）：铲掉一株就放下铲子；没铲成（空格、竹柱、点数不够）仍拿着。
+            // 搬家（第 7 天起）本来就是搬完一次、换完一次就放下（Move）。
+            _shoveling = false;
         }
         else Refuse($"奖励点不够，铲子要 {_game.Rules.ShovelCost} 点。");
     }
