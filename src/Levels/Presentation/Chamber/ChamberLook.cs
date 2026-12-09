@@ -138,9 +138,9 @@ public static class ChamberLook
     public static float Sketch => SketchOn ? 1f : 0f;
 
     /// <summary>The paper the floor is drawn on (lit by the chamber's light like the stone was): grey-blue sketch paper by default, an old warm sheet at dawn.</summary>
-    public static Color SketchPaper => Current == Kind.Dawn ? new Color(.47f, .44f, .39f) : new Color(.43f, .45f, .5f);
+    public static Color SketchPaper => Current == Kind.Dawn ? new Color(.47f, .44f, .39f) : new Color(.41f, .42f, .45f);
     /// <summary>The ink: deep blue-black.</summary>
-    public static Color SketchInk => Current == Kind.Dawn ? new Color(.06f, .065f, .11f) : new Color(.02f, .028f, .06f);
+    public static Color SketchInk => Current == Kind.Dawn ? new Color(.2f, .125f, .07f) : new Color(.17f, .105f, .06f);
     /// <summary>What the far floor fades to (the paper in the chamber's shade, no longer drawn on).</summary>
     public static Color SketchFar => Current == Kind.Dawn ? new Color(.2f, .2f, .21f) : new Color(.05f, .055f, .07f);
 

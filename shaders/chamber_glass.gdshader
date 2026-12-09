@@ -23,6 +23,14 @@ uniform vec3 mist_tint : source_color = vec3(0.62, 0.66, 0.7);
 // clear track behind it; glint = the chamber's warm light glancing off the panes that face the right way.
 uniform float drops = 0.0;
 uniform float glint = 0.0;
+// 12-09 钢笔素描 (interface.sketchFloor): 0 = as it was. 1: the panels take a little of the paper's tone, the frame is
+// gone over in ink along every panel edge (a line of uneven weight, a little off the strut now and then) and each pane
+// carries a very faint diagonal hatching, its own direction per pane. UV2 holds the barycentric corner (ChamberView.BuildDome).
+uniform float sketch = 0.0;
+uniform float strut_half = 0.066;   // the struts' half width (ChamberView sets it with the room's size)
+uniform vec3 paper_color : source_color = vec3(0.43, 0.45, 0.5);
+uniform vec3 ink_color : source_color = vec3(0.02, 0.028, 0.06);
+varying vec3 bary;
 
 varying vec3 world_pos;
 varying float panel_rnd;
@@ -38,9 +46,13 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	panel_rnd = hash(COLOR.rg * 37.0 + COLOR.b * 11.0);
 	to_field = (VIEW_MATRIX * vec4(vec3(0.0, 1.2, 0.0) - world_pos, 0.0)).xyz;
+	bary = vec3(UV2, 1.0 - UV2.x - UV2.y);
 }
 
 void fragment() {
+	vec3 bw = fwidth(bary);
+	vec2 duv = fwidth(UV);
+	float wpp = max(length(fwidth(world_pos)) * 0.7, 1e-5);   // world units per pixel here
 	float h = clamp(world_pos.y / dome_height, 0.0, 1.0);
 	float fresnel = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
 	vec3 glass = mix(low_color, high_color, pow(h, 0.8)) * (0.75 + 0.5 * panel_rnd);
@@ -85,6 +97,31 @@ void fragment() {
 		float mirror = max(dot(reflect(-VIEW, n), normalize(to_field)), 0.0);
 		mirror *= mirror; mirror *= mirror;
 		glass += warm * glint * (0.42 * mirror * mirror + 0.1 * mirror) * (0.6 + 0.8 * panel_rnd);
+	}
+	if (sketch > 0.5) {
+		float h_ink = 1.0 - h;
+		// The glass takes the paper's hue at its own brightness (the drawing's palette, the same light).
+		vec3 lw = vec3(0.3, 0.59, 0.11);
+		glass = mix(glass, paper_color * dot(glass, lw) / max(dot(paper_color, lw), 0.01), 0.35);
+		// Faint diagonal hatching on the pane (its own UV, so it stays on the glass), thinning toward the top.
+		float ang = 0.6 + 1.9 * panel_rnd;
+		vec2 dir = vec2(cos(ang), sin(ang));
+		float spacing = 0.05;
+		float u = dot(UV, dir) / spacing + 0.25 * vnoise(UV * 1.5 + panel_rnd * 20.0);
+		float du = length(duv) / spacing;
+		float idx = floor(u);
+		float on = step(hash(vec2(idx, panel_rnd * 91.0)), 0.55);
+		float d = abs(fract(u) - 0.5);
+		float line = clamp((0.09 - d) / max(du, 1e-4) + 0.5, 0.0, 1.0) * on;
+		line = mix(line, 0.09 * 0.55, smoothstep(0.2, 0.5, du));
+		glass = mix(glass, ink_color, line * (0.06 + 0.05 * h_ink));
+		// The frame gone over in ink: a line of 1.2–3 px just outside each strut (the strut is strut_half wide each side
+		// of the panel's edge), wavering a little.
+		vec3 e = bary / max(bw, vec3(1e-5));   // distance to each edge in pixels
+		float wander = vnoise(world_pos.xz * 2.5 + world_pos.y * 1.7);
+		float edge_px = min(e.x, min(e.y, e.z)) - strut_half / wpp - 1.2 * (wander - 0.5);
+		float weight = 0.8 + 0.8 * vnoise(world_pos.xz * 1.3 - world_pos.y * 2.1 + 5.0);
+		glass = mix(glass, ink_color, clamp(0.5 * weight - abs(edge_px - 0.5 * weight) + 0.5, 0.0, 1.0) * 0.55);
 	}
 	ALBEDO = glass;
 	ALPHA = 0.96;
