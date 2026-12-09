@@ -126,9 +126,9 @@ func _cg3() -> void:
 		if shots == 0 and Time.get_ticks_msec() - started_ms > 3000:
 			shots += 1
 			await _shot("cg3-a-3秒")
-		if shots == 1 and Time.get_ticks_msec() - started_ms > 20000:
+		if shots == 1 and Time.get_ticks_msec() - started_ms > 15000:   # 12-09: CG3 is 18.6 s now (was 30)
 			shots += 1
-			await _shot("cg3-b-20秒")
+			await _shot("cg3-b-15秒")
 	print("CG: CG3 自然播完，用时 %.1f 秒" % ((Time.get_ticks_msec() - started_ms) / 1000.0))
 	_check(not time_moved and not result_shown, "CG3 播放时游戏时间停在 %.2f 秒、没有结算卡" % held_at)
 	_check(game.call("StatusForTest") == "Playing" and absf(game.call("ElapsedSeconds") - held_at) < 0.2, "CG3 播完回到游戏，时间从 %.2f 秒接着走" % held_at)
