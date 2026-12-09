@@ -241,6 +241,8 @@ func _run() -> void:
 	await _frames(2)
 	if not _check(game.call("EventLog").has("BudGiven"), "day seven hover bud reaches its recipient"):
 		return
+	if not _check(game.call("OpenCardSlots").is_empty(), "sending the bud closes the source card"):
+		return
 
 	# Use the real fern card after growing a fern seed in the fixed main beam (day 9 hands out none since 12-06).
 	game.call("JumpToDayForTest", 9)

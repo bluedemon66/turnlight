@@ -5,8 +5,8 @@ using OneBeam.Levels.Domain;
 namespace OneBeam.Levels.Presentation.Chamber;
 
 /// <summary>
-/// One info card for one pit (监控画面案 ⑤). Several can be open at once; ChamberGame decides
-/// which are open, places them and draws their leader lines. The panel captures field clicks while its buttons handle card actions.
+/// A pit's detail card. ChamberGame chooses the active card, places it and draws its leader line.
+/// The panel captures field clicks while its buttons handle card actions.
 /// </summary>
 public partial class PlantCard : PanelContainer
 {

@@ -43,8 +43,7 @@ public partial class ChamberGame : Node
     private Label _resultTitle = null!, _resultSummary = null!, _resultNote = null!;
     private Button _next = null!, _retry = null!;
 
-    // Info cards (监控画面案 ⑤): shown only when a pit is clicked — never on hover, never by themselves.
-    // _open keeps the order they appeared in; the last one is drawn on top.
+    // Field details show one clicked pit at a time. The tutorial can also open its target's card.
     private readonly Dictionary<int, PlantCard> _cards = new();
     private readonly List<int> _open = new();
     private readonly List<int> _pinned = new();
@@ -1073,7 +1072,8 @@ public partial class ChamberGame : Node
         int from = _givingFrom;
         _givingFrom = -1;
         if (target == from) { _messageTime = 0; return; }
-        if (!_game.TryGiveBud(from, target)) Refuse("花苞只能送给植物。");
+        if (_game.TryGiveBud(from, target)) _pinned.Remove(from);
+        else Refuse("花苞只能送给植物。");
     }
 
     /// <summary>Tests only: give a bud from one slot to another, as the card button and a click would.</summary>
@@ -1097,13 +1097,13 @@ public partial class ChamberGame : Node
 
     // ---- Info cards -------------------------------------------------------------------------
 
-    /// <summary>A click keeps the card open (on top) until it is closed, time speed changes, or pause.</summary>
+    /// <summary>Open this pit's card in place of the previous one.</summary>
     private void Pin(int slot)
     {
         bool shown = _open.Contains(slot);
-        _pinned.Remove(slot);
+        _pinned.Clear();
         _pinned.Add(slot);
-        _open.Remove(slot);
+        _open.Clear();
         _open.Add(slot);
         if (!shown) _sound.Play(Sfx.F1);
     }
@@ -1575,8 +1575,10 @@ public partial class ChamberGame : Node
             if (_game.BudSeedsMade.Seeds > 0)
                 LedgerRow(_resultLedger, $"花苞变成{PlantInfo.SeedName(_game, _game.Level.BudSeeds!.Species)}{(_game.BudSeedsMade.Buds > 0 ? $"（{_game.BudSeedsMade.Buds} 个没送出）" : "")}，保留到下一天",
                     $"{_game.BudSeedsMade.Seeds} 颗", ChamberStyle.Cream, ChamberStyle.Cream);
-            if (_game.Earned.Count > 0)
-                LedgerRow(_resultTotal, $"今天共得 {_game.Earned.Sum(e => e.Points)} 点", $"现有 {_game.RewardPoints} 点", ChamberStyle.Cream, ChamberStyle.Gold);
+            int earnedPoints = _game.Earned.Sum(e => e.Points);
+            if (earnedPoints > 0)
+                LedgerRow(_resultTotal, $"获得 {earnedPoints} 奖励点", $"现有 {_game.RewardPoints} 点",
+                    ChamberStyle.Gold, ChamberStyle.Cream, labelSize: ChamberStyle.DisplaySize);
         }
         else
             // 迭代 1's record of a lost day. 迭代 2: no points are kept on a lost day, so no point rows.
@@ -1604,10 +1606,11 @@ public partial class ChamberGame : Node
     };
 
     /// <summary>迭代 2: one ledger row — the label, and its number in the right-hand column (or, for the record of a lost day, its text).</summary>
-    private static void LedgerRow(GridContainer grid, string label, string value, Color labelColor, Color valueColor, bool valueLeft = false)
+    private static void LedgerRow(GridContainer grid, string label, string value, Color labelColor, Color valueColor,
+        bool valueLeft = false, int labelSize = ChamberStyle.BodySize)
     {
-        var l = ChamberStyle.Text("Label", label, 18, labelColor);
-        var v = ChamberStyle.Text("Value", value, 18, valueColor);
+        var l = ChamberStyle.Text("Label", label, labelSize, labelColor);
+        var v = ChamberStyle.Text("Value", value, ChamberStyle.BodySize, valueColor);
         l.SizeFlagsHorizontal = valueLeft ? Control.SizeFlags.Fill : Control.SizeFlags.ExpandFill;
         v.SizeFlagsHorizontal = valueLeft ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
         v.HorizontalAlignment = valueLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right;
