@@ -205,8 +205,31 @@ public partial class JournalPanel : PanelContainer
         return column;
     }
 
-    private static Label Wrapped(string name, string text, int size, Color color)
+    /// <summary>
+    /// 12-09（Xingtong 9：图鉴里的重点用别的颜色）：in data/texts.json a codex text marks what matters with [k]…[/k]
+    /// (numbers with their units, each stage's 生机, the conditions, what makes the day fail); it is shown in the UI's gold.
+    /// Text with marks becomes a RichTextLabel set like the Label it replaces; text without stays a Label.
+    /// </summary>
+    private static Control Wrapped(string name, string text, int size, Color color)
     {
+        if (text.Contains("[k]"))
+        {
+            var rich = new RichTextLabel
+            {
+                Name = name, BbcodeEnabled = true, FitContent = true, ScrollActive = false, AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(120, 0),
+            };
+            rich.AddThemeFontOverride("normal_font", ChamberStyle.Serif);
+            rich.AddThemeFontSizeOverride("normal_font_size", size);
+            rich.AddThemeColorOverride("default_color", color);
+            rich.AddThemeColorOverride("font_shadow_color", ChamberStyle.Current.Halo with { A = .7f * ChamberStyle.Current.Halo.A });
+            rich.AddThemeConstantOverride("shadow_offset_x", 0);
+            rich.AddThemeConstantOverride("shadow_offset_y", 1);
+            rich.AddThemeConstantOverride("shadow_outline_size", 4);
+            rich.AddThemeConstantOverride("line_separation", ChamberStyle.LineSpacing);
+            rich.Text = Keyed(text, ChamberStyle.Gold with { A = color.A });
+            return rich;
+        }
         var label = ChamberStyle.Text(name, text, size, color);
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -214,6 +237,17 @@ public partial class JournalPanel : PanelContainer
         label.AddThemeConstantOverride("line_spacing", ChamberStyle.LineSpacing);
         return label;
     }
+
+    /// <summary>12-09: 「[k]…[/k]」 as BBCode in <paramref name="key"/>'s colour; any other bracket is shown as it is.</summary>
+    public static string Keyed(string text, Color key)
+    {
+        const string open = "\u0001", close = "\u0002";
+        string s = text.Replace("[k]", open).Replace("[/k]", close).Replace("[", "[lb]");
+        return s.Replace(open, $"[color=#{key.ToHtml(true)}]").Replace(close, "[/color]");
+    }
+
+    /// <summary>12-09: a codex text without its marks (for anything that shows it as plain text).</summary>
+    public static string Plain(string text) => text.Replace("[k]", "").Replace("[/k]", "");
 }
 
 /// <summary>

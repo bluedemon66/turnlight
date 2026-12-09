@@ -208,8 +208,9 @@ func _run() -> void:
 	if not _check(entries.get_node("Entry_fern").text.contains("未记录") and entries.get_node_or_null("Body_pansy") != null, "the codex shows what is known and hides the rest"):
 		return
 	var body := ""
-	for label in entries.get_node("Body_pansy").find_children("Point", "Label", true, false):
-		body += (label as Label).text
+	# 12-09: a point with marked words ([k]…[/k]) is a RichTextLabel.
+	for label in entries.get_node("Body_pansy").find_children("Point", "", true, false):
+		body += (label as RichTextLabel).get_parsed_text() if label is RichTextLabel else (label as Label).text
 	if not _check(body.contains("青形借光") and not body.contains("花苞") and not body.contains("挡雾"), "an entry does not tell of what comes on later days"):
 		return
 	await _shot("codex")
