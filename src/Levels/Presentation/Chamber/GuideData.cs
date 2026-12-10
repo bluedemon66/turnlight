@@ -93,6 +93,8 @@ public sealed record GuideStep
     public double EndIn { get; init; }
     /// <summary>The wrap-up steps wait for a moment instead of following at once: "result" (day 1's result card) or "day2" (day 2's set-up).</summary>
     public string Wrap { get; init; } = "";
+    /// <summary>The foot line of a reading step when it is not the usual 「按任意键继续」 (the last step ends the tutorial).</summary>
+    public string ContinueText { get; init; } = "";
 }
 
 public sealed record GuideHint
@@ -114,6 +116,8 @@ public sealed record TutorialData
     public string IdleQuit { get; init; } = "";
     public string SkipText { get; init; } = "";
     public string ClickText { get; init; } = "";
+    /// <summary>12-10: the foot line of a step the player only watches (「观察中」).</summary>
+    public string ObserveText { get; init; } = "观察中";
     public string RestartKey { get; init; } = "F1";
     public bool ForceAsk { get; init; }
     public string GoalLine { get; init; } = "";

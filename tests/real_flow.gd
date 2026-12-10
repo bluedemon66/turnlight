@@ -78,7 +78,7 @@ func _phase_one() -> void:
 		await _shot("p1-fail-G02")
 		return
 	_log("引导版第 1 天：时钟位置「%s」" % game.call("GuideClockTextForTest"))
-	await _click_free()
+	await _continue()
 	if not await _step("G03"):
 		return
 	await _click_control(hud.get_node("Seeds"))
@@ -94,7 +94,7 @@ func _phase_one() -> void:
 	await _click_slot(0)
 	if not await _step("G06"):
 		return
-	await _click_free()
+	await _continue()
 	await _wait(0.3)
 	await _click_slot(4)
 	await _key(KEY_D)
@@ -103,7 +103,7 @@ func _phase_one() -> void:
 	if not await _step("G08", 2400):
 		return
 	await _shot("p1-03-G08")
-	await _click_free()
+	await _continue()
 	if not await _step("G09"):
 		return
 	await _key(KEY_D)
@@ -111,9 +111,18 @@ func _phase_one() -> void:
 	if not _check(game.call("TutorialStepForTest") == "G09", "G09 只认 S"):
 		return
 	await _key(KEY_S)
-	if not await _step("G11", 3000):
+	if not await _step("G10a"):
 		return
-	await _shot("p1-04-G11")
+	await _continue()
+	if not await _step("G10b"):
+		return
+	await _continue()
+	if not await _step("G11a", 3000):
+		return
+	await _shot("p1-04-G11a")
+	await _continue()
+	if not await _step("G11b"):
+		return
 	await _key(KEY_W)
 	if not await _step("G12a", 900):
 		return
@@ -124,25 +133,25 @@ func _phase_one() -> void:
 	await _click_slot(1)
 	if not await _step("G12b"):
 		return
-	await _click_free()
+	await _continue()
 	if not await _step("G13"):
 		return
 	await _click_control(hud.get_node("Speed"))
 	if not await _step("G15", 3600):
 		return
 	await _shot("p1-05-G15")
-	await _click_free()
+	await _continue()
 	if not await _step("G16"):
 		return
 	await _shot("p1-05b-fog-warning")
-	await _click_free()
+	await _continue()
 	if not await _step("G17", 2400):
 		return
 	await _shot("p1-05c-yellow")
-	await _click_free()
+	await _continue()
 	if not await _step("G18"):
 		return
-	await _click_free()
+	await _continue()
 	if not await _step("G20", 3600):
 		return
 	await _key(KEY_D)
@@ -156,14 +165,15 @@ func _phase_one() -> void:
 	if not _check(harvest != null and harvest.is_visible_in_tree(), "母体的信息卡上有「收割」"):
 		return
 	await _click_control(harvest)
-	if not await _step("G25"):
+	if not await _step("G25a"):
 		return
 	await _click_control(hud.get_node("Seeds"))
-	await _wait(0.2)
+	if not await _step("G25b"):
+		return
 	await _click_slot(1)
 	if not await _step("G26"):
 		return
-	await _click_free()
+	await _continue()
 	await _wait(0.5)
 	if not _check(game.call("TutorialStepForTest") == "" and game.call("GuideClockTextForTest") == "", "引导走完，时钟回来"):
 		return
@@ -180,10 +190,10 @@ func _phase_one() -> void:
 	if not await _step("G27", 60 * 30):
 		return
 	await _shot("p1-06-result-G27")
-	await _click_free()
+	await _continue()
 	if not await _step("G28"):
 		return
-	await _click_free()
+	await _continue()
 	if not await _step("G29"):
 		return
 	await _click_control(next)
@@ -195,7 +205,7 @@ func _phase_one() -> void:
 	await _skip_story()
 	if not await _step("G30", 600):
 		return
-	await _click_free()
+	await _continue()
 	if not await _step("G31"):
 		return
 	await _click_control(hud.get_node("Shop"))
@@ -208,7 +218,7 @@ func _phase_one() -> void:
 		return
 	if not _check(game.call("PointsForTest") == points_before - 2, "真的买了一颗三色堇（点数 %d → %d）" % [points_before, game.call("PointsForTest")]):
 		return
-	await _click_free()
+	await _continue()
 	await _wait(0.5)
 	if not _check(game.call("TutorialStepForTest") == "" and not game.call("TutorialSettingForTest"), "收尾环节走完，设置里的引导自动关了"):
 		return
@@ -522,6 +532,12 @@ func _click_control(node: Node) -> void:
 
 
 ## 引导框外的空处（左上角下面一点）。
+# 12-10: a reading step goes on with any key (not a click); wait out the 0.4 s guard first.
+func _continue() -> void:
+	await _wait(0.6)
+	await _key(KEY_Z)
+
+
 func _click_free() -> void:
 	await _click_at(Vector2(30, 200))
 

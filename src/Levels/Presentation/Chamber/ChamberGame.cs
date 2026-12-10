@@ -829,6 +829,7 @@ public partial class ChamberGame : Node
         if (UnlockKey(control)) { GetViewport().SetInputAsHandled(); return; }   // 12-08 过关解锁卡
         if (ShellKey(control)) { GetViewport().SetInputAsHandled(); return; }
         if (ShowKey(control)) { GetViewport().SetInputAsHandled(); return; }
+        if (GuideContinueKey(control)) { GetViewport().SetInputAsHandled(); return; }   // 12-10: 阅读步按任意键继续，这一下不传给游戏
         if (_story.Running)
         {
             // 转折: the lamp has stopped; Q/E only make the stuck sound.

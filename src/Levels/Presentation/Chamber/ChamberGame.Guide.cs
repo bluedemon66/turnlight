@@ -30,6 +30,7 @@ public partial class ChamberGame
     private int _number;
     private double _stepTime, _stepWait, _idle;
     private int _tracked = -1, _planted, _harvests, _sownOwn;
+    private double _shownFor;                // 12-10: seconds the current step has been on screen (a held key cannot skip a reading step)
     private bool _tutorialRan, _goalLine, _resultSignalled, _lampOfferSeen;
     private readonly HashSet<string> _speciesSeen = new();
     // 12-10 受控引导（《关卡引导》三）：
@@ -81,7 +82,12 @@ public partial class ChamberGame
     public bool TutorialHoldingForTest() => TutorialHolding;
     public bool TutorialAskingForTest() => _asking;
     public string TutorialTextForTest() => _tutorialLayer.Visible ? _tutorialLayer.TextForTest : "";
-    public void TutorialClickForTest() => TutorialClicked();
+    public void TutorialClickForTest() => TutorialContinueForTest();
+    public bool TutorialReadingForTest() => _step >= 0 && _stepShown && KindOf(_tutorial.Steps[_step]) == TutorialLayer.GuideKind.Read;
+    public string TutorialKindForTest() => _step >= 0 ? KindOf(_tutorial.Steps[_step]).ToString() : "";
+    public string TutorialFootForTest() => _tutorialLayer.ClickTextForTest;
+    public string TutorialActionForTest() => _tutorialLayer.ActionForTest;
+    public bool TutorialBreathingForTest() => _tutorialLayer.BreathingForTest;
     public void TutorialChooseForTest(int index) => TutorialChosen(index);
     public void TutorialIdleForTest(double seconds) => _idle = seconds;
     public int TrackedSlotForTest() => _tracked;
@@ -336,11 +342,30 @@ public partial class ChamberGame
         _messageTime = 0;
     }
 
-    private void TutorialClicked()
+    /// <summary>
+    /// 12-10 引导文字框三类步骤：阅读步（click）按任意键继续；观察步（等植物长、转形、雾过去）只看；其余是操作步。
+    /// </summary>
+    private static TutorialLayer.GuideKind KindOf(GuideStep step) => step.Advance switch
     {
-        _idle = 0;
-        if (_step >= 0 && _stepShown && !StepSilent && !_asking) _clicked = true;
+        "click" => TutorialLayer.GuideKind.Read,
+        "stage" or "form" or "fogEnd" or "auto" => TutorialLayer.GuideKind.Watch,
+        _ => TutorialLayer.GuideKind.Act,
+    };
+
+    /// <summary>A click on the box or the screen no longer continues a reading step (it needs a key); it only counts as the player being there.</summary>
+    private void TutorialClicked() => _idle = 0;
+
+    /// <summary>Any key (not Esc, not a bare modifier) on a reading step: the step goes on. True = the key was taken (it never reaches the game).</summary>
+    private bool GuideContinueKey(Key key)
+    {
+        if (_step < 0 || !_stepShown || _asking || KindOf(_tutorial.Steps[_step]) != TutorialLayer.GuideKind.Read) return false;
+        if (key is Key.Escape or Key.Shift or Key.Ctrl or Key.Alt or Key.Meta or Key.Capslock) return false;
+        if (_shownFor >= .4) { _idle = 0; _clicked = true; _sound.Play(Sfx.F2); }
+        return true;
     }
+
+    /// <summary>The same as pressing a key on a reading step (tests).</summary>
+    public void TutorialContinueForTest() { if (_step >= 0 && _stepShown) _clicked = true; }
 
     private void TutorialChosen(int index)
     {
@@ -458,7 +483,7 @@ public partial class ChamberGame
 
     private void BeginStep(GuideStep step)
     {
-        _stepTime = _idle = 0;
+        _stepTime = _idle = _shownFor = 0;
         _released = _clicked = _lampMoved = _lampTurned = _asking = false;
         _nextPressed = false;
         _fogSeen = false;
@@ -556,7 +581,9 @@ public partial class ChamberGame
             BeginStep(step);
         }
         if (TimeRuns) _stepTime += delta;
-        _idle += delta;
+        _shownFor += delta;
+        // 阅读步停多久都是玩家在读，不计空闲；只有操作步 90 秒没动静才问。
+        if (KindOf(step) != TutorialLayer.GuideKind.Read) _idle += delta;
         // 迭代 7 (A3 and A4 are one step): the step's own clock starts at the first seed in the ground.
         if (step.Advance == "planted" && _planted == 0) _stepTime = 0;
         _fogSeen |= _game.ScriptFogActive;
@@ -592,7 +619,7 @@ public partial class ChamberGame
         }
         if (step.AutoSeconds > 0 && _stepTime >= step.AutoSeconds) { NextStep(step.TimeoutGo); return; }
         if (StepSilent) { _tutorialLayer.Watch(); return; }
-        bool waits = step.Advance is "choice" or "stage" or "form" or "fogEnd" or "auto" || step.AutoSeconds > 0;
+        bool waits = step.Advance is "choice" or "stage" or "form" or "fogEnd" or "auto" or "click" || step.AutoSeconds > 0;
         if (!_asking && !waits && _idle >= _tutorial.IdleSeconds) { _asking = true; _sound.Play(Sfx.F1); }
 
         var quads = step.Highlight.SelectMany(GuideQuads).ToList();
@@ -600,13 +627,23 @@ public partial class ChamberGame
             _tutorialLayer.Present("", _tutorial.IdleText, quads, false, new[] { _tutorial.IdleContinue, _tutorial.IdleQuit }, "", "");
         else
         {
-            bool choice = step.Advance == "choice", click = step.Advance == "click";
+            var kind = KindOf(step);
+            bool choice = step.Advance == "choice";
             int shown = _tutorial.Steps.Count(s => s.Advance != "choice" && s.Text.Length > 0 && !s.NoCount);
             int number = _number = Math.Max(_number, _tutorial.Steps.Take(_step + 1).Count(s => s.Advance != "choice" && s.Text.Length > 0 && !s.NoCount));
+            string foot = kind switch
+            {
+                TutorialLayer.GuideKind.Read => step.ContinueText.Length > 0 ? step.ContinueText : _tutorial.ClickText,
+                TutorialLayer.GuideKind.Watch => _tutorial.ObserveText,
+                _ => "",
+            };
+            // 要按的键：移光步画出 W A S D Q E，当前要按的那个呼吸，Q、E 只做说明；别的按键步只画自己。
+            bool lampKeys = step.Keys.Any(k => k is "W" or "A" or "S" or "D");
+            var caps = step.Keys.Length == 0 ? null : lampKeys ? new[] { "W", "A", "S", "D", "Q", "E" } : step.Keys;
             _tutorialLayer.Present(choice || step.NoCount ? "" : $"引导 {number:00} / {shown:00}", step.Text, quads,
-                passThrough: !click && !choice && step.Keys.Length == 0 && step.Advance != "darkness" && step.Advance != "auto",
+                passThrough: kind == TutorialLayer.GuideKind.Act && !choice && step.Keys.Length == 0 && step.Advance != "darkness",
                 choice ? step.Choices.Select(c => c.Text).ToArray() : null,
-                click ? _tutorial.ClickText : "", choice ? "" : _tutorial.SkipText);
+                foot, choice ? "" : _tutorial.SkipText, kind, caps, step.Keys);
         }
     }
 
