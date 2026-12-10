@@ -135,7 +135,7 @@ func _cg3() -> void:
 	await _wait(1.5)
 	var score := (hud.get_node("Score") as Label).text
 	_check(game.call("ElapsedSeconds") > held_at + 1.0, "CG3 之后时间在走（%.2f 秒）" % game.call("ElapsedSeconds"))
-	_check(score == "玻璃破了，大家一起撑过今天。", "CG3 之后目标那一行换成「%s」" % score)
+	_check(score == "顶破啦！大家撑住，熬过今天！", "CG3 之后目标那一行换成「%s」" % score)
 	await _shot("cg3-c-回到游戏")
 	var seen_again := false
 	until = Time.get_ticks_msec() + 30000

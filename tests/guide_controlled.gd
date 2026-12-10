@@ -32,7 +32,7 @@ func _run() -> void:
 	await _frames(3)
 	_expect(game.call("LampPositionForTest") == lamp0, "the question takes no lamp key")
 	game.call("TutorialChooseForTest", 0)
-	_expect(await _at("G02"), "「带我走一遍流程」 goes on to the goal")
+	_expect(await _at("G02"), "「带带我！」 goes on to the goal")
 	_expect(game.call("GuidedDayForTest") and game.call("GuideClockTextForTest") == "引导中", "the guided day shows 「引导中」 for the clock")
 	_expect(game.call("DayForTest") == 1 and not game.call("FogActiveForTest"), "day 1, no fog yet")
 	game.call("TutorialClickForTest")

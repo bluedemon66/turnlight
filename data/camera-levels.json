@@ -88,7 +88,9 @@
     "taskLine": true,
     "// 难度": "12-08：设置里的「难度」。没照到光时黑暗值累积的系数，普通（默认）darkScaleNormal，难 darkScaleHard（1 = 原来的数值）。只乘累积，消退、生长、目标、迷雾倍率都不动。改了设置当下就生效。测试脚本固定用难。",
     "darkScaleNormal": 0.7,
-    "darkScaleHard": 1
+    "darkScaleHard": 1,
+    "// 贴图地面": "12-10 落雪定：土用画出来的土（art/textures/floor/soil.png），地板用同一画风的混凝土（concrete.png）。砖缝、坑边、光、雾照旧。false 回到原来算出来的土和石头。",
+    "photoFloor": true
   },
   "species": "res://data/species.json",
   "days": "res://data/days.json"

@@ -109,7 +109,7 @@ public partial class TitleScreen : Control
         {
             _confirmStart = true;
             _start.Text = "再点一次，从第 1 天开始";
-            _note.Text = "存档会改成第 1 天。看过的引导和图鉴不受影响。";
+            _note.Text = "存档会回到第 1 天哦，看过的引导和图鉴都还在。";
             return;
         }
         StartPressed?.Invoke();

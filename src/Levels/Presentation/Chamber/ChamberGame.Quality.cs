@@ -55,7 +55,7 @@ public partial class ChamberGame
     /// <summary>
     /// interface.qualityAutoLower: while the day runs (no story, no pause), a frame rate under
     /// GraphicsQuality.LowerBelowFps for LowerAfterSeconds in a row drops one step, once per step, never back up.
-    /// 迭代 5: the hint line says so (「画面负载过高，已降低画质。」).
+    /// 迭代 5: the hint line says so (「画面有点吃力，已经调低画质。」).
     /// </summary>
     private void UpdateAutoQuality(double delta)
     {
@@ -73,7 +73,7 @@ public partial class ChamberGame
         GD.Print($"画质自动降到「{GraphicsQuality.Name(lower)}」");
         // 迭代 5: said on the hint line, not done silently (the wording follows 文案定稿's record voice).
         // 迭代 9: was `!_guided` (never said in a normal run); 「引导进行中不说」 is the tutorial step.
-        if (_step < 0) Notify("画面负载过高，已降低画质。");
+        if (_step < 0) Notify("画面有点吃力，已经调低画质。");
     }
 
     /// <summary>Tests (tests/perf_iterate05.gd): the auto-lower off while measuring.</summary>

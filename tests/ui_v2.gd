@@ -22,13 +22,13 @@ func _run() -> void:
 	var buy := hud.get_node("ShopRow/Buy_pansy") as Button
 	_click_control(buy)
 	await _frames(2)
-	if not _check(hint.text == "奖励点不够，还差 2 点" and buy.modulate == Color.GRAY and game.call("SoundLog").has("D4"), "short shop entry explains the missing points"):
+	if not _check(hint.text == "奖励点不够啦，还差 2 点" and buy.modulate == Color.GRAY and game.call("SoundLog").has("D4"), "short shop entry explains the missing points"):
 		return
 	game.call("SetPointsForTest", 5)
 	var count: int = game.call("SeedCountForTest", "pansy")
 	_click_control(buy)
 	await _frames(2)
-	if not _check(game.call("PointsForTest") == 3 and game.call("SeedCountForTest", "pansy") == count + 1 and hint.text == "买到 1 颗三色堇种子" and game.call("SoundLog").has("D6"), "shop delivers one paid seed"):
+	if not _check(game.call("PointsForTest") == 3 and game.call("SeedCountForTest", "pansy") == count + 1 and hint.text == "买到啦！三色堇种子 +1" and game.call("SoundLog").has("D6"), "shop delivers one paid seed"):
 		return
 	_click_control(hud.get_node("Seeds"))
 	if not _check(not buy.is_visible_in_tree(), "sowing closes shop"):
@@ -167,7 +167,7 @@ func _run() -> void:
 		return
 	_click(game.call("CellScreen", 12))
 	await _frames(2)
-	if not _check(game.call("SpeciesAtForTest", 11) == "fern" and game.call("SpeciesAtForTest", 12) == "pansy" and game.call("PointsForTest") == 3 and game.call("MovingFromForTest") == -1 and hint.text.contains("已交换位置"), "clicking another plant swaps the two for the price of one move"):
+	if not _check(game.call("SpeciesAtForTest", 11) == "fern" and game.call("SpeciesAtForTest", 12) == "pansy" and game.call("PointsForTest") == 3 and game.call("MovingFromForTest") == -1 and hint.text.contains("换好位置啦"), "clicking another plant swaps the two for the price of one move"):
 		return
 	if not _check(game.call("ShovelTextForTest") == "搬家 · 3 点", "a swap counts as one move"):
 		return
@@ -230,7 +230,7 @@ func _run() -> void:
 		return
 	game.call("SelectForTest", 14)
 	await _frames(2)
-	if not _check(_note(14) == "当前没有种子", "no sowable seeds on day seven"):
+	if not _check(_note(14) == "手里没有种子了", "no sowable seeds on day seven"):
 		return
 	game.call("SelectForTest", -1)
 	await _frames(2)

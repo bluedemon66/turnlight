@@ -18,7 +18,7 @@ func _run() -> void:
 	game.call("EnableGuideForTest")
 	await _frames(4)
 	_check(game.call("TutorialStepForTest") == "G01", "day 1 asks first")
-	game.call("TutorialChooseForTest", 1)   # 「直接开始」: the tutorial is over and remembered
+	game.call("TutorialChooseForTest", 1)   # 「我自己来」: the tutorial is over and remembered
 	await _frames(3)
 	_check(game.call("TutorialStepForTest") == "", "skipping ends the tutorial")
 	_check(not game.call("TutorialSettingForTest"), "and the settings switch goes off by itself")

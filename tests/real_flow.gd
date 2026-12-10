@@ -6,7 +6,7 @@ extends Node
 ##     [autoload]
 ##     RealFlow="*res://tests/real_flow.gd"
 ##   godot --path . --fixed-fps 60                 （FLOW_PHASE=1：标题 → 第 1 天引导 → 第 2 天 → 菜单 → 设置 → 标题 → 继续 → 退出）
-##   FLOW_PHASE=2 godot --path . --fixed-fps 60    （再启动：标题上有「继续　第 2 天」，继续后是同一块田；再抽查几天）
+##   FLOW_PHASE=2 godot --path . --fixed-fps 60    （再启动：标题上有「继续　day2」，继续后是同一块田；再抽查几天）
 ##   FLOW_PHASE=3 FLOW_SIZE=1920x1080 godot ...    （只拍标题、第 1 天、Esc 菜单、设置，看 UI 跑位；FLOW_FULL=1 切全屏）
 ## 输出：FLOW_OUT 目录（默认 user://flow）里的 flow.txt 和截图。会写真的 user://save.json、settings.json、guide.json：
 ## 跑之前把它们挪走，跑完放回去。
@@ -292,7 +292,7 @@ func _phase_one() -> void:
 		return
 	var cont := shell.get_node("Title/Menu/Continue") as Button
 	await _shot("p1-11-title-continue")
-	if not _check(cont.visible and cont.text.contains("第 2 天"), "标题上有「继续　第 2 天」（%s）" % cont.text):
+	if not _check(cont.visible and cont.text.contains("day2"), "标题上有「继续　day2」（%s）" % cont.text):
 		return
 	await _click_control(cont)
 	await _wait(2.0)
@@ -312,7 +312,7 @@ func _phase_two() -> void:
 	await _wait(3.0)
 	await _shot("p2-01-title")
 	var cont := shell.get_node("Title/Menu/Continue") as Button
-	if not _check(cont.visible and cont.text.contains("第 2 天"), "再启动后标题上有「继续　第 2 天」（%s）" % cont.text):
+	if not _check(cont.visible and cont.text.contains("day2"), "再启动后标题上有「继续　day2」（%s）" % cont.text):
 		return
 	var guide := _read_user("guide.json")
 	_log("guide.json：%s" % guide)
@@ -356,7 +356,7 @@ func _phase_two() -> void:
 func _day7_show() -> void:
 	game.call("StartDay7ShowForTest", 3, 3)
 	await _wait(1.0)
-	_check(game.call("Day7ShowPartForTest") == "normal" and game.call("JournalTitleForTest") == "实验日志 · 第 7 天　复测" and game.call("PlantNameForTest", "sun") == "光源母体", "第 7 天先和前六天一样（实验日志、光源母体）")
+	_check(game.call("Day7ShowPartForTest") == "normal" and game.call("JournalTitleForTest") == "实验日志 · day7　复测" and game.call("PlantNameForTest", "sun") == "光源母体", "第 7 天先和前六天一样（实验日志、光源母体）")
 	await _shot("p2-day07-show1-normal")
 	await _key(KEY_A)
 	await _wait(0.4)

@@ -653,7 +653,7 @@ public partial class ChamberGame
             // 要按的键：移光步画出 W A S D Q E，当前要按的那个呼吸，Q、E 只做说明；别的按键步只画自己。
             bool lampKeys = step.Keys.Any(k => k is "W" or "A" or "S" or "D");
             var caps = step.Keys.Length == 0 ? null : lampKeys ? new[] { "W", "A", "S", "D", "Q", "E" } : step.Keys;
-            _tutorialLayer.Present(choice || step.NoCount ? "" : $"引导 {number:00} / {shown:00}", step.Text, quads,
+            _tutorialLayer.Present(choice || step.NoCount ? "" : $"引导 {number:00} / {shown:00}", step.Text.Replace("{n}", $"{_game.Earned.Sum(e => e.Points)}"), quads,
                 passThrough: kind == TutorialLayer.GuideKind.Act && !choice && step.Keys.Length == 0 && step.Advance != "darkness",
                 choice ? step.Choices.Select(c => c.Text).ToArray() : null,
                 foot, choice ? "" : _tutorial.SkipText, kind, caps, step.Keys);

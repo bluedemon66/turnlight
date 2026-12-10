@@ -40,7 +40,7 @@ func _run() -> void:
 	await _wait(0.5)
 	bot.call("Begin")
 	bot.call("Play", game, 400.0)
-	await _until(func(): return game.call("StoryCaptionForTest") == "实验成功。", 20.0)
+	await _until(func(): return game.call("StoryCaptionForTest") == "实验成功！", 20.0)
 	await _wait(1.0)
 	await _shot("d06-实验成功")
 	game.call("SkipStoryForTest")

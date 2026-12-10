@@ -32,9 +32,9 @@ public static class PlantInfo
     /// <summary>One line on what the form does (信息卡).</summary>
     public static string FormEffect(PansyForm form) => form switch
     {
-        PansyForm.Cyan => "借光：自身没被强光照到、上下左右格存在强光时得到普通光",
-        PansyForm.Yellow => "挡雾：它和上下左右四格不受迷雾影响",
-        _ => "丰收：生机最高，收割时得到的种子最多",
+        PansyForm.Cyan => "借光：自己没照到强光，就找上下左右有强光的邻居借一点普通光",
+        PansyForm.Yellow => "挡雾：它和上下左右四格都不怕雾",
+        _ => "丰收：生机最高，现在收割种子最多",
     };
 
     public static string Name(LevelSimulation sim, string species) =>
