@@ -7,7 +7,7 @@
   },
   "pansy": {
     "normal": { "at": [179, 42], "width": 62, "pad": 0.3 },
-    "mother": { "at": [200, 60], "width": 135, "pad": 0.55, "mouthY": 0.2, "brightMouth": true },
+    "mother": { "at": [200, 132], "width": 135, "pad": 0.55, "mouthY": 0.2, "brightMouth": true },
     "wilted": { "at": [172, 96], "width": 95, "pad": 0.3 }
   },
   "lantern": {
