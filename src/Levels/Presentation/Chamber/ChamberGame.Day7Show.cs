@@ -298,6 +298,7 @@ public partial class ChamberGame
     private bool ShowKey(Key key)
     {
         if (_show is ShowPart.None or ShowPart.Wake or ShowPart.Speak) return false;
+        if (_show == ShowPart.Normal && key == Key.Space) return false;   // 12-09: still days 1–6 to the player, so 空格 is 「开始」
         if (_show == ShowPart.Wither || !ShowLampKeys.Contains(key)) return true;   // nothing answers
         if (_show == ShowPart.Normal || _failStage == 0) FalseLampKey(key);
         else DeadKey(key);

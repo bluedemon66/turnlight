@@ -493,6 +493,7 @@ public partial class ChamberGame : Node
         {
             long ta = PerfProbe.Start();
             _game.Advance(delta * Speeds[_speedIndex]);
+            GuideRamps(delta * Speeds[_speedIndex]);   // 12-10 引导脚本
             PerfProbe.Stop("规则 Advance", ta);
         }
         UpdateDay7Show(delta);   // 追加版: the day-7 show (ChamberGame.Day7Show.cs)
@@ -527,14 +528,40 @@ public partial class ChamberGame : Node
             _beamCenter = target;
             _beamAngle = angle;
             _beamPlaced = true;
+            ResetGlide();
         }
         float k = 1 - Mathf.Exp(-16 * delta);
-        _beamCenter = _beamCenter.Lerp(target, k);
-        _beamAngle = Mathf.LerpAngle(_beamAngle, angle, k);
         var (major, minor) = LevelSimulation.BeamAxes(direction, _game.Level.LightRange);
+        var axes = new Vector2((float)major, (float)minor) * scale;
+        if (_showLampOn || _showAim != null)
+        {
+            // 追加版 (第 7 天演出): the show's own lamp, its drift and swing, and its dead keys keep their own easing.
+            _beamCenter = _beamCenter.Lerp(target, k);
+            _beamAngle = Mathf.LerpAngle(_beamAngle, angle, k);
+            _glideLive = false;
+        }
+        else
+        {
+            // 12-09（蛋包饭 11）：the rules' light, glided (ChamberGame.Glide.cs). Coming back from the show's lamp, the gap
+            // between the two springs back as before.
+            if (!_glideLive)
+            {
+                ResetGlide();
+                var start = GlidedAim(0);
+                _nudge = _beamCenter - start.Center;
+                _nudgeAngle = Mathf.AngleDifference(start.Angle, _beamAngle);
+                _glideLive = true;
+            }
+            var glided = GlidedAim(delta);
+            _nudge *= 1 - k;
+            _nudgeAngle *= 1 - k;
+            _beamCenter = glided.Center + _nudge;
+            _beamAngle = glided.Angle + _nudgeAngle;
+            axes = glided.Axes;
+        }
         _view.LampsFixed = !LampLooksFree && !_game.TurningActive;
-        _view.SetAuxiliaryBeams(_game.Auxiliary);
-        _view.SetBeam(_beamCenter, _beamAngle, new Vector2((float)major, (float)minor) * scale);
+        _view.SetAuxiliaryBeams(_glideLive ? GlidedAuxiliary() : _game.Auxiliary);
+        _view.SetBeam(_beamCenter, _beamAngle, axes);
     }
 
     /// <summary>Where the beam of a lamp standing at (x, y) and facing <paramref name="direction"/> falls: its footprint's middle and angle.</summary>
@@ -606,6 +633,8 @@ public partial class ChamberGame : Node
     private void Restart()
     {
         if (_ended) { JumpToDay(1, fresh: true); return; }
+        // 12-10 引导版第 1 天：引导中重来 = 跳过引导；之后重来 = 普通版第 1 天（60 秒、没有雾）。
+        if (_guidedDay) { if (_step >= 0) EndTutorial(); JumpToDay(1, fresh: true); return; }
         CancelShow();   // 追加版: 重来 never plays the day-7 show again
         _game.RestartCurrent();
         ResetInterface();
@@ -622,6 +651,7 @@ public partial class ChamberGame : Node
         var lastLamp = (X: Mathf.RoundToInt(_game.LampPosition.X), Y: Mathf.RoundToInt(_game.LampPosition.Y), _game.Direction);
         CancelShow();
         if (day >= Days.Length || !_game.TryStartNext(Days[day])) return;
+        _guidedDay = false;
         _view.ResizeField(_game.GridSize);
         if (!PrepareShow(full: true, lastLamp)) _game.StartTurning();
         ResetInterface();
@@ -656,17 +686,19 @@ public partial class ChamberGame : Node
     public void JumpToDay(int number, bool fresh = false) => LoadOpening(number, fresh, null);
 
     internal void LoadOpening(int number, bool fresh, IReadOnlyList<AuxiliaryLamp>? lamps, bool announce = true,
-        (int X, int Y, BeamDirection Direction)? fullShowLamp = null)
+        (int X, int Y, BeamDirection Direction)? fullShowLamp = null, LevelDefinition? levelOverride = null)
     {
         if (number < 1 || number > Days.Length) return;
+        _guidedDay = levelOverride != null;   // 12-10 引导版第 1 天
         CancelShow();
         LeaveTitle();
         // 迭代 9: a jump (Ctrl+数字) with the Esc menu open left the old day's menu over the new day, clock held.
         _pauseMenu.Visible = _settingsPanel.Visible = false;
         if (fresh) _seenFeedback.Clear();
-        if (fresh) _game = WithDifficulty(new LevelSimulation(_config.Rules, Days[number - 1], _config.GridSize, _config.Campaign));
+        var level = levelOverride ?? Days[number - 1];
+        if (fresh) _game = WithDifficulty(new LevelSimulation(_config.Rules, level, _config.GridSize, _config.Campaign));
         _game.TakeEvents();
-        _game.StartDay(Days[number - 1], lamps);
+        _game.StartDay(level, lamps);
         // 追加版: a jump to day 7 with the show on skips its first three parts (only tests ask for all of it).
         if (!PrepareShow(full: fullShowLamp != null, fullShowLamp)) _game.StartTurning();
         _view.ResizeField(_game.GridSize);
@@ -775,7 +807,7 @@ public partial class ChamberGame : Node
     {
         if (input is not InputEventKey { Pressed: true, Echo: false } key) return;
         Key control = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
-        if (OS.IsDebugBuild())
+        if (OS.IsDebugBuild() && !TutorialBlocking)   // 12-10 受控引导里调试键也不放行
         {
             // F3 draws every plant as the next art set; Ctrl+1 … Ctrl+0 jump to a day.
             if (control == Key.F3) { CycleSpecies(); return; }
@@ -797,6 +829,7 @@ public partial class ChamberGame : Node
         if (UnlockKey(control)) { GetViewport().SetInputAsHandled(); return; }   // 12-08 过关解锁卡
         if (ShellKey(control)) { GetViewport().SetInputAsHandled(); return; }
         if (ShowKey(control)) { GetViewport().SetInputAsHandled(); return; }
+        if (GuideContinueKey(control)) { GetViewport().SetInputAsHandled(); return; }   // 12-10: 阅读步按任意键继续，这一下不传给游戏
         if (_story.Running)
         {
             // 转折: the lamp has stopped; Q/E only make the stuck sound.
@@ -805,6 +838,7 @@ public partial class ChamberGame : Node
             if (control is Key.Space or Key.Enter or Key.Escape) { _story.Skip(); GetViewport().SetInputAsHandled(); }
             return;
         }
+        if (control == Key.Space && SpacePause()) { GetViewport().SetInputAsHandled(); return; }
         if (_game.Status != LevelRunStatus.Playing || _paused) return;
         if (!GuideAllowsKey(control)) { GetViewport().SetInputAsHandled(); return; }
         if (_game.TurningActive) { StuckOpening(); GetViewport().SetInputAsHandled(); return; }
@@ -827,8 +861,11 @@ public partial class ChamberGame : Node
             if (x == 0 && y == 0) return;
             // Two keys at once (W+D, or D pressed while W is held) make one diagonal step;
             // the rules then slide the light straight to the diagonal cell (光照案, 斜向移动).
-            if (x == 0) x = Held(Key.D) - Held(Key.A);
-            else y = Held(Key.S) - Held(Key.W);
+            if (!TutorialBlocking)   // 受控引导里只认这一个键，不和按着的别的键合成斜步
+            {
+                if (x == 0) x = Held(Key.D) - Held(Key.A);
+                else y = Held(Key.S) - Held(Key.W);
+            }
             if (_game.MoveLampBy(_selectedLamp, x, y)) { Feedback("移光", 1, LampFeedbackSlot()); GuideLampMoved(); }
             else if (_game.Level.LampControl) LampRefused(x, y, 0);
         }
@@ -836,6 +873,29 @@ public partial class ChamberGame : Node
     }
 
     private static int Held(Key key) => Input.IsPhysicalKeyPressed(key) ? 1 : 0;
+
+    /// <summary>
+    /// 12-09（Dagaz 1）：空格 = 点「暂停」按钮（开始 / 暂停 / 继续）。走到这里时解锁卡、菜单和设置、过场旁白、CG、
+    /// 结算卡都已经先拿走了空格（UnlockKey、ShellKey、_story、CutscenePlayer._Input、Status）。第 7 天起不能暂停：
+    /// 时间在走时只回一句置灰按钮悬停时的那句话；还没开始时不替玩家开始。引导步骤没放行空格时空格什么也不做。
+    /// True = 空格被这里拿走。
+    /// </summary>
+    private bool SpacePause()
+    {
+        if (_game.Status != LevelRunStatus.Playing) return false;
+        if (!GuideAllowsKey(Key.Space)) return true;
+        if (_game.TurningActive) return true;
+        if (!CanPauseLooks)
+        {
+            if (!_readyToStart) Refuse(NoPauseLine);
+            return true;
+        }
+        ToggleClock();
+        return true;
+    }
+
+    /// <summary>Tests only: whether the clock is held by the pause button (not the menu, a story or the tutorial).</summary>
+    public bool PausedForTest() => _paused;
 
     /// <summary>
     /// 迭代 7: the light is at the edge (or cannot turn there). It used to say 「卡住了」, the word of the day-7
@@ -848,7 +908,9 @@ public partial class ChamberGame : Node
         _sound.Play(Sfx.B3);
         if (_selectedLamp == 0)
         {
-            if (turn != 0) _beamAngle += turn * .16f;
+            // 12-09: over the glide the push goes on its own (_nudge), and springs back the same way as before.
+            if (turn != 0) { if (_glideLive) _nudgeAngle += turn * .16f; else _beamAngle += turn * .16f; }
+            else if (_glideLive) _nudge += new Vector2(x, y).Normalized() * .2f;
             else _beamCenter += new Vector2(x, y).Normalized() * .2f;
         }
         Notify(turn != 0 ? "在边缘处无法旋转" : "灯已到达边缘", Ui.StuckMessageSeconds);
@@ -928,6 +990,7 @@ public partial class ChamberGame : Node
 
     private void PressSlot(int cell)
     {
+        if (!GuideAllowsCell(cell)) return;   // 12-10 受控引导：只有这一步点名的格子能点
         if (_game.Status != LevelRunStatus.Playing || _story.Running) return;
         if (ShowPit(cell)) return;   // 追加版: in the day-7 show a click only opens a card
         // While the lamp is stuck a click on a plant still opens its card (cards open only on a click).
@@ -955,9 +1018,9 @@ public partial class ChamberGame : Node
         }
         if (_game.IsPitEmpty(cell) || (_sowing && onColumn))
         {
+            // 12-09（Dagaz 2 / 蛋包饭 12）：暂停时也能播种（以前这里回「已暂停。点「继续」后可以播种。」）。规则层马上生效，时间不走。
             bool sown = false;
-            if (_paused) Refuse("已暂停。点「继续」后可以播种。");
-            else if (!_sowing) Refuse("先点左下角的种子，再点要播种的空坑。");
+            if (!_sowing) Refuse("先点左下角的种子，再点要播种的空坑。");
             else if (_game.TryPlant(cell, _sowSpecies))
             {
                 sown = true;
@@ -1037,21 +1100,22 @@ public partial class ChamberGame : Node
     private void Shovel(int cell)
     {
         if (_game.Relocating) { Move(cell); return; }
-        if (_paused) Refuse("已暂停。点「继续」后可以用铲子。");
-        else if (_game.IsPitEmpty(cell)) Refuse("这里没有可铲的东西。");
+        // 12-09（Dagaz 2）：暂停时也能铲（以前在这里拦下）。
+        if (_game.IsPitEmpty(cell)) Refuse("这里没有可铲的东西。");
         else if (_game.Slots[_game.AnchorOf(cell)] is { Column: true }) Refuse("竹柱铲不动。");
         else if (_game.TryShovel(cell))
         {
             Notify($"已铲除 {Plot(cell)}。");
-            _shoveling = _game.RewardPoints >= _game.Rules.ShovelCost;
+            // 12-09（豪猪 5：铲子用完仍然选中，容易误铲）：铲掉一株就放下铲子；没铲成（空格、竹柱、点数不够）仍拿着。
+            // 搬家（第 7 天起）本来就是搬完一次、换完一次就放下（Move）。
+            _shoveling = false;
         }
         else Refuse($"奖励点不够，铲子要 {_game.Rules.ShovelCost} 点。");
     }
 
     private void Harvest(int slot)
     {
-        if (_paused) Refuse("已暂停。点「继续」后可以收割。");
-        else if (_game.TryHarvest(slot)) { }
+        _game.TryHarvest(slot);   // 12-09（Dagaz 2）：暂停时也能收割
         Refresh();
     }
 
@@ -1251,7 +1315,7 @@ public partial class ChamberGame : Node
             ? $"已选  {PlantInfo.Name(_game, _sowSpecies)} ×{_game.SeedCount(_sowSpecies)}"
             : $"{seedName} ×{SowableSeeds}{(kinds.Count > 1 ? " ▴" : "")}";
         _seeds.Icon = PlantCatalog.Get(_overlay.Species ?? PlantInfo.ArtOf(_game, _sowing ? _sowSpecies : kinds.FirstOrDefault() ?? SpeciesIds.Pansy)).Icon;
-        _seeds.Disabled = over || _game.TurningActive || _paused || SowableSeeds == 0;
+        _seeds.Disabled = over || _game.TurningActive || SowableSeeds == 0;   // 12-09: also while paused
         _seeds.Visible = Experiment || SowableSeeds > 0;
         _seeds.AddThemeStyleboxOverride("normal", ChamberStyle.Box(ChamberStyle.Panel, _sowing ? ChamberStyle.Cream : ChamberStyle.Gold, _sowing ? 2 : 1));
         if (_seeds.Disabled) _sowing = _picking = false;
@@ -1274,7 +1338,7 @@ public partial class ChamberGame : Node
         if (offer != null) { _buyLamp.Text = $"副光 {_game.Auxiliary.Count + 1} · {offer.Price} 点"; _buyLamp.Modulate = _game.RewardPoints < offer.Price ? Colors.Gray : Colors.White; }
         _shop.Visible = true;
         _shop.Disabled = over || _paused || _game.TurningActive;
-        if (over || _paused || _sowing) _shopRow.Visible = false;
+        if (over || _paused || _sowing) _shopRow.Visible = false;   // 12-09: the shop stays shut while paused (not asked for)
         if (_shopRow.Visible)
             foreach (var (id, price) in _game.Campaign.Shop)
             {
@@ -1286,7 +1350,7 @@ public partial class ChamberGame : Node
         int toolCost = moving ? _game.RelocateCost : _game.Rules.ShovelCost;
         string tool = moving ? "搬家" : "铲子";
         _shovel.Text = _shoveling ? $"已选  {tool}" : toolCost > 0 ? $"{tool} · {toolCost} 点" : tool;
-        _shovel.Disabled = over || _game.TurningActive || _paused || _game.RewardPoints < toolCost;
+        _shovel.Disabled = over || _game.TurningActive || _game.RewardPoints < toolCost;   // 12-09: also while paused
         _shovel.TooltipText = moving ? (_game.Campaign.Relocation is { Swap: true } ? "搬到空格，或和另一株交换位置" : "搬到空格") : "";
         _shovel.Visible = true;
         _shovel.AddThemeStyleboxOverride("normal", ChamberStyle.Box(ChamberStyle.Panel, _shoveling ? ChamberStyle.Warn : ChamberStyle.Gold, _shoveling ? 2 : 1));
@@ -1304,9 +1368,9 @@ public partial class ChamberGame : Node
         _journalText.Text = JournalText();
         LayoutBar();
 
-        _overlay.Sowing = _sowing && !_paused && !over;
+        _overlay.Sowing = _sowing && !over;
         _overlay.SowSpecies = _sowSpecies;
-        _overlay.Shoveling = _shoveling && !_paused && !over;
+        _overlay.Shoveling = _shoveling && !over;
         _overlay.Moving = moving;
         _overlay.MovingFrom = _movingFrom;
         _overlay.Giving = _givingFrom >= 0 && !over;
@@ -1491,6 +1555,11 @@ public partial class ChamberGame : Node
     private void RefreshClock()
     {
         int minutes = ClockMinutes();
+        // 12-10 引导：从问询到交还，时钟的位置写「引导中」，也不响整点。
+        bool hide = GuideClockHidden;
+        _clock.Visible = !hide;
+        _guideClock.Visible = hide;
+        if (hide) { _seenHour = minutes / 60; return; }
         int hour = minutes / 60;
         double lateFrom = _game.Level.Unlimited ? double.PositiveInfinity : (_game.Level.ClockHours ?? Ui.HoursPerDay) - Ui.ClockLateHours;
         _clock.Show(minutes, hour >= lateFrom, !_readyToStart || _game.TurningActive, TimeRuns || _game.TurningActive || ShowClockRuns, _paused);
@@ -1506,21 +1575,25 @@ public partial class ChamberGame : Node
         _seenHour = hour;
     }
 
+    /// <summary>The standing keys line; 12-09: 「空格 暂停」 only on days that can pause (and the day-7 show's first parts, which still look like them).</summary>
+    private string LampKeysLine => CanPauseLooks ? "WASD 移动光线　Q / E 转向　空格 暂停" : "WASD 移动光线　Q / E 转向";
+
     private void RefreshHint(bool over)
     {
         if (over || _story.Running) _hint.Text = "";
         else if (_messageTime > 0) _hint.Text = _message;
-        else if (_show != ShowPart.None) _hint.Text = _show is ShowPart.Normal or ShowPart.Failing ? "WASD 移动光线　Q / E 转向" : "";
-        else if (_paused) _hint.Text = "已暂停　点击植株可查看状态";
-        else if (_givingFrom >= 0) _hint.Text = "点一株植物，把花苞送给它";
+        else if (_show != ShowPart.None) _hint.Text = _show is ShowPart.Normal or ShowPart.Failing ? LampKeysLine : "";
+        else if (_givingFrom >= 0) _hint.Text = "点一株植物，把花苞送给它　右键取消";   // 12-09: the one line that says where to click (no plates on every plant)
         else if (_shoveling && _game.Relocating) _hint.Text = _movingFrom < 0 ? "点要搬的植株或残骸　右键取消"
             : _game.Campaign.Relocation is { Swap: true } ? "点空格搬过去，或点另一株交换位置　右键取消" : "点一个空格搬过去　右键取消";
         else if (_shoveling) _hint.Text = "点植株或残骸铲除　再点铲子取消";
         else if (_picking) _hint.Text = "选一种种子";
         else if (_sowing) _hint.Text = _game.Campaign.Get(_sowSpecies).OnColumn ? "点竹柱，种在它的根部" : "点空坑播种";
+        // 12-09: paused, the seeds and the shovel still work (their own lines above); with nothing in hand, say what pausing allows.
+        else if (_paused) _hint.Text = "已暂停　可以播种、铲除、收割　空格 继续";
         else if (_game.TurningActive) _hint.Text = "灯无法移动";
         else if (_readyToStart) _hint.Text = _game.Level.LampControl ? "点种子，再点空坑播种" : "点「开始」　灯已经无法移动";
-        else _hint.Text = _game.Level.LampControl ? "WASD 移动光线　Q / E 转向" : "灯无法移动　点阳光花将花苞送给植物";
+        else _hint.Text = _game.Level.LampControl ? LampKeysLine : "灯无法移动　点阳光花将花苞送给植物";
         _frame.HintHalfWidth = ChamberStyle.Serif.GetStringSize(_hint.Text, HorizontalAlignment.Left, -1, ChamberStyle.BodySize).X * .5f;
     }
 
@@ -1936,7 +2009,8 @@ public partial class ChamberGame : Node
             new StoryScene.Step(3.5, "灯被拉了下来。", new Color(1, .95f, .82f, .55f), Enter: () => _sound.Play(Sfx.L4),
                 Animate: t => { if (_overlay.EndingRig is { } rig) rig.EndingPull(t); else _view.PullBack(t * .5f); }, FromCover: new Color(0, 0, 0, .12f)),
             new StoryScene.Step(3.5, "光铺满了整个穹顶。", new Color(1, .97f, .9f, .9f), Animate: t => _view.PullBack(.5f + t * .5f), FromCover: new Color(1, .95f, .82f, .55f)),
-            new StoryScene.Step(4, "这里是一间实验室。", new Color(.9f, .92f, .95f, .95f), Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
+            // 12-09（Xingtong 12）：「这里是一间实验室。」 removed; the pale picture stays about 2 s without words.
+            new StoryScene.Step(2, "", new Color(.9f, .92f, .95f, .95f), Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
             // 迭代 8: a quiet close — black, two lines in the record's voice, the name, back to the title (no credits yet).
             new StoryScene.Step(2.5, "", Colors.Black, FromCover: new Color(.9f, .92f, .95f, .95f), Enter: () => { _ended = true; _sound.Settle(); RecordFinished(); }),
             EndingCutsceneStep(),   // 12-08 CG4 (null when off)

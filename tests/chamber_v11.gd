@@ -139,13 +139,17 @@ func _run() -> void:
 	await _frames(2)
 	var seeds_before: int = game.call("SeedsForTest")
 	_click(game.call("CellScreen", 8))
+	# 12-09（豪猪 5）：铲掉一株就放下铲子，第二铲要再拿一次。
+	await _frames(2)
+	if not _check(not game.call("SelectingForTest"), "one shovel puts the shovel down"):
+		return
+	_click_control(hud.get_node("Shovel"))
 	_click(game.call("CellScreen", 7))
 	await _frames(2)
 	if not _check(game.call("IsPitEmptyForTest", 8) and game.call("IsPitEmptyForTest", 7) and not game.call("HasRemainsForTest", 7), "the shovel clears remains and a live plant, leaving no remains"):
 		return
 	if not _check(game.call("SeedsForTest") == seeds_before, "shovelling gives no seeds back"):
 		return
-	_click_control(hud.get_node("Shovel"))
 	await _frames(1)
 
 	_click(game.call("CellScreen", 1))

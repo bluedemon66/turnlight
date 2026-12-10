@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## 追加版（12-07）结尾拉灯与环视（ChamberGame.Ending.cs）。
-## 查：五句旁白加「这里是一间实验室。」按顺序出现；灯真的降到底、光铺到最远的格；整段里规则层的田一格没变；
+## 查：五句旁白按顺序出现、退出穹顶那一段没有字（12-09 删了「这里是一间实验室。」）；灯真的降到底、光铺到最远的格；整段里规则层的田一格没变；
 ## 单击到下一段；连点两下直接到定格（灯和光已经是最后的样子）；黑屏后灯和光还给规则；开关关掉走回原结尾。
 ## 用法：godot --headless --path . --fixed-fps 60 --script res://tests/ending_pull.gd
 ## 不读写 user://。
@@ -9,7 +9,7 @@ var game: Node
 var hud: Control
 var bot: Node
 var failures := 0
-const LINES := ["藤蔓缠住了灯。", "一起拉。", "灯落下来了。", "温暖的光线照亮了每一格。", "这里再也没有黑暗。", "这里是一间实验室。"]
+const LINES := ["藤蔓缠住了灯。", "一起拉。", "灯落下来了。", "温暖的光线照亮了每一格。", "这里再也没有黑暗。"]
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -50,7 +50,7 @@ func _run() -> void:
 	root.add_child(bot)
 	var grid: int = 0
 
-	# 1. 从头放到「这里是一间实验室。」。
+	# 1. 从头放到退出穹顶那一段（第 9 段，12-09 起没有字）。
 	await _start()
 	grid = game.call("GridForTest")
 	_check(game.call("StoryCaptionForTest") == LINES[0], "the ending opens with 「藤缠住了灯。」")
@@ -67,9 +67,10 @@ func _run() -> void:
 			drop_max = max(drop_max, game.call("EndingDropForTest"))
 			if t > 9.8 and t < 10.4: drop_at_pulls = game.call("EndingDropForTest")
 		if _field() != field: same = false
-		if caption == LINES[5]: break
+		if game.call("StoryStepForTest") >= 8: break
 		await process_frame
-	_check(seen == LINES, "the six lines in order (%s)" % str(seen))
+	_check(seen == LINES, "the five lines in order (%s)" % str(seen))
+	_check(game.call("StoryCaptionForTest") == "", "leaving the dome: no words (no 「这里是一间实验室。」)")
 	_check(drop_at_pulls > 0.25 and drop_at_pulls < 0.36, "three pulls bring the lamp part of the way (%.2f)" % drop_at_pulls)
 	_check(drop_max > 0.99, "the lamp comes all the way down (%.2f)" % drop_max)
 	_check(game.call("EndingFloodForTest", 0) > 0.99 and game.call("EndingFloodForTest", grid * grid - 1) > 0.99, "the light reaches the far corners")

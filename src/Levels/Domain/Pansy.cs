@@ -90,6 +90,7 @@ public sealed partial class LevelSimulation
     /// <summary>A lit pansy mother collects turning time and steps on every turnSeconds.</summary>
     private LevelPlant Turn(LevelPlant plant, LightTier tier, double seconds, int slot)
     {
+        if (ScriptProtect && !_scriptCall) return plant;   // 12-10 引导：形态只听脚本的
         if (plant.Wilted || FormsOf(plant) is not { } trait || (int)tier < (int)trait["minTier", 2]) return plant;
         double every = trait["turnSeconds", 15];
         if (every <= 0) return plant;

@@ -358,6 +358,8 @@ public partial class FieldOverlay : Control
     private Vector2 _pressAt;
     /// <summary>True while the left button is turning the camera (no hover, no click).</summary>
     public bool TurningCamera => _dragging;
+    /// <summary>12-10 引导：受控期间镜头不能缩放、转动（点击照常，只放行当前步骤指定的格子）。</summary>
+    public bool CameraLocked { get; set; }
 
     public override void _GuiInput(InputEvent input)
     {
@@ -365,14 +367,14 @@ public partial class FieldOverlay : Control
         // than a few pixels is a drag and does not click; the click itself now lands on release.
         if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
         {
-            _view.ZoomCamera(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1, wheel.Position);
+            if (!CameraLocked) _view.ZoomCamera(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1, wheel.Position);
             AcceptEvent();
         }
         else if (input is InputEventMouseMotion motion)
         {
             if (_pressed && (motion.ButtonMask & MouseButtonMask.Left) != 0)
             {
-                if (!_dragging && motion.Position.DistanceTo(_pressAt) > DragThreshold) _dragging = true;
+                if (!CameraLocked && !_dragging && motion.Position.DistanceTo(_pressAt) > DragThreshold) _dragging = true;
                 if (_dragging) _view.TurnCamera(motion.Relative);
             }
             Hover = _dragging ? -1 : _view.SlotAt(motion.Position);
@@ -439,11 +441,11 @@ public partial class FieldOverlay : Control
             foreach (int c in sim.CellsOf(sim.AnchorOf(Hover)))
                 Dashed(_view.PitOutline(c, .02f), ChamberStyle.Warn with { A = .9f }, 1.8f);
 
-        if (Giving)
-            for (int i = 0; i < sim.SlotCount; i++)
-                if (sim.AnchorOf(i) == i && GiftTakes(sim, i))
-                    foreach (int c in sim.CellsOf(i))
-                        Dashed(_view.PitOutline(c, .02f), new Color(1, .86f, .4f, c == Hover ? .95f : .35f), 1.6f);
+        // 12-09（Xingtong 6：送花苞时满屏都是框）：only the plant under the mouse, if it can take the bud, gets a light
+        // outline; the others have none (they used to have a faint frame each). An empty pit or one that cannot take it: nothing.
+        if (Giving && Hover >= 0 && sim.AnchorOf(Hover) is var target and >= 0 && GiftTakes(sim, target))
+            foreach (int c in sim.CellsOf(target))
+                Dashed(_view.PitOutline(c, .02f), new Color(1, .86f, .4f, .8f), 1.6f);
 
         if (Moving && MovingFrom >= 0)
         {
@@ -590,7 +592,10 @@ public partial class FieldOverlay : Control
             _view.SetLightMap(bytes);
         }
         float origin = (n - 1) * .5f;
-        _view.SetSkyLight(sim.Landings.Values.Select(l => new Vector2(l.X - origin, l.Y - origin)).ToList());
+        // 12-09: each pane's sunlight comes down from its own hole (SkyHole) onto its own landing.
+        _view.SetSkyLight(sim.Landings.OrderBy(kv => kv.Key)
+            .Select(kv => (new Vector2(kv.Value.X - origin, kv.Value.Y - origin), SkyHole(sim, kv.Key) is { } h ? new Vector2(h.X - origin, h.Y - origin) : (Vector2?)null))
+            .ToList());
         _view.SetSelectedBeam(sim.Level.LampControl && sim.Auxiliary.Count > 0 ? SelectedLamp : -1);
         var fog = new List<Vector4>();
         foreach (var pressure in sim.Pressures)
@@ -599,6 +604,23 @@ public partial class FieldOverlay : Control
         _view.SetFog(fog);
         _view.SetFogShields(FogShields.Select(c => new Vector2(c % n - origin, c / n - origin)).ToList());
             } finally { PerfProbe.Stop("overlay.SyncLight", __probe); }
+    }
+
+    /// <summary>
+    /// 12-09: the cell under a broken pane's hole (grid x, y). The hole is torn where the bamboo that broke it stands
+    /// (BambooRig.DrawHole: the glass straight above the column's foot), so: that pane's column if it is on the field,
+    /// else the pane's marker, else its own cell. Null for a pane the data does not know, or off a smaller field.
+    /// </summary>
+    public static (int X, int Y)? SkyHole(LevelSimulation sim, int paneId)
+    {
+        int n = sim.GridSize;
+        for (int i = 0; i < sim.SlotCount; i++)
+            if (sim.Slots[i] is { Species: SpeciesIds.Bamboo, Column: true } p && p.Pane == paneId && sim.AnchorOf(i) == i)
+                return (i % n, i / n);
+        var pane = sim.Campaign.Panes.FirstOrDefault(p => p.Id == paneId);
+        if (pane == null) return null;
+        var (x, y) = pane.Marker is [var mx, var my] ? (mx, my) : (pane.X, pane.Y);
+        return x < n && y < n ? (x, y) : null;
     }
 
     /// <summary>Cells the fern light passes, from the cell after the fern to the end of its band.</summary>
@@ -1146,6 +1168,7 @@ public partial class FieldOverlay : Control
             float flood = FloodLight(slot);
             light = Mathf.Max(light, flood);
             if (sim.Slots[slot] is { Wilted: false }) starve *= 1 - flood;
+            else if (sim.Slots[slot] != null && PretendUpright != null) starve *= 1 - Mathf.Clamp(PretendUpright(slot), 0, 1);   // 12-09: the ending; remains stay as they are
         }
         view.SetLight(light, sim.Light.Sky[slot], starve, fog ? 1 : 0);
     }
@@ -1201,9 +1224,9 @@ public partial class FieldOverlay : Control
             view.SetTurn(nextForm == null ? 0 : (float)sim.TurnProgress(slot), nextForm);
             view.Stretch = 1; view.Nodes = plant.Nodes; view.Buds = plant.Buds;
             view.Fit(_view.CellPixels(slot));
-            view.DarkSeed = plant.Wilted && plant.Stage == GrowthStage.Seed;
+            view.DarkSeed = plant.Wilted && plant.Stage == GrowthStage.Seed && !Upright(slot);
             bool pretendWilted = PretendWilt != null && plant.Stage != GrowthStage.Seed && !plant.Column && PretendWilt(slot) >= .5f;
-            view.Show(pretendWilted ? PlantSprite.Wilted : PictureOf(plant), animate: !fresh);
+            view.Show(pretendWilted ? PlantSprite.Wilted : Upright(slot) ? (int)plant.Stage : PictureOf(plant), animate: !fresh);   // 12-09: the ending stands wilted plants up
             bool lit = sim.TierOf(slot, sim.Light) >= LightTier.Normal;
             Light(sim, view, slot, plant.Column, Giving && !GiftTakes(sim, slot));
             view.Position = _view.Screen(FootCenter(sim, slot, -ChamberView.PitDepth * .55f));
@@ -1261,7 +1284,7 @@ public partial class FieldOverlay : Control
             double per = sim.Campaign.Get(vine.Species).Trait(TraitTypes.Climb)?["growthPerNode", 20] ?? 20;
             float climb = vine.Stage >= GrowthStage.Normal ? vine.Nodes + (float)Math.Clamp(vine.Growth / per, 0, 1) : 0;
             int cap = sim.VineCap(slot);
-            rig.SetVine(view, climb, cap, vine.Wilted, sim.VineReachedLamp && vine.Nodes >= cap, fresh);
+            rig.SetVine(view, climb, cap, vine.Wilted && !Upright(slot), sim.VineReachedLamp && vine.Nodes >= cap, fresh);
         }
         SyncBar(sim, slot, vine, view, false, fresh);
     }
@@ -1287,6 +1310,6 @@ public partial class FieldOverlay : Control
         int paneNodes = pane != null && !sim.IsPaneBroken(pane.Id) ? pane.Nodes : 0;
         bool lastPane = sim.Campaign.Panes.All(p => sim.IsPaneBroken(p.Id));
         rig.Sync(FootCenter(sim, slot, -ChamberView.PitDepth * .55f), plant.Nodes, (float)Math.Clamp(plant.Growth / per, 0, 1),
-            paneNodes, plant.Column, plant.Wilted || (!plant.Column && PretendWilt?.Invoke(slot) >= .5f), lastPane, slot * .731f, fresh);
+            paneNodes, plant.Column, (plant.Wilted && !Upright(slot)) || (!plant.Column && PretendWilt?.Invoke(slot) >= .5f), lastPane, slot * .731f, fresh);
     }
 }

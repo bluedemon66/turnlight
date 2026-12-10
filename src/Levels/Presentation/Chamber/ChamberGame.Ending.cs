@@ -7,7 +7,8 @@ namespace OneBeam.Levels.Presentation.Chamber;
 /// <summary>
 /// 追加版 (12-07) 结尾拉灯与环视. The vine holds the lamp → it tightens → the plants pull three times → the lamp comes
 /// loose and down through the broken pane → its light spreads over every cell → the camera goes round the field
-/// (about 200°) → it rests. Then, as before: 「这里是一间实验室。」 pulling away, the two black lines, the name.
+/// (about 200°) → it rests. Then the camera pulls away out of the dome (12-09: about 2 s, no words — 「这里是一间实验室。」 is gone,
+/// Xingtong 12), CG4, the two black lines, the name.
 /// About 34 seconds; a click goes to the next part, a double click straight to the resting picture.
 /// Everything here is picture and sound: the rules are finished when this starts and are not touched.
 /// One clock (<see cref="EndingAt"/>, seconds from the start) places the lamp, the light, the camera and the plants,
@@ -24,7 +25,7 @@ public partial class ChamberGame
     private const float EndLanded = 13.1f, EndRoundDegrees = 200;
     /// <summary>The story step a double click jumps to (the resting picture).</summary>
     private const int EndRestStep = 7;
-    public static readonly string[] EndingPullLines = { "藤蔓缠住了灯。", "一起拉。", "灯落下来了。", "温暖的光线照亮了每一格。", "这里再也没有黑暗。", "这里是一间实验室。" };
+    public static readonly string[] EndingPullLines = { "藤蔓缠住了灯。", "一起拉。", "灯落下来了。", "温暖的光线照亮了每一格。", "这里再也没有黑暗。" };
 
     private bool? _endingPullForTest;
     private float _endingT = -1, _endingLast = -1;
@@ -49,6 +50,8 @@ public partial class ChamberGame
         _endingT = 0;
         _endingLast = -1;
         _overlay.FloodLight = EndingFlood;
+        // 12-09（Xingtong 5）：蔫着的在光到的那一圈直起来（画面；残骸不算），整体暖光随光漫开（EndingAt）。
+        _overlay.PretendUpright = _endingWarmOff ? null : EndingFlood;
         _overlay.HideBars = true;   // no gauges over the plants in the last picture
         PlantFaces.Wide(120);   // the dozing column opens its eyes for all of it
 
@@ -68,7 +71,8 @@ public partial class ChamberGame
             Part(21, EndRest, EndingPullLines[3], warm),
             Part(EndRest, EndOver, EndingPullLines[4], warm),
             // Out of the dome: the same room as before, now seen from outside.
-            new StoryScene.Step(4.5, EndingPullLines[5], pale, FromCover: warm, Animate: EndingLeave,
+            // 12-09（Xingtong 12）：no 「这里是一间实验室。」 any more; the camera still leaves the dome, about 2 s without words.
+            new StoryScene.Step(2, "", pale, FromCover: warm, Animate: EndingLeave,
                 Enter: () => { _sound.SetLoop(Sfx.A3, false); _sound.SetLoop(Sfx.L5, true); }),
             new StoryScene.Step(2.5, "", Colors.Black, FromCover: pale, Enter: () => { _ended = true; _sound.Settle(); RecordFinished(); }),
             EndingCutsceneStep(),   // 12-08 CG4 after leaving the dome, before the black lines (null when off)
@@ -91,6 +95,9 @@ public partial class ChamberGame
         if (_endingT < 0) return;
         _endingT = -1;
         _overlay.FloodLight = null;
+        _overlay.PretendUpright = null;
+        _overlay.Warmth = 0;
+        _view.SetEndingWarmth(0);
         _overlay.HideBars = false;
         _overlay.EndingRig?.EndingLamp(-1, 0);
     }
@@ -125,9 +132,23 @@ public partial class ChamberGame
         _endingLast = _endingT = time;
 
         rig?.EndingLamp(EndingDrop(time), EndingSwing(time));
+        float warmth = _endingWarmOff ? 0 : EndingWarmth(time);
+        _overlay.Warmth = warmth;
+        _view.SetEndingWarmth(warmth);
         if (time < EndSpread) PlantFaces.LookUp(.3f);   // every face follows the lamp
         _view.StoryCamera(EndingCamera(time, rig));
     }
+
+    /// <summary>
+    /// 12-09: the whole picture turns warm as the light spreads from the column (EndSpread on, about as long as the rings
+    /// take to reach the far corner), and stays so through the round and the resting picture.
+    /// </summary>
+    private static float EndingWarmth(float time) => Smooth01((time - EndSpread - .2f) / 3.4f);
+
+    /// <summary>Captures only (tests/capture_1209.gd): the ending as it was before 12-09, without the warm light and the plants standing up.</summary>
+    public void SetEndingWarmOffForTest(bool off) => _endingWarmOff = off;
+    private bool _endingWarmOff;
+    public float EndingWarmthForTest() => _overlay.WarmthForTest();
 
     private float EndingRing(int cell)
     {
@@ -207,7 +228,7 @@ public partial class ChamberGame
         return new Transform3D(Basis.Identity, at).LookingAt(new Vector3(0, .7f, 0), Vector3.Up);
     }
 
-    /// <summary>「这里是一间实验室。」: up and back, out through the glass.</summary>
+    /// <summary>Leaving the dome (12-09: without words): up and back, out through the glass.</summary>
     private void EndingLeave(float t)
     {
         if (_endingT < 0) return;

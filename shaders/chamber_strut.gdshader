@@ -9,6 +9,11 @@ uniform vec4 entry_colors[MAX_ENTRIES];
 uniform int entry_count = 0;
 uniform float room_scale = 1.0;
 uniform float reach = 1.4;
+// 12-09 钢笔素描 (interface.sketchFloor): 0 = as it was. 1: the strut is the paper's tone in the chamber's shade, drawn
+// round by chamber_glass's ink line on both sides; the face turned away goes to ink.
+uniform float sketch = 0.0;
+uniform vec3 paper_color : source_color = vec3(0.43, 0.45, 0.5);
+uniform vec3 ink_color : source_color = vec3(0.02, 0.028, 0.06);
 
 varying vec3 world_pos;
 
@@ -18,6 +23,10 @@ void vertex() {
 
 void fragment() {
 	vec3 col = base_color;
+	if (sketch > 0.5) {
+		float facing = abs(dot(NORMAL, VIEW));
+		col = mix(base_color * 0.7 + ink_color * 0.2, base_color, smoothstep(0.25, 0.75, facing));
+	}
 	for (int i = 0; i < MAX_ENTRIES; i++) {
 		if (i >= entry_count) break;
 		float d = distance(world_pos, entries[i]) / room_scale;

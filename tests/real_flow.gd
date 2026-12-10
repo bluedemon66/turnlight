@@ -64,83 +64,120 @@ func _phase_one() -> void:
 	await _wait(2.0)
 	if not _check(not game.call("TitleShownForTest") and game.call("DayForTest") == 1, "按开始进第 1 天"):
 		return
-	if not await _until(func(): return game.call("TutorialStepForTest") == "A0" and game.call("TutorialShownForTest"), 600, "第 1 天先问要不要引导"):
+	if not await _until(func(): return game.call("TutorialStepForTest") == "G01" and game.call("TutorialShownForTest"), 600, "第 1 天先问要不要引导"):
 		return
 	await _wait(0.5)
-	await _shot("p1-02-A0")
+	await _shot("p1-02-G01")
 	var choice := hud.find_child("Choice0", true, false) as Button
 	_log("Choice0 在 %s，可见 %s，引导层 %s" % [choice.get_global_rect() if choice else Rect2(), choice.is_visible_in_tree() if choice else false, hud.get_node("Tutorial").get_global_rect()])
 	if not _check(choice != null and choice.text.contains("带我走一遍"), "第一项是「带我走一遍」（%s）" % (choice.text if choice else "没有")):
 		return
 	await _click_control(choice)
-	if not await _step("A1"):
-		await _shot("p1-fail-A1")
+	# 12-10 受控引导：真点击、真按键走一遍，每一类步骤里先试一个不被允许的操作。
+	if not await _step("G02"):
+		await _shot("p1-fail-G02")
+		return
+	_log("引导版第 1 天：时钟位置「%s」" % game.call("GuideClockTextForTest"))
+	await _continue()
+	if not await _step("G03"):
 		return
 	await _click_control(hud.get_node("Seeds"))
-	if not await _step("A3"):
+	if not await _step("G04"):
 		return
-	var lit := _lit_empty()
-	if not _check(lit.size() == 2, "两格亮着的空坑"):
-		return
-	await _click_slot(lit[0])
+	await _click_slot(4)
 	await _wait(0.3)
-	await _click_slot(lit[1])
-	await _wait(0.3)
-	if not await _step("A6", 2400):
+	if not _check(game.call("IsPitEmptyForTest", 4) and game.call("TutorialStepForTest") == "G04", "点错的格子没有反应"):
 		return
-	await _shot("p1-03-A6")
-	await _click_free()
-	if not await _step("B1"):
+	await _click_slot(1)
+	if not await _step("G05"):
+		return
+	await _click_slot(0)
+	if not await _step("G06"):
+		return
+	await _continue()
+	await _wait(0.3)
+	await _click_slot(4)
+	await _key(KEY_D)
+	if not _check(game.call("TutorialStepForTest") == "G07" and game.call("IsPitEmptyForTest", 4), "没有字的等待里点格子、按键都没有反应"):
+		return
+	if not await _step("G08", 2400):
+		return
+	await _shot("p1-03-G08")
+	await _continue()
+	if not await _step("G09"):
+		return
+	await _key(KEY_D)
+	await _wait(0.3)
+	if not _check(game.call("TutorialStepForTest") == "G09", "G09 只认 S"):
 		return
 	await _key(KEY_S)
-	if not await _step("B3", 900):
+	if not await _step("G10a"):
 		return
-	await _shot("p1-04-B3")
+	await _continue()
+	if not await _step("G10b"):
+		return
+	await _continue()
+	if not await _step("G11a", 3000):
+		return
+	await _shot("p1-04-G11a")
+	await _continue()
+	if not await _step("G11b"):
+		return
 	await _key(KEY_W)
-	# 最终版：教完 W A S D 之后教 Q / E 转光（BQ），转一次就过；一边转不动（到边）就换另一边。
-	if not await _step("BQ", 600):
+	if not await _step("G12a", 900):
 		return
-	await _shot("p1-04b-BQ")
-	var turned := KEY_E
-	await _key(KEY_E)
-	await _wait(0.5)
-	if game.call("TutorialStepForTest") == "BQ":
-		turned = KEY_Q
-		await _key(KEY_Q)
-	# 最终版（最后修补）：这一转让哪株离开了光，引导先回到「把光挪回来」指着它，照做（转回来）。
-	# 原来这里靠「B4 点开信息卡以后转回来」绕过去，现在照引导走就行，那一步去掉了。
-	await _wait(0.5)
-	if game.call("TutorialStepForTest") == "B3":
-		_log("BQ 那一转让一株离开了光，引导回到 B3")
-		await _shot("p1-04c-B3-again")
-		await _key(KEY_Q if turned == KEY_E else KEY_E)
-	if not await _step("B4", 600):
+	await _click_slot(0)
+	await _wait(0.3)
+	if not _check(game.call("TutorialStepForTest") == "G12a", "G12a 只认 B1"):
 		return
-
-	var tracked: int = game.call("TrackedSlotForTest")
-	await _click_slot(tracked)
-	await _wait(0.4)
+	await _click_slot(1)
+	if not await _step("G12b"):
+		return
+	await _continue()
+	if not await _step("G13"):
+		return
 	await _click_control(hud.get_node("Speed"))
-	if not await _step("C1", 2400):
+	if not await _step("G15", 3600):
 		return
-	await _shot("p1-05-C1")
-	tracked = game.call("TrackedSlotForTest")   # 收割的是先长成母体的那一株，收完种回同一格
+	await _shot("p1-05-G15")
+	await _continue()
+	if not await _step("G16"):
+		return
+	await _shot("p1-05b-fog-warning")
+	await _continue()
+	if not await _step("G17", 2400):
+		return
+	await _shot("p1-05c-yellow")
+	await _continue()
+	if not await _step("G18"):
+		return
+	await _continue()
+	if not await _step("G20", 3600):
+		return
+	await _key(KEY_D)
+	if not await _step("G22", 2400):
+		return
+	await _key(KEY_A)
+	if not await _step("G24", 2400):
+		return
+	await _shot("p1-05d-G24")
 	var harvest := hud.get_node("Cards").find_child("Harvest", true, false) as Button
 	if not _check(harvest != null and harvest.is_visible_in_tree(), "母体的信息卡上有「收割」"):
 		return
 	await _click_control(harvest)
-	if not await _step("C3", 300):
+	if not await _step("G25a"):
 		return
 	await _click_control(hud.get_node("Seeds"))
-	await _wait(0.2)
-	await _click_slot(tracked)
-	if not await _step("C4", 300):
+	if not await _step("G25b"):
 		return
-	await _click_free()
+	await _click_slot(1)
+	if not await _step("G26"):
+		return
+	await _continue()
 	await _wait(0.5)
-	if not _check(game.call("TutorialStepForTest") == "", "引导走完"):
+	if not _check(game.call("TutorialStepForTest") == "" and game.call("GuideClockTextForTest") == "", "引导走完，时钟回来"):
 		return
-	_log("引导走完，第 1 天时间 %.1f 秒，生机 %s" % [game.call("ElapsedSeconds"), _vitality()])
+	_log("引导走完，离结束还剩 %.1f 秒，生机 %s" % [game.call("RemainingForTest"), _vitality()])
 	# 把剩下的种子种在亮处，开到 2 倍速，等这一天结束。
 	await _sow_all_lit()
 	await _set_speed("2×")
@@ -150,15 +187,42 @@ func _phase_one() -> void:
 	if not _check(game.call("StatusForTest") == "Won", "第 1 天过关"):
 		return
 	var next := hud.find_child("Next", true, false) as Button
-	if not await _until(func(): return next != null and next.is_visible_in_tree(), 60 * 30, "结算卡出来"):
+	if not await _step("G27", 60 * 30):
 		return
-	await _wait(1.0)
-	await _shot("p1-06-result")
+	await _shot("p1-06-result-G27")
+	await _continue()
+	if not await _step("G28"):
+		return
+	await _continue()
+	if not await _step("G29"):
+		return
 	await _click_control(next)
+	if game.call("UnlockCardForTest") != "":
+		await _wait(1.0)
+		await _key(KEY_SPACE)
 	if not await _until(func(): return game.call("DayForTest") == 2, 60 * 20, "进入第 2 天"):
 		return
 	await _skip_story()
-	await _wait(2.0)
+	if not await _step("G30", 600):
+		return
+	await _continue()
+	if not await _step("G31"):
+		return
+	await _click_control(hud.get_node("Shop"))
+	if not await _step("G32"):
+		return
+	await _shot("p1-06b-shop")
+	var points_before: int = game.call("PointsForTest")
+	await _click_control(hud.get_node("ShopRow/Buy_pansy"))
+	if not await _step("G33"):
+		return
+	if not _check(game.call("PointsForTest") == points_before - 2, "真的买了一颗三色堇（点数 %d → %d）" % [points_before, game.call("PointsForTest")]):
+		return
+	await _continue()
+	await _wait(0.5)
+	if not _check(game.call("TutorialStepForTest") == "" and not game.call("TutorialSettingForTest"), "收尾环节走完，设置里的引导自动关了"):
+		return
+	await _wait(1.0)
 	await _shot("p1-07-day2")
 	var saved := _read_user("save.json")
 	if not _check(saved.contains("\"Day\": 2") or saved.contains("\"Day\":2"), "第 2 天开局写进了 user://save.json"):
@@ -468,6 +532,12 @@ func _click_control(node: Node) -> void:
 
 
 ## 引导框外的空处（左上角下面一点）。
+# 12-10: a reading step goes on with any key (not a click); wait out the 0.4 s guard first.
+func _continue() -> void:
+	await _wait(0.6)
+	await _key(KEY_Z)
+
+
 func _click_free() -> void:
 	await _click_at(Vector2(30, 200))
 

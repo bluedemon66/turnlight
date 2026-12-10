@@ -1,4 +1,5 @@
 using Godot;
+using OneBeam.Levels.Domain;
 
 namespace OneBeam.Levels.Presentation.Chamber;
 
@@ -28,6 +29,28 @@ public partial class ChamberGame
 
     /// <summary>Tests and captures (tests/capture_iterate10.gd): default / paper / dawn / feed.</summary>
     public void SetLookForTest(string name) => SetLook(ChamberLook.Parse(name));
+
+    /// <summary>Tests only (素描地板截图): the stored light of a plant (灯笼草 glows with it).</summary>
+    public void SetChargeForTest(int slot, double charge)
+    {
+        var plants = Field<LevelPlant?>("_slots");
+        plants[slot] = plants[slot]! with { Charge = charge };
+        Changed();
+    }
+
+    /// <summary>Tests and captures (tests/capture_sketch.gd): 12-09 钢笔素描 on / off, overriding interface.sketchFloor.</summary>
+    public void SetSketchForTest(bool on)
+    {
+        ChamberLook.SketchOverride = on;
+        _view.ApplyLook();
+    }
+
+    /// <summary>Tests and captures (tests/capture_photo_floor.gd): 12-10 贴图地面 on / off, overriding interface.photoFloor.</summary>
+    public void SetPhotoFloorForTest(bool on)
+    {
+        ChamberLook.PhotoOverride = on;
+        _view.ApplyLook();
+    }
 
     /// <summary>
     /// interface.qualityAutoLower: while the day runs (no story, no pause), a frame rate under

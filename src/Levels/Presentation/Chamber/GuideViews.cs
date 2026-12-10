@@ -38,6 +38,9 @@ void fragment() {
     COLOR = vec4(0.0, 0.005, 0.02, dim * (1.0 - open));
 }";
 
+    /// <summary>12-10 引导文字框三类步骤（《关卡引导》3.2「引导文字框规则」）：阅读步按任意键继续，操作步做指令行里的事，观察步只看。</summary>
+    public enum GuideKind { Read, Act, Watch }
+
     public event Action? Clicked;
     public event Action<int>? Chosen;
     public event Action? Skipped;
@@ -49,12 +52,18 @@ void fragment() {
     private readonly ColorRect _dim = new() { Name = "Dim", MouseFilter = MouseFilterEnum.Ignore };
     private readonly Control _lines = new() { Name = "Lines", MouseFilter = MouseFilterEnum.Ignore };
     private readonly PanelContainer _bubble = new() { Name = "Bubble" };
-    private readonly Label _counter, _text, _click;
+    private readonly Label _counter, _text, _action, _click;
+    private readonly HBoxContainer _keycaps = new() { Name = "Keycaps" };
+    private readonly List<(Control cap, bool active)> _caps = new();
+    private string _capsKey = "";
+    private GuideKind _kind = GuideKind.Act;
+    private float _clock;
     private readonly HBoxContainer _choices = new() { Name = "Choices" };
     private readonly Button _skip;
     private readonly ShaderMaterial _material = new();
     private readonly List<Vector2[]> _quads = new();
     private readonly Vector2[] _packed = new Vector2[MaxQuads * 4];
+    private string _balancedFrom = "\0", _balancedTo = "", _actionTo = "";   // 折行结果按原文缓存，文字不变就不重算
     private string _choiceKey = "";
     private float _shown;
 
@@ -76,7 +85,7 @@ void fragment() {
         box.ContentMarginLeft = box.ContentMarginRight = ChamberStyle.PanelPadX;
         box.ContentMarginTop = box.ContentMarginBottom = ChamberStyle.PanelPadY;
         _bubble.AddThemeStyleboxOverride("panel", box);
-        _bubble.MouseFilter = MouseFilterEnum.Pass;   // a click on the box counts as 「点任意处」
+        _bubble.MouseFilter = MouseFilterEnum.Pass;
         AddChild(_bubble);
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 8);
@@ -87,6 +96,14 @@ void fragment() {
         _text.CustomMinimumSize = new Vector2(300, 0);
         _text.AddThemeConstantOverride("line_spacing", ChamberStyle.LineSpacing);
         column.AddChild(_text);
+        _action = ChamberStyle.Text("Action", "", ChamberStyle.BodySize, ChamberStyle.Gold);
+        _action.CustomMinimumSize = new Vector2(300, 0);
+        _action.AddThemeConstantOverride("line_spacing", ChamberStyle.LineSpacing);
+        _action.Visible = false;
+        column.AddChild(_action);
+        _keycaps.AddThemeConstantOverride("separation", 6);
+        _keycaps.Visible = false;
+        column.AddChild(_keycaps);
         var foot = new HBoxContainer();
         foot.AddThemeConstantOverride("separation", 12);
         column.AddChild(foot);
@@ -113,7 +130,10 @@ void fragment() {
         return b;
     }
 
-    public string TextForTest => _text.Text.Replace("\n", "");
+    public string TextForTest => (_text.Text + _action.Text).Replace("\n", "");
+    public string ClickTextForTest => _click.Visible ? _click.Text : "";
+    public string ActionForTest => _action.Visible ? _action.Text.Replace("\n", "") : "";
+    public bool BreathingForTest => _kind == GuideKind.Act && _quads.Count > 0;
 
     /// <summary>
     /// Break each paragraph into lines of about the same width, at most <paramref name="max"/> pixels, after a
@@ -152,14 +172,31 @@ void fragment() {
     /// the box is placed beside the first one, or mid-screen when there is none.
     /// </summary>
     public void Present(string counter, string text, IReadOnlyList<Vector2[]> quads, bool passThrough,
-        IReadOnlyList<string>? choices, string clickText, string skipText)
+        IReadOnlyList<string>? choices, string clickText, string skipText,
+        GuideKind kind = GuideKind.Act, IReadOnlyList<string>? keycaps = null, IReadOnlyList<string>? activeKeys = null)
     {
         if (!Visible) _shown = 0;
         Visible = true;
+        _kind = kind;
+        _dim.Visible = kind != GuideKind.Watch;   // 观察步不压暗，玩家要看清场上的变化
+        _lines.Visible = _bubble.Visible = true;
         PassThrough = passThrough;
         _counter.Text = counter;
         _counter.Visible = counter.Length > 0;
-        _text.Text = Balanced(text, 372, 18);
+        if (text != _balancedFrom)
+        {
+            _balancedFrom = text;
+            // 「▶」开头的最后一行是指令行：单独一个金色的框，写明对象和动作。
+            int at = text.IndexOf('▶');
+            string main = at < 0 ? text : text[..at].TrimEnd((char)10), action = at < 0 ? "" : text[at..];
+            _balancedTo = Balanced(main, 372, 18);
+            _actionTo = Balanced(action, 372, 18);
+        }
+        _text.Text = _balancedTo;
+        _text.Visible = _balancedTo.Length > 0;
+        _action.Text = _actionTo;
+        _action.Visible = _actionTo.Length > 0;
+        ShowKeycaps(keycaps, activeKeys);
         _click.Text = clickText;
         _click.Visible = clickText.Length > 0;
         _skip.Text = skipText;
@@ -197,11 +234,59 @@ void fragment() {
         _quads.Clear();
     }
 
+    /// <summary>
+    /// 12-10 受控引导：一步里没有字、只能看的时候（看它长、讲光字幕之外的等待），画面什么都不压、不画，但整屏照旧拦住点击，
+    /// 玩家什么也点不到。
+    /// </summary>
+    public void Watch()
+    {
+        if (!Visible) _shown = 1;
+        Visible = true;
+        PassThrough = false;
+        _quads.Clear();
+        _dim.Visible = _lines.Visible = _bubble.Visible = false;
+    }
+
     public override void _Process(double delta)
     {
         if (!Visible) return;
         _shown = Mathf.Min(1, _shown + (float)delta / .22f);
         Modulate = new Color(1, 1, 1, _shown);
+        _clock += (float)delta;
+        float breath = Breath;
+        // 阅读步的「按任意键继续」一明一暗；要按的键帽也跟着呼吸。
+        if (_click.Visible && _kind == GuideKind.Read) _click.Modulate = new Color(1, 1, 1, .45f + .55f * breath);
+        else _click.Modulate = Colors.White;
+        foreach (var (cap, active) in _caps) cap.Modulate = active ? new Color(1, 1, 1, .6f + .4f * breath) : new Color(1, 1, 1, .4f);
+        if (_kind == GuideKind.Act && _quads.Count > 0) _lines.QueueRedraw();   // 要操作的对象呼吸式高亮
+    }
+
+    /// <summary>0..1, one full light-dark-light every 1.6 s.</summary>
+    private float Breath => .5f - .5f * Mathf.Cos(_clock * Mathf.Tau / 1.6f);
+
+    private void ShowKeycaps(IReadOnlyList<string>? keys, IReadOnlyList<string>? active)
+    {
+        string key = keys == null || keys.Count == 0 ? "" : string.Join(",", keys) + "|" + string.Join(",", active ?? Array.Empty<string>());
+        if (key == _capsKey) return;
+        _capsKey = key;
+        foreach (var child in _keycaps.GetChildren()) { _keycaps.RemoveChild(child); child.QueueFree(); }
+        _caps.Clear();
+        _keycaps.Visible = key.Length > 0;
+        if (key.Length == 0) return;
+        foreach (string k in keys!)
+        {
+            bool on = active != null && active.Contains(k);
+            var box = ChamberStyle.Box(ChamberStyle.Deep(.9f), on ? ChamberStyle.Gold : ChamberStyle.Muted);
+            box.ContentMarginLeft = box.ContentMarginRight = 10;
+            box.ContentMarginTop = box.ContentMarginBottom = 3;
+            var cap = new PanelContainer { Name = "Key" + k, CustomMinimumSize = new Vector2(34, 30), MouseFilter = MouseFilterEnum.Ignore };
+            cap.AddThemeStyleboxOverride("panel", box);
+            var label = ChamberStyle.Text("Letter", k, ChamberStyle.BodySize, on ? ChamberStyle.Gold : ChamberStyle.Muted, ChamberStyle.Mono);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            cap.AddChild(label);
+            _keycaps.AddChild(cap);
+            _caps.Add((cap, on));
+        }
     }
 
     public override bool _HasPoint(Vector2 point) =>
@@ -237,7 +322,10 @@ void fragment() {
         _bubble.Size = size;
         if (_quads.Count == 0)
         {
-            _bubble.Position = ((screen - size) * .5f - new Vector2(0, 40)).Round();
+            // 观察步没有高亮时，字幕贴在底部，不盖住场上正在变的植物。
+            _bubble.Position = _kind == GuideKind.Watch
+                ? new Vector2((screen.X - size.X) * .5f, screen.Y - 100 - size.Y).Round()
+                : ((screen - size) * .5f - new Vector2(0, 40)).Round();
             return;
         }
         Rect2 anchor = Bounds(_quads[0]);
@@ -276,11 +364,14 @@ void fragment() {
     private void DrawLines()
     {
         var gold = ChamberStyle.Gold;
+        bool breathing = _kind == GuideKind.Act;
+        float glow = breathing ? Breath : 0;
         foreach (var q in _quads)
         {
             var loop = q.Append(q[0]).ToArray();
             _lines.DrawPolyline(loop, new Color(0, 0, 0, .35f), 3.5f, true);
-            _lines.DrawPolyline(loop, gold, 1.4f, true);
+            if (breathing) _lines.DrawPolyline(loop, gold with { A = .10f + .30f * glow }, 9f, true);   // 呼吸的光晕
+            _lines.DrawPolyline(loop, breathing ? gold.Lerp(ChamberStyle.Cream, .45f * glow) : gold, breathing ? 1.4f + 1.8f * glow : 1.4f, true);
         }
         if (_quads.Count == 0) return;
         // A leader from the box to what it talks about, as the info cards have.

@@ -316,6 +316,12 @@ public partial class ChamberView : Node3D
         _soil = Material("res://shaders/chamber_floor.gdshader");
         _soil.SetShaderParameter("surface", 1f);
         _glass = Material("res://shaders/chamber_glass.gdshader");
+        // 12-10 贴图地面 (interface.photoFloor): the painted soil and concrete; ApplyLook turns them on.
+        foreach (var m in new[] { _stone, _soil })
+        {
+            if (Load("res://art/textures/floor/soil.png") is { } soilTexture) m.SetShaderParameter("soil_photo", soilTexture);
+            if (Load("res://art/textures/floor/concrete.png") is { } concreteTexture) m.SetShaderParameter("concrete_photo", concreteTexture);
+        }
         if (Load("res://art/textures/glass_droplets.png") is { } glassTexture)
             _glass.SetShaderParameter("droplets", glassTexture);
         _beamMaterial = Material("res://shaders/chamber_beam_volume.gdshader");
@@ -384,6 +390,7 @@ public partial class ChamberView : Node3D
         _beamMaterial.SetShaderParameter("dome_radius", RoomRadius);
         _beamMaterial.SetShaderParameter("dome_width", DomeWidth);
         _glass.SetShaderParameter("dome_height", RoomRadius);
+        _glass.SetShaderParameter("strut_half", .05f * RoomScale);   // 12-09 钢笔素描: the ink line runs just outside the strut
         GetNode<MeshInstance3D>("BaseRing").Scale = new Vector3(DomeWidth, .45f, 1) * RoomScale;
         _stone.SetShaderParameter("clip_radius", RoomRadius);
         foreach (var material in new[] { _stone, _soil })
@@ -560,6 +567,15 @@ public partial class ChamberView : Node3D
         foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("dawn", ChamberLook.Sunrise);
         _strutMaterial.SetShaderParameter("base_color", Pick(ChamberLook.Strut));
         if (GetNodeOrNull<MeshInstance3D>("BaseRing")?.MaterialOverride is StandardMaterial3D ring) ring.AlbedoColor = ChamberLook.Ring;
+        // 12-09 钢笔素描 (interface.sketchFloor): the floor, the soil and the dome drawn in pen; 0 leaves them as they were.
+        foreach (var m in new[] { _stone, _soil, _glass, _strutMaterial })
+        {
+            m.SetShaderParameter("sketch", ChamberLook.Sketch);
+            m.SetShaderParameter("paper_color", ChamberLook.SketchPaper);
+            m.SetShaderParameter("ink_color", ChamberLook.SketchInk);
+        }
+        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("far_paper", ChamberLook.SketchFar);
+        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("photo", ChamberLook.PhotoOn ? 1f : 0f);   // 12-10 贴图地面
         DawnVeil.Apply(this);   // 12-07: dawn's dark band and outlined top-bar words (nothing for the other looks)
     }
 
@@ -803,26 +819,47 @@ public partial class ChamberView : Node3D
         else _lightMap.Update(image);
     }
 
-    /// <summary>Sunlight through broken panes: a crisp white shaft slanting down onto each landing cell.</summary>
-    public void SetSkyLight(IReadOnlyList<Vector2> landings)
+    /// <summary>
+    /// Sunlight through broken panes: a crisp white shaft slanting down onto each landing cell.
+    /// 12-09（Xingtong 4：新的光不从破损处射入）：each shaft now starts at its own pane's hole — the glass straight above
+    /// the column that broke it (<paramref name="landings"/>' Hole, floor x / z) — and runs to its landing, slanted as
+    /// the two happen to lie; it used to come in from one fixed sun direction (upper left), wherever the hole was.
+    /// A landing without a hole (none given) keeps the old sun direction.
+    /// </summary>
+    public void SetSkyLight(IReadOnlyList<(Vector2 Landing, Vector2? Hole)> landings)
     {
-        if (landings.SequenceEqual(_skyLandings)) return;
+        var key = landings.SelectMany(l => new[] { l.Landing, l.Hole ?? new Vector2(float.NaN, 0) }).ToList();
+        if (key.SequenceEqual(_skyLandings)) return;
         _skyLandings.Clear();
-        _skyLandings.AddRange(landings);
+        _skyLandings.AddRange(key);
         _skyEntries.Clear();
         for (int i = 0; i < landings.Count; i++)
         {
-            var floor = new Vector3(landings[i].X, 0, landings[i].Y);
-            var far = floor + SunDirection * 40 * RoomScale;
-            var entry = DomeEntry(floor, far);
+            var (landing, hole) = landings[i];
+            var floor = new Vector3(landing.X, 0, landing.Y);
+            Vector3 entry;
+            Vector2 tilt;
+            if (hole is { } h)
+            {
+                entry = new Vector3(h.X, 0, h.Y);
+                entry.Y = GlassHeightAt(entry);
+                tilt = (new Vector2(entry.X, entry.Z) - landing) / Mathf.Max(entry.Y, .5f);
+            }
+            else
+            {
+                entry = DomeEntry(floor, floor + SunDirection * 40 * RoomScale);
+                tilt = new Vector2(SunDirection.X, SunDirection.Z) / SunDirection.Y;
+            }
             _skyEntries.Add(entry);
             if (3 + i < MaxShafts)
-                SetShaft(3 + i, new Shaft(landings[i], Vector2.One * .41f, Vector2.Right, 0,
-                    new Vector2(SunDirection.X, SunDirection.Z) / SunDirection.Y, 1, SkyColor * 2.6f));
+                SetShaft(3 + i, new Shaft(landing, Vector2.One * .41f, Vector2.Right, 0, tilt, 1, SkyColor * 2.6f));
         }
         for (int i = 3 + landings.Count; i < MaxShafts; i++) SetShaft(i, null);
         UpdateEntries();
     }
+
+    /// <summary>Tests: where each sunlight shaft starts on the glass (x, y, z), in landing order.</summary>
+    public Vector3[] SkyEntriesForTest() => _skyEntries.ToArray();
 
     /// <summary>迷雾 areas on the floor: x, z of the centre, radius, amount (announced ≈ 0.35, covering 1).</summary>
     public void SetFog(IReadOnlyList<Vector4> areas)
@@ -1103,8 +1140,12 @@ public partial class ChamberView : Node3D
             _panelCenters.Add(mid);
             // The panel's centre, for chamber_glow to light the whole panel a beam crosses.
             var code = mid / DomeRadius * .5f + Vector3.One * .5f;
+            // 12-09 钢笔素描: UV2 is the corner's barycentric weight, so chamber_glass can ink the panel's edges.
+            var corners = new[] { new Vector2(1, 0), new Vector2(0, 1), Vector2.Zero };
+            int corner = 0;
             foreach (var v in new[] { a, b, c })
             {
+                st.SetUV2(corners[corner++]);
                 st.SetColor(new Color(code.X, code.Y, code.Z));
                 st.SetNormal(normal);
                 st.SetUV(new Vector2((v - a).Dot(e1), (v - a).Dot(e2)) * .55f);

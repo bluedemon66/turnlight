@@ -62,7 +62,8 @@ func _run() -> void:
 		return
 	if not await _walk_to_action(0, "Harvest"):
 		return
-	if not _check(hint.text == "已暂停。点「继续」后可以收割。" and not game.call("IsPitEmptyForTest", 0), "paused harvest refuses"):
+	# 12-09（Dagaz 2）：暂停时可以收割了（以前是「已暂停。点「继续」后可以收割。」）。
+	if not _check(game.call("IsPitEmptyForTest", 0) and game.call("PausedForTest"), "paused harvest works and the clock stays paused"):
 		return
 
 	game.call("JumpToDayForTest", 3)

@@ -120,6 +120,44 @@ public static class ChamberLook
     /// <summary>A leaf drifting down the side of the picture now and then (DawnLeaves).</summary>
     public static bool Leaves => Extra(2);
 
+    // ---- 12-09 钢笔素描（interface.sketchFloor）---------------------------------------------------------
+    // 落雪 12-09「把地板的纹理换成钢笔素描风格，改一改场景的美术」。只在 default 和 dawn 两套里起作用（paper / feed 原样）。
+    // 地面：纸色打底，墨色的排线 / 交叉排线按受光画明暗（亮处留白），格子边和砖缝是抖动的墨线，土用短划和点；
+    // 穹顶：骨架成墨线，玻璃上很淡的斜排线。false = 原来的地面和穹顶，一个值都不改。
+    private static bool? _sketchConfig;
+    /// <summary>Tests and captures (SetSketchForTest): overrides interface.sketchFloor; null = the config.</summary>
+    public static bool? SketchOverride { get; set; }
+    public static bool SketchOn
+    {
+        get
+        {
+            _sketchConfig ??= LevelDemoConfig.Load().Ui.SketchFloor;
+            return (SketchOverride ?? _sketchConfig.Value) && Current is Kind.Default or Kind.Dawn;
+        }
+    }
+    public static float Sketch => SketchOn ? 1f : 0f;
+
+    // ---- 12-10 贴图地面（interface.photoFloor）----------------------------------------------------------
+    // 落雪 12-10「先把土壤换成这个图片的样子，然后按照这个风格生成混凝土的纹理做地板」。所有画面方案都起作用。
+    private static bool? _photoConfig;
+    /// <summary>Tests and captures (SetPhotoFloorForTest): overrides interface.photoFloor; null = the config.</summary>
+    public static bool? PhotoOverride { get; set; }
+    public static bool PhotoOn
+    {
+        get
+        {
+            _photoConfig ??= LevelDemoConfig.Load().Ui.PhotoFloor;
+            return PhotoOverride ?? _photoConfig.Value;
+        }
+    }
+
+    /// <summary>The paper the floor is drawn on (lit by the chamber's light like the stone was): grey-blue sketch paper by default, an old warm sheet at dawn.</summary>
+    public static Color SketchPaper => Current == Kind.Dawn ? new Color(.47f, .44f, .39f) : new Color(.41f, .42f, .45f);
+    /// <summary>The ink: deep blue-black.</summary>
+    public static Color SketchInk => Current == Kind.Dawn ? new Color(.2f, .125f, .07f) : new Color(.17f, .105f, .06f);
+    /// <summary>What the far floor fades to (the paper in the chamber's shade, no longer drawn on).</summary>
+    public static Color SketchFar => Current == Kind.Dawn ? new Color(.2f, .2f, .21f) : new Color(.05f, .055f, .07f);
+
     public static float GlowIntensity => Current switch { Kind.Dawn => 1.15f, Kind.Paper => .55f, _ => .9f };
 
     /// <summary>
