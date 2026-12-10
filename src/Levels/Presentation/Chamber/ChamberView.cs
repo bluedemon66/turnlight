@@ -321,6 +321,8 @@ public partial class ChamberView : Node3D
         {
             if (Load("res://art/textures/floor/soil.png") is { } soilTexture) m.SetShaderParameter("soil_photo", soilTexture);
             if (Load("res://art/textures/floor/concrete.png") is { } concreteTexture) m.SetShaderParameter("concrete_photo", concreteTexture);
+            if (Load("res://art/textures/floor/wood.png") is { } woodTexture) m.SetShaderParameter("wood_photo", woodTexture);
+            if (Load("res://art/textures/floor/metal.png") is { } metalTexture) m.SetShaderParameter("metal_photo", metalTexture);
         }
         if (Load("res://art/textures/glass_droplets.png") is { } glassTexture)
             _glass.SetShaderParameter("droplets", glassTexture);
@@ -328,6 +330,7 @@ public partial class ChamberView : Node3D
         _beamMaterial.RenderPriority = 10;
         _glassGlow = Material("res://shaders/chamber_glow.gdshader");
         _strutMaterial = Material("res://shaders/chamber_strut.gdshader");
+        if (Load("res://art/textures/floor/metal.png") is { } strutMetal) _strutMaterial.SetShaderParameter("metal_photo", strutMetal);
 
         AddChild(new WorldEnvironment
         {
@@ -575,7 +578,8 @@ public partial class ChamberView : Node3D
             m.SetShaderParameter("ink_color", ChamberLook.SketchInk);
         }
         foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("far_paper", ChamberLook.SketchFar);
-        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("photo", ChamberLook.PhotoOn ? 1f : 0f);   // 12-10 贴图地面
+        foreach (var m in new[] { _stone, _soil, _strutMaterial }) m.SetShaderParameter("photo", ChamberLook.PhotoOn ? 1f : 0f);   // 12-10 贴图地面
+        foreach (var m in new[] { _stone, _soil }) m.SetShaderParameter("rim_metal", ChamberLook.MetalRim ? 1f : 0f);
         DawnVeil.Apply(this);   // 12-07: dawn's dark band and outlined top-bar words (nothing for the other looks)
     }
 

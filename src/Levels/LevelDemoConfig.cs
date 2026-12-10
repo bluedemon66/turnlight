@@ -79,7 +79,9 @@ public sealed record InterfaceSettings(
     // 12-09 钢笔素描（ChamberLook.SketchOn）：地面、土、穹顶画成钢笔素描（default、dawn 两套）。false = 原来的地面和穹顶。
     bool SketchFloor = false,
     // 12-10 贴图地面（ChamberLook.PhotoOn）：土换成参考图那样的画出来的土，地板换成同一画风的混凝土。false = 原来算出来的土和石头。
-    bool PhotoFloor = false)
+    bool PhotoFloor = false,
+    // 12-10 第二版：贴图地面里田的格子用金属（默认木头）。
+    bool PhotoFloorMetalRim = false)
 {
     /// <summary>Hours at which the clock gives a stronger beat (dawn, noon, dusk).</summary>
     // RoomLoopDb: volume of A3, the plant-scale room loop from day 7 (dB; very quiet, the user asked for no hum).

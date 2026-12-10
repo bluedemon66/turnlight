@@ -82,9 +82,19 @@ uniform float photo = 0.0;
 uniform sampler2D soil_photo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D concrete_photo : source_color, filter_linear_mipmap, repeat_enable;
 uniform float soil_tile = 0.75;       // world units one soil texture covers
-uniform float concrete_tile = 1.5;
+uniform float concrete_tile = 3.0;    // 12-10 第二版: 落雪's concrete (2.webp), tiled across the floor
 uniform float soil_gain = 1.3;        // the texture's mean brought to the computed soil's
-uniform float concrete_gain = 0.9;
+uniform float concrete_gain = 0.56;
+// 12-10 第二版: the field's frame (the rims between the pits and the pit walls) is wood (wood.png), or brushed metal
+// (metal.png) when rim_metal = 1; soil lies dusted over it in patches, thicker toward the pits and down the walls.
+uniform sampler2D wood_photo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D metal_photo : source_color, filter_linear_mipmap, repeat_enable;
+uniform float rim_metal = 0.0;
+uniform float wood_tile = 2.4;
+uniform float wood_gain = 1.35;
+uniform float metal_tile = 2.4;
+uniform float metal_gain = 0.55;
+uniform float dust = 0.85;           // how much soil the thickest patches lay over the frame
 
 int oct_mist() { return detail >= 2 ? 4 : 2; }
 
@@ -308,6 +318,30 @@ void fragment() {
 		albedo = stone_at(sp, dp, lod, !wall, outside);
 		if (wall) albedo *= 0.5 + 0.5 * clamp(1.0 + world_pos.y * 4.0, 0.0, 1.0);   // pit walls darken downward
 		else if (outside < 0.5) albedo *= 0.9;                                      // the narrow rims between pits
+	}
+	{
+		// 12-10 第二版: the frame. Its grain runs along each rim (and along each wall); every rim segment takes the texture
+		// at its own offset, so the boards meet at the crossings like separate pieces.
+		vec2 cg = p + grid_size * 0.5;
+		vec2 cf = fract(cg) - 0.5;
+		bool along_z = abs(cf.x) > abs(cf.y);
+		vec2 rid = along_z ? vec2(floor(cg.x + 0.5), floor(cg.y)) : vec2(floor(cg.x), floor(cg.y + 0.5)) + 50.0;
+		vec2 wq = vec2(world_pos.y, dot(p, vec2(-n.z, n.x)));
+		vec2 ruv = wall ? wq : (along_z ? p : p.yx);
+		vec4 rg = wall ? vec4(dFdx(wq), dFdy(wq)) : (along_z ? vec4(dFdx(p), dFdy(p)) : vec4(dFdx(p).yx, dFdy(p).yx));
+		ruv += vec2(hash(rid + 1.3) * 3.1, hash(rid + 6.7) * 5.3);
+		vec3 wood = textureGrad(wood_photo, ruv / wood_tile, rg.xy / wood_tile, rg.zw / wood_tile).rgb * wood_gain;
+		vec3 metal = textureGrad(metal_photo, ruv / metal_tile, rg.xy / metal_tile, rg.zw / metal_tile).rgb * metal_gain;
+		vec3 dirt = textureGrad(soil_photo, p / soil_tile, dFdx(p) / soil_tile, dFdy(p) / soil_tile).rgb * soil_gain;
+		vec3 frame = rim_metal > 0.5 ? metal : wood;
+		// Where the soil lies: big soft patches, broken up finely at their edges, more near the pit lip and down the walls.
+		float lip = max(abs(cf.x), abs(cf.y)) - (0.5 - pit_inset);   // 0 at a pit edge .. pit_inset in a rim's middle
+		float patches = fbm_n(p * 2.2 + 4.0, 3) + 0.35 * (vnoise(p * 16.0) - 0.5);
+		float lay = wall ? smoothstep(-0.02, -0.2, world_pos.y) * 0.8 + 0.3 * smoothstep(0.45, 0.7, patches)
+			: smoothstep(0.6, 0.78, patches + 0.25 * smoothstep(0.05, 0.0, lip));
+		frame = mix(frame, dirt, clamp(lay, 0.0, 1.0) * dust);
+		if (wall) frame *= 0.5 + 0.5 * clamp(1.0 + world_pos.y * 4.0, 0.0, 1.0);
+		if (photo > 0.5 && surface < 0.5 && (wall || outside < 0.5)) albedo = frame;
 	}
 	// 12-09 钢笔素描: the coordinates the strokes lie on (a pit wall's own: along it and up) and how much of them a pixel
 	// spans, taken here outside any branch.
