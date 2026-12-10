@@ -6,7 +6,7 @@ extends SceneTree
 ## 加 before 只拍关掉的那张。
 ## 场面：第 9 天（主光、破口天光、灯笼草的光、暗处植物）默认和温室清晨；推近看排线；第 3 天（4×4、雾）；第 12 天全景。
 ## perf：第 12 天默认镜头，素描开 / 关轮流各量 5 轮（每轮 2.5 秒）取中位。不读写 user://。
-var directory := "res://docs/ui-mockup/iterate/final2/贴图地面2/木格/"   # 12-10 第二版；加 metal 拍金属格
+var directory := "res://docs/ui-mockup/iterate/final2/贴图地面/"
 var game: Node
 var hud: Control
 var view: Node
@@ -20,8 +20,6 @@ func _initialize() -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	sketch = not ("before" in args)
-	if "metal" in args:
-		directory = "res://docs/ui-mockup/iterate/final2/贴图地面2/金属格/"
 	if not sketch:
 		directory = directory.path_join("改前")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
@@ -34,8 +32,6 @@ func _run() -> void:
 	bot = load("res://tests/godot/CampaignBot.cs").new()
 	root.add_child(bot)
 	_set_sketch(sketch)
-	if game.has_method("SetPhotoRimForTest"):
-		game.call("SetPhotoRimForTest", "metal" in args)
 	print("window ", DisplayServer.window_get_size(), " sketch ", sketch)
 	if "perf" in args:
 		await _perf()

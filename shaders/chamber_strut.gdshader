@@ -12,10 +12,6 @@ uniform float reach = 1.4;
 // 12-09 钢笔素描 (interface.sketchFloor): 0 = as it was. 1: the strut is the paper's tone in the chamber's shade, drawn
 // round by chamber_glass's ink line on both sides; the face turned away goes to ink.
 uniform float sketch = 0.0;
-// 12-10 贴图地面 第二版: the struts in 落雪's brushed metal (metal.png), kept dark enough for the dome at night.
-uniform float photo = 0.0;
-uniform sampler2D metal_photo : source_color, filter_linear_mipmap, repeat_enable;
-uniform float metal_gain = 0.2;
 uniform vec3 paper_color : source_color = vec3(0.43, 0.45, 0.5);
 uniform vec3 ink_color : source_color = vec3(0.02, 0.028, 0.06);
 
@@ -27,8 +23,6 @@ void vertex() {
 
 void fragment() {
 	vec3 col = base_color;
-	vec3 metal = texture(metal_photo, vec2(world_pos.x + world_pos.z, world_pos.y) * 0.9).rgb;
-	if (photo > 0.5) col = mix(base_color, metal * metal_gain * (0.55 + 0.45 * abs(dot(NORMAL, VIEW))), 0.85);
 	if (sketch > 0.5) {
 		float facing = abs(dot(NORMAL, VIEW));
 		col = mix(base_color * 0.7 + ink_color * 0.2, base_color, smoothstep(0.25, 0.75, facing));

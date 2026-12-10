@@ -52,13 +52,6 @@ public partial class ChamberGame
         _view.ApplyLook();
     }
 
-    /// <summary>Tests and captures: 12-10 贴图地面 第二版, the field's frame in metal (true) or wood (false).</summary>
-    public void SetPhotoRimForTest(bool metal)
-    {
-        ChamberLook.MetalRimOverride = metal;
-        _view.ApplyLook();
-    }
-
     /// <summary>
     /// interface.qualityAutoLower: while the day runs (no story, no pause), a frame rate under
     /// GraphicsQuality.LowerBelowFps for LowerAfterSeconds in a row drops one step, once per step, never back up.

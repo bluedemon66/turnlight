@@ -142,18 +142,6 @@ public static class ChamberLook
     private static bool? _photoConfig;
     /// <summary>Tests and captures (SetPhotoFloorForTest): overrides interface.photoFloor; null = the config.</summary>
     public static bool? PhotoOverride { get; set; }
-    private static bool? _metalRimConfig;
-    /// <summary>Tests and captures (SetPhotoRimForTest): overrides interface.photoFloorMetalRim; null = the config.</summary>
-    public static bool? MetalRimOverride { get; set; }
-    /// <summary>12-10 第二版: the field's frame in metal instead of wood (落雪: wood first, metal if wood does not work).</summary>
-    public static bool MetalRim
-    {
-        get
-        {
-            _metalRimConfig ??= LevelDemoConfig.Load().Ui.PhotoFloorMetalRim;
-            return MetalRimOverride ?? _metalRimConfig.Value;
-        }
-    }
     public static bool PhotoOn
     {
         get
