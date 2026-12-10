@@ -55,6 +55,7 @@ void fragment() {
     private readonly ShaderMaterial _material = new();
     private readonly List<Vector2[]> _quads = new();
     private readonly Vector2[] _packed = new Vector2[MaxQuads * 4];
+    private string _balancedFrom = "\0", _balancedTo = "";   // 折行结果按原文缓存，文字不变就不重算
     private string _choiceKey = "";
     private float _shown;
 
@@ -160,7 +161,8 @@ void fragment() {
         PassThrough = passThrough;
         _counter.Text = counter;
         _counter.Visible = counter.Length > 0;
-        _text.Text = Balanced(text, 372, 18);
+        if (text != _balancedFrom) { _balancedFrom = text; _balancedTo = Balanced(text, 372, 18); }
+        _text.Text = _balancedTo;
         _click.Text = clickText;
         _click.Visible = clickText.Length > 0;
         _skip.Text = skipText;
