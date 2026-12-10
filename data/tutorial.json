@@ -30,7 +30,7 @@
     {"id": "G07", "text": "它们正在长，请看头顶的条。", "advance": "stage", "allStage": 1, "ramps": [{"cell": "B1", "kind": "stage", "stage": 1, "seconds": 5}, {"cell": "A1", "kind": "stage", "stage": 1, "seconds": 5}], "highlight": ["bars"]},
     {"id": "G08", "highlight": ["vitality"], "pause": true, "text": "长了一截。条每满一次，植物长一截，生机也跟着涨。", "advance": "click"},
     {"id": "G09", "highlight": ["beam"], "pause": true, "keys": ["S"], "text": "光可以用 W A S D 移动：W 上、A 左、S 下、D 右，每按一次挪一格；还可以用 Q、E 旋转光的朝向。\n▶ 先试移动：按 S，把光往下挪一格。", "advance": "lamp"},
-    {"id": "G10a", "highlight": ["beam"], "pause": true, "text": "实验舱里只有这一盏灯，植物全靠它。", "advance": "click"},
+    {"id": "G10a", "when": "delay", "delay": 1.5, "highlight": ["beam"], "pause": true, "text": "实验舱里只有这一盏灯，植物全靠它。", "advance": "click"},
     {"id": "G10b", "noCount": true, "pause": true, "text": "灯在你手里，它们的死活也在你手里。", "advance": "click"},
     {"id": "G10c", "noCount": true, "highlight": ["bars"], "text": "光不在了，黑暗在一点点积累。请看头顶的条。", "advance": "auto", "autoSeconds": 8, "ramps": [{"cell": "B1", "kind": "dark", "to": 54, "seconds": 8}, {"cell": "A1", "kind": "dark", "to": 54, "seconds": 8}]},
     {"id": "G11a", "highlight": ["bars"], "pause": true, "text": "头顶的条闪红了：它们快蔫了。\n照不到光，黑暗会一点点积累，蔫了再久就会死。", "advance": "click"},
@@ -59,7 +59,7 @@
     {"id": "G30", "wrap": "day2", "highlight": ["seeds"], "text": "今天有 3 颗种子，种完就没有了。\n不够的话，去商店买，或者等母体长成自己收。", "advance": "click"},
     {"id": "G31", "wrap": "day2", "highlight": ["shop"], "text": "商店在底栏。\n▶ 点「商店」，打开货架。", "advance": "shop"},
     {"id": "G32", "wrap": "day2", "highlight": ["ware"], "keepShop": true, "text": "每样东西都标着价钱。\n▶ 点三色堇，买一颗。", "advance": "bought"},
-    {"id": "G33", "wrap": "day2", "highlight": ["shelf"], "keepShop": true, "text": "买到了，种子栏多了一颗。这里还会卖副光：买下它，场上就多一束光，能同时照亮更多的植物。\n第 3 天起上架，先把点数攒着。", "advance": "click", "continueText": "按任意键结束引导"}
+    {"id": "G33", "wrap": "day2", "highlight": ["shelf"], "keepShop": true, "text": "买到了，种子栏多了一颗，花掉的点数已经还给你。这里还会卖副光：买下它，场上就多一束光，能同时照亮更多的植物。\n第 3 天起上架，先把点数攒着。", "advance": "click", "continueText": "按任意键结束引导"}
   ],
   "hints": [
     {"id": "seedsLeft", "when": {"type": "result", "day": 1, "seedsLeft": true}, "text": "没种下去的种子会折算为奖励点。"},

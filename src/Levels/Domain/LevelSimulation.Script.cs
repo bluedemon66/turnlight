@@ -87,4 +87,7 @@ public sealed partial class LevelSimulation
 
     /// <summary>Whether any fog covers (or warns of covering) part of the field right now.</summary>
     public bool ScriptFogActive => _pressures.Any(p => p.Areas.Count > 0);
+
+    /// <summary>12-10 引导：商店演示里买一颗种子，花掉的点数补还给玩家。</summary>
+    public void ScriptAddPoints(int points) { if (points > 0) RewardPoints += points; }
 }

@@ -182,7 +182,12 @@ public partial class ChamberGame
         if (_step < 0) return;
         if (e.Kind == LevelEventKind.Planted) { _planted++; if (_harvests > 0) _sownOwn++; }
         if (e.Kind == LevelEventKind.Harvested) _harvests++;
-        if (e.Kind == LevelEventKind.SeedBought) _bought++;
+        if (e.Kind == LevelEventKind.SeedBought)
+        {
+            _bought++;
+            // 12-10: 引导里的这次购买是演示，花掉的奖励点还给玩家。
+            if (_tutorial.Steps[_step].Advance == "bought") _game.ScriptAddPoints(e.Value);
+        }
     }
 
     /// <summary>What no event reports: a seed of a new kind in hand, an affordable lamp, a bamboo left in the dark.</summary>
@@ -352,8 +357,16 @@ public partial class ChamberGame
         _ => TutorialLayer.GuideKind.Act,
     };
 
-    /// <summary>A click on the box or the screen no longer continues a reading step (it needs a key); it only counts as the player being there.</summary>
-    private void TutorialClicked() => _idle = 0;
+    /// <summary>A left click on the box or anywhere on the screen continues a reading step, like a key (after the same 0.4 s guard).</summary>
+    private void TutorialClicked()
+    {
+        _idle = 0;
+        if (_step >= 0 && _stepShown && !_asking && KindOf(_tutorial.Steps[_step]) == TutorialLayer.GuideKind.Read && _shownFor >= .4)
+        {
+            _clicked = true;
+            _sound.Play(Sfx.F2);
+        }
+    }
 
     /// <summary>Any key (not Esc, not a bare modifier) on a reading step: the step goes on. True = the key was taken (it never reaches the game).</summary>
     private bool GuideContinueKey(Key key)
