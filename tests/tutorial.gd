@@ -36,10 +36,10 @@ func _run() -> void:
 		return
 	if not _check(not game.call("CodexUnlockedForTest", "fern") and game.call("CodexUnlockedForTest", "pansy"), "the codex starts with the basics only"):
 		return
-	# 12-10 受控引导：「带我走一遍流程」的整条流程在 tests/guide_controlled.gd；这里选「直接开始」，接着查日志、图鉴、首次提示。
+	# 12-10 受控引导：「带带我！」的整条流程在 tests/guide_controlled.gd；这里选「我自己来」，接着查日志、图鉴、首次提示。
 	game.call("TutorialChooseForTest", 1)
 	await _frames(3)
-	if not _check(game.call("TutorialStepForTest") == "" and not game.call("TutorialBlockingForTest") and not (hud.get_node("Tutorial") as Control).visible, "「直接开始」 ends the tutorial"):
+	if not _check(game.call("TutorialStepForTest") == "" and not game.call("TutorialBlockingForTest") and not (hud.get_node("Tutorial") as Control).visible, "「我自己来」 ends the tutorial"):
 		return
 	hud.get_node("Seeds").pressed.emit()
 	await _frames(2)
@@ -51,14 +51,14 @@ func _run() -> void:
 	for i in 6:
 		game.call("PressKeyForTest", "A")
 		await _frames(2)
-	if not _check((hud.get_node("Hint") as Label).text == "灯已到达边缘", "the light at the edge says so (%s)" % (hud.get_node("Hint") as Label).text):
+	if not _check((hud.get_node("Hint") as Label).text == "到头啦，灯过不去了", "the light at the edge says so (%s)" % (hud.get_node("Hint") as Label).text):
 		return
 
 	# 日志和图鉴。
 	hud.get_node("JournalTab").pressed.emit()
 	await _frames(3)
 	var log := hud.get_node("Journal").find_child("JournalText", true, false) as Label
-	if not _check(log.text.contains("预实验结束后清空试验田") and not log.text.contains("样本：") and log.text.contains("奖励　种下自己收获的第一颗种子"), "the journal has the day's lines and its tasks"):
+	if not _check(log.text.contains("今天结束后清空试验田") and not log.text.contains("样本：") and log.text.contains("奖励　种下收获的种子"), "the journal has the day's lines and its tasks"):
 		return
 	await _shot("journal")
 	game.call("OpenCodexForTest", "pansy")
@@ -87,13 +87,13 @@ func _run() -> void:
 	await _frames(40)
 	if not _check(game.call("CodexUnlockedForTest", "fern") and game.call("CodexCardForTest") == "fern", "a new kind of seed unlocks its entry and shows it once"):
 		return
-	if not _check(game.call("OpeningLineForTest") == "新种子：折光蕨。观察其光线传递情况。", "each day opens with its line"):
+	if not _check(game.call("OpeningLineForTest") == "神秘植物：叶片像镜子一样的蕨类植物", "each day opens with its line"):
 		return
 	await _shot("day4-codex-card")
-	if not await _hint("商店里增加了一盏副光。", "an affordable lamp is pointed out"):
+	if not await _hint("商店上新：副光！", "an affordable lamp is pointed out"):
 		return
 	game.call("JumpToDayForTest", 2)
-	if not await _hint("今天的田和昨天一样大", "a first-time hint shows at the bottom, after the one before it"):
+	if not await _hint("田还是昨天那么大", "a first-time hint shows at the bottom, after the one before it"):
 		return
 	await _shot("day2-first-hint")
 	var shown: int = game.call("FirstHintsShownForTest")

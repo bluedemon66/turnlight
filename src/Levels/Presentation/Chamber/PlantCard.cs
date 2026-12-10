@@ -119,7 +119,7 @@ public partial class PlantCard : PanelContainer
             _note.Text = remains != null
                 ? RemainsNote(game, remains)
                 : game.IsReserved(Slot) ? "标记格：这里只能种窜天竹"
-                : game.Level.Phase != LevelPhases.Experiment && game.NextSeed() == null ? "当前没有种子"
+                : game.Level.Phase != LevelPhases.Experiment && game.NextSeed() == null ? "手里没有种子了"
                 : game.CanSow(SpeciesIds.Bodhi) && !System.Linq.Enumerable.Any(game.Campaign.Species, s => !s.OnColumn && game.CanSow(s.Id)) ? (game.VineNeedsColumn(SpeciesIds.Bodhi) ? "菩提藤只能种在竹柱脚下" : "菩提藤只能种在有窜天竹的格子上")
                 : game.NextSeed() != null ? "选择种子后点这里播种" : "没有可用种子";
             _note.Visible = true;
@@ -136,7 +136,7 @@ public partial class PlantCard : PanelContainer
         {
             _title.Text = $"{plot} · {name}竹柱 · ";
             _state.Text = $"{plant.Nodes} 节";
-            _note.Text = "顶破了玻璃，黑暗不再累积" + (game.Campaign.Get(SpeciesIds.Bodhi) is var b && game.SeedCount(b.Id) > 0 ? $"\n可以在根部种{PlantInfo.Name(game, b.Id)}" : "");
+            _note.Text = "顶破了玻璃，再也不怕黑了" + (game.Campaign.Get(SpeciesIds.Bodhi) is var b && game.SeedCount(b.Id) > 0 ? $"\n可以在根部种{PlantInfo.Name(game, b.Id)}" : "");
             _note.Visible = true;
             _harvest.Visible = _bud.Visible = false;
             _rows.Visible = false;

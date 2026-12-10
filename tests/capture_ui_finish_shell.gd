@@ -123,7 +123,7 @@ func _run() -> void:
 		return
 	game.call("SkipStoryForTest")
 	await _wait(capture, 1.0)
-	if not _check(game.call("StoryCaptionForTest").begins_with("植物日记 · 第 12 天"), "the first line after the ending"):
+	if not _check(game.call("StoryCaptionForTest").begins_with("植物日记 · day12"), "the first line after the ending"):
 		return
 	await _capture("ending-1.png")
 	game.call("SkipStoryForTest")

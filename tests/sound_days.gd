@@ -119,7 +119,7 @@ func _run() -> void:
 		await process_frame
 	await _frames(2)
 	log = game.call("SoundLog")
-	if not _check(game.call("StoryCaptionForTest") == "实验成功。" and log.has("H1") and not log.has("E5"), "day 6: H1 with 「实验成功」, E5 after it"):
+	if not _check(game.call("StoryCaptionForTest") == "实验成功！" and log.has("H1") and not log.has("E5"), "day 6: H1 with 「实验成功」, E5 after it"):
 		return
 	game.call("SkipStoryForTest")
 	await _frames(2)

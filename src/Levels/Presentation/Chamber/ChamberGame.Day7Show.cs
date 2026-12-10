@@ -638,7 +638,7 @@ void fragment() {
     private string ShowJournalText(DayShow show)
     {
         var level = _game.Level;
-        var lines = new List<string> { $"{_texts.JournalName} · 第 {level.Number} 天{(show.Title.Length > 0 ? "　" + show.Title : "")}", "" };
+        var lines = new List<string> { $"{_texts.JournalName} · {level.Name ?? $"第 {level.Number} 天"}{(show.Title.Length > 0 ? "　" + show.Title : "")}", "" };
         var vitality = level.Goal.All.Where(c => c.Type == Conditions.Vitality).Select(c => Conditions.Describe(c, _game)).ToList();
         if (vitality.Count > 0) lines.Add("目标　" + string.Join("，", vitality));
         lines.Add(level.Unlimited ? "时限　不限时" : $"时限　{(level.ClockHours ?? Ui.HoursPerDay):0} 小时");

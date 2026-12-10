@@ -368,10 +368,10 @@ public partial class ChamberGame : Node
             {
                 if (_game.TryBuySeed(id))
                 {
-                    Notify($"买到 1 颗{name}种子");
+                    Notify($"买到啦！{name}种子 +1");
                     _sound.Play(Sfx.D6);
                 }
-                else if (_game.RewardPoints < price) Refuse($"奖励点不够，还差 {price - _game.RewardPoints} 点");
+                else if (_game.RewardPoints < price) Refuse($"奖励点不够啦，还差 {price - _game.RewardPoints} 点");
                 Refresh();
             };
             _shopRow.AddChild(buy);
@@ -385,9 +385,9 @@ public partial class ChamberGame : Node
                 _selectedLamp = _game.Auxiliary.Count;
                 _sound.Play(Sfx.D6);
                 Feedback("副光购入", 3, LampFeedbackSlot());
-                Notify($"第 {_selectedLamp} 束副光已就位");
+                Notify($"第 {_selectedLamp} 束副光就位！");
             }
-            else if (_game.NextLampOffer is { } offer) Refuse($"奖励点不够，还差 {offer.Price - _game.RewardPoints} 点");
+            else if (_game.NextLampOffer is { } offer) Refuse($"奖励点不够啦，还差 {offer.Price - _game.RewardPoints} 点");
             Refresh();
         };
         var lamps = _lampRow = Add(root, new HBoxContainer { Name = "LampControls" }, 500, size.Y - 74, 0, ChamberStyle.BarHeight);
@@ -662,7 +662,7 @@ public partial class ChamberGame : Node
         {
             Feedback("扩建", 3, -1);
             _sound.Play(Sfx.K1);
-            Notify($"场地扩展为 {_game.GridSize}×{_game.GridSize}");
+            Notify($"地盘变大啦！现在是 {_game.GridSize}×{_game.GridSize}");
         }
         ShowMarker();
         SaveDayStart();
@@ -676,7 +676,7 @@ public partial class ChamberGame : Node
         if (marker < 0) return;
         Feedback($"标记格/{_game.GoalPane}", 3, marker);
         // 卡死兜底 just took a plant away (checked while the day is set up): its line is the one to read.
-        if (_game.UnblockedToday.Count == 0) Notify($"标记格在 {Plot(marker)}。把{PlantInfo.Name(_game, SpeciesIds.Bamboo)}种在这里。", 5);
+        if (_game.UnblockedToday.Count == 0) Notify($"标记格在 {Plot(marker)}。把{PlantInfo.Name(_game, SpeciesIds.Bamboo)}种在这里！", 5);
     }
 
     /// <summary>
@@ -711,7 +711,7 @@ public partial class ChamberGame : Node
         CutsceneOnEnter();   // 12-08: CG1 at the start of day 6 (a jump, 继续 from the title)
     }
 
-    private void StuckOpening() { Notify("灯无法移动", Ui.StuckMessageSeconds); _sound.Play(Sfx.B3h); }
+    private void StuckOpening() { Notify("灯动不了了", Ui.StuckMessageSeconds); _sound.Play(Sfx.B3h); }
 
     private void ToggleClock()
     {
@@ -913,7 +913,7 @@ public partial class ChamberGame : Node
             else if (_glideLive) _nudge += new Vector2(x, y).Normalized() * .2f;
             else _beamCenter += new Vector2(x, y).Normalized() * .2f;
         }
-        Notify(turn != 0 ? "在边缘处无法旋转" : "灯已到达边缘", Ui.StuckMessageSeconds);
+        Notify(turn != 0 ? "贴着边呢，转不动" : "到头啦，灯过不去了", Ui.StuckMessageSeconds);
     }
 
     // ---- Seeds ----------------------------------------------------------------------------------
@@ -1031,9 +1031,9 @@ public partial class ChamberGame : Node
                 }
                 _readyToStart = false;
                 _sowing = _game.SeedCount(_sowSpecies) > 0;
-                Notify($"已在 {Plot(cell)} 种下{PlantInfo.Name(_game, _sowSpecies)}。");
+                Notify($"{Plot(cell)} 种下了{PlantInfo.Name(_game, _sowSpecies)}！");
             }
-            else Refuse(_game.SeedCount(_sowSpecies) == 0 ? "没有可用种子。"
+            else Refuse(_game.SeedCount(_sowSpecies) == 0 ? "没有种子啦。"
                 : _game.Campaign.Get(_sowSpecies).OnColumn ? (_game.VineNeedsColumn(_sowSpecies) ? "菩提藤只能种在竹柱脚下。" : "只能种在有窜天竹的格子上。")
                 : "这里放不下。");
             // Sowing does not open a card each time; clicking a pit otherwise does.
@@ -1063,7 +1063,7 @@ public partial class ChamberGame : Node
         else if (_movingFrom < 0)
         {
             if (_game.IsPitEmpty(cell)) Refuse("先点要搬的植株或残骸。");
-            else if (!_game.CanRelocate(cell)) Refuse("窜天竹和竹柱搬不动。");
+            else if (!_game.CanRelocate(cell)) Refuse("窜天竹和竹柱扎了根，搬不动。");
             else
             {
                 _movingFrom = _game.AnchorOf(cell);
@@ -1081,36 +1081,36 @@ public partial class ChamberGame : Node
             else if (!_game.CanSwap(_movingFrom, cell)) Refuse(_game.IsReserved(_movingFrom) || _game.IsReserved(other) ? "标记格只能种窜天竹，不能换别的植株上去。" : "这两株换不了位置。");
             else if (_game.TrySwap(_movingFrom, cell))
             {
-                Notify($"{Plot(_movingFrom)} 和 {Plot(other)} 已交换位置，花了 {swapCost} 点。");
+                Notify($"{Plot(_movingFrom)} 和 {Plot(other)} 换好位置啦，花了 {swapCost} 点。");
                 _movingFrom = -1;
                 _shoveling = false;
             }
-            else Refuse($"奖励点不够，这次交换要 {swapCost} 点。");
+            else Refuse($"奖励点不够啦，这次交换要 {swapCost} 点。");
         }
         else if (!_game.CanRelocateTo(_movingFrom, cell)) Refuse("标记格只能种窜天竹。");
         else if (_game.TryRelocate(_movingFrom, cell))
         {
-            Notify($"已从 {Plot(_movingFrom)} 搬到 {Plot(cell)}，花了 {cost} 点。");
+            Notify($"从 {Plot(_movingFrom)} 搬到 {Plot(cell)} 啦，花了 {cost} 点。");
             _movingFrom = -1;
             _shoveling = false;
         }
-        else Refuse($"奖励点不够，这次搬家要 {cost} 点。");
+        else Refuse($"奖励点不够啦，这次搬家要 {cost} 点。");
     }
 
     private void Shovel(int cell)
     {
         if (_game.Relocating) { Move(cell); return; }
         // 12-09（Dagaz 2）：暂停时也能铲（以前在这里拦下）。
-        if (_game.IsPitEmpty(cell)) Refuse("这里没有可铲的东西。");
-        else if (_game.Slots[_game.AnchorOf(cell)] is { Column: true }) Refuse("竹柱铲不动。");
+        if (_game.IsPitEmpty(cell)) Refuse("这里没什么可铲的。");
+        else if (_game.Slots[_game.AnchorOf(cell)] is { Column: true }) Refuse("竹柱太硬，铲不动。");
         else if (_game.TryShovel(cell))
         {
-            Notify($"已铲除 {Plot(cell)}。");
+            Notify($"{Plot(cell)} 铲干净了。");
             // 12-09（豪猪 5：铲子用完仍然选中，容易误铲）：铲掉一株就放下铲子；没铲成（空格、竹柱、点数不够）仍拿着。
             // 搬家（第 7 天起）本来就是搬完一次、换完一次就放下（Move）。
             _shoveling = false;
         }
-        else Refuse($"奖励点不够，铲子要 {_game.Rules.ShovelCost} 点。");
+        else Refuse($"奖励点不够啦，铲子要 {_game.Rules.ShovelCost} 点。");
     }
 
     private void Harvest(int slot)
@@ -1137,7 +1137,7 @@ public partial class ChamberGame : Node
         _givingFrom = -1;
         if (target == from) { _messageTime = 0; return; }
         if (_game.TryGiveBud(from, target)) _pinned.Remove(from);
-        else Refuse("花苞只能送给植物。");
+        else Refuse("花苞只能送给植物哦。");
     }
 
     /// <summary>Tests only: give a bud from one slot to another, as the card button and a click would.</summary>
@@ -1508,7 +1508,7 @@ public partial class ChamberGame : Node
     {
         if (_masked && _showText != null) return ShowJournalText(_showText);   // 追加版: the false 实验日志 of day 7
         var level = _game.Level;
-        var lines = new List<string> { $"{_texts.JournalNameOn(level.Number)} · 第 {level.Number} 天{(level.Name != null ? "　" + level.Name : "")}", "" };
+        var lines = new List<string> { $"{_texts.JournalNameOn(level.Number)} · {level.Name ?? $"第 {level.Number} 天"}", "" };
         // 迭代 15: 星彤's order (文案定稿 0.7 第一节) — the log head first (目标、失败、时限、光照、新增种子、任务、
         // 雾气释放时间, then the day's own head lines from data/texts.json), the 批注 / 日记正文 last.
         var text = _texts.Day(level.Number);
@@ -1591,9 +1591,9 @@ public partial class ChamberGame : Node
         else if (_sowing) _hint.Text = _game.Campaign.Get(_sowSpecies).OnColumn ? "点竹柱，种在它的根部" : "点空坑播种";
         // 12-09: paused, the seeds and the shovel still work (their own lines above); with nothing in hand, say what pausing allows.
         else if (_paused) _hint.Text = "已暂停　可以播种、铲除、收割　空格 继续";
-        else if (_game.TurningActive) _hint.Text = "灯无法移动";
-        else if (_readyToStart) _hint.Text = _game.Level.LampControl ? "点种子，再点空坑播种" : "点「开始」　灯已经无法移动";
-        else _hint.Text = _game.Level.LampControl ? LampKeysLine : "灯无法移动　点阳光花将花苞送给植物";
+        else if (_game.TurningActive) _hint.Text = "灯动不了了";
+        else if (_readyToStart) _hint.Text = _game.Level.LampControl ? "点种子，再点空坑播种" : "点「开始」　灯已经动不了了";
+        else _hint.Text = _game.Level.LampControl ? LampKeysLine : "灯动不了了　点阳光花，把花苞送给植物";
         _frame.HintHalfWidth = ChamberStyle.Serif.GetStringSize(_hint.Text, HorizontalAlignment.Left, -1, ChamberStyle.BodySize).X * .5f;
     }
 
@@ -1665,7 +1665,7 @@ public partial class ChamberGame : Node
         _resultNote.Text = !won
             ? "重开会回到这一天开始时的样子"
             : _next.Visible
-                ? Days[day].ClearField ? "试验田将被清空，下一天正式开始实验" : "下一天保留植株，黑暗清零"
+                ? Days[day].ClearField ? "明天正式开始！" : "植物都留到明天，身上的黑暗清零"
                 : "重开会回到这一天开始时的样子";
         _retry.Text = "重开这一天";
         // As tall as its rows, in the middle of the screen.
@@ -1718,7 +1718,7 @@ public partial class ChamberGame : Node
                 (_fogDeathsToday > 0 ? $"，{_fogDeathsToday} 株死在雾里" : "")));
         }
         if (_wiltsToday > 0) rows.Add(("蔫过", $"{_wiltsToday} 次"));
-        if (rows.Count == 0) rows.Add(("这一天", "没有植株蔫，也没有死"));
+        if (rows.Count == 0) rows.Add(("这一天", "一株没蔫，一株没死"));
         // Seeds still in hand: by kind, so day 8's unsown 窜天竹 reads as clearly as day 4's pansies.
         var left = _game.Campaign.Species.Where(s => _game.SeedCount(s.Id) > 0)
             .Select(s => $"{PlantInfo.Name(_game, s.Id)} {_game.SeedCount(s.Id)} 颗").ToList();
@@ -1814,7 +1814,7 @@ public partial class ChamberGame : Node
                     _deathsToday.Add((e.Slot, e.Species ?? ""));
                     if (_fogOn) _fogDeathsToday++;
                     // 迭代 9: was `!_guided`, which hid it in every normal run; meant 「引导进行中不出」.
-                    if (_step < 0 && e.Slot >= 0 && e.Species != null) Notify($"{Plot(e.Slot)} 的{PlantInfo.Name(_game, e.Species)}死了。");
+                    if (_step < 0 && e.Slot >= 0 && e.Species != null) Notify($"{Plot(e.Slot)} 的{PlantInfo.Name(_game, e.Species)}死掉了......");
                     break;
                 case LevelEventKind.RemainsCleared: _sound.Play(Sfx.C6); break;
                 case LevelEventKind.SeedMade: _sound.Play(Sfx.D5); _sound.Play(Sfx.D6); break;
@@ -1822,18 +1822,18 @@ public partial class ChamberGame : Node
                     _sound.Play(Sfx.D9);
                     _sound.Play(Sfx.D6);   // the seeds land on the seed button
                     if (e.Species != null) _overlay.Harvested(e.Slot, e.Species, e.Value, SeedButtonTarget(), SeedButtonPop);
-                    Notify($"已收割 {Plot(e.Slot)}，得到 {e.Value} 颗{PlantInfo.Name(_game, e.Species!)}种子。");
+                    Notify($"{Plot(e.Slot)} 收割完毕！得到 {e.Value} 颗{PlantInfo.Name(_game, e.Species!)}种子。");
                     break;
                 case LevelEventKind.Shovelled: _sound.Play(Sfx.D8); break;
                 case LevelEventKind.BudMade: _sound.Play(Sfx.J1); break;
-                case LevelEventKind.BudGiven: _overlay.FlyBud(e.Value, e.Slot); _overlay.TookBud(e.Slot); _sound.Play(Sfx.J3); _sound.Play(Sfx.J4); Notify($"花苞送到了 {Plot(e.Slot)}。"); break;
+                case LevelEventKind.BudGiven: _overlay.FlyBud(e.Value, e.Slot); _overlay.TookBud(e.Slot); _sound.Play(Sfx.J3); _sound.Play(Sfx.J4); Notify($"花苞送到 {Plot(e.Slot)} 啦！"); break;
                 case LevelEventKind.NodeGrown: _sound.Play(Sfx.K2, Math.Min(1.3f, 1 + .03f * e.Value)); break;   // higher node, higher note
                 case LevelEventKind.PaneBroken:
                     _view.RecenterCamera();   // the sunlight lands somewhere on the field: show all of it
                     // 碎了，光才下来: the glass first, the sunlight 0.6 s later.
                     _sound.Play(Sfx.K3);
                     GetTree().CreateTimer(.6).Timeout += () => _sound.Play(Sfx.K4);
-                    Notify($"第 {e.Value} 块玻璃碎了，一束光洒落下来。");
+                    Notify($"第 {e.Value} 块玻璃碎了！一束光洒了下来。");
                     CutsceneOnBreak();   // 12-08: CG3 after the first pane's breaking, then the day goes on
                     break;
                 case LevelEventKind.VineClimbed:
@@ -1843,13 +1843,13 @@ public partial class ChamberGame : Node
                 case LevelEventKind.VineReachedLamp: break;   // L3 plays once, in the ending scene
                 case LevelEventKind.FogWarning:
                     _sound.Play(Sfx.G1);
-                    Notify($"迷雾就要从{VentName(e.Text)}出来了", 4);
+                    Notify($"小心，雾要从{VentName(e.Text)}出来了！", 4);
                     break;
                 case LevelEventKind.FogStarted: _fogOn = true; _sound.SetLoop(Sfx.G2, true); break;
                 case LevelEventKind.FogCleared: _fogOn = false; _sound.SetLoop(Sfx.G2, false); _sound.Play(Sfx.G3); break;
                 case LevelEventKind.LampStuck:
                     _sound.Play(Sfx.B3h);
-                    Notify("灯无法移动", Ui.StuckMessageSeconds);
+                    Notify("灯动不了了", Ui.StuckMessageSeconds);
                     break;
                 case LevelEventKind.Unblocked:
                     _sound.Play(Sfx.C6);
@@ -1925,7 +1925,7 @@ public partial class ChamberGame : Node
         _sound.Resume();
         _story.Play(new[]
         {
-            new StoryScene.Step(3.5, "实验成功。", new Color(0, 0, 0, .25f), Enter: () => _sound.Play(Sfx.H1)),
+            new StoryScene.Step(3.5, "实验成功！", new Color(0, 0, 0, .25f), Enter: () => _sound.Play(Sfx.H1)),
         }, () =>
         {
             _resultHeld = false;
@@ -2026,7 +2026,7 @@ public partial class ChamberGame : Node
     }
 
     /// <summary>迭代 8: the two lines after the ending (文案定稿 第四节).</summary>
-    public static readonly string[] EndingLines = { "植物日记 · 第 12 天\n灯不在原来的位置了。", "这之后，没有新的记录。" };
+    public static readonly string[] EndingLines = { "植物日记 · day12\n灯不在原来的位置了。", "这之后，没有新的记录。" };
 
     /// <summary>What the rules do not report: the lamp crossing a cell, the hovered pit while sowing.</summary>
     private void PlaySounds()

@@ -236,8 +236,8 @@ public partial class ChamberGame
         _overlay.SweepLight = true;
         _view.TitleFocus(TitleFieldShift);
         int day = _save.DayStart?.Day ?? _save.Day;
-        string? saved = day >= 1 && day <= Days.Length ? $"第 {day} 天　{Days[day - 1].Name}" : null;
-        string status = _save.Finished ? $"12 天均已度过。" : "";
+        string? saved = day >= 1 && day <= Days.Length ? Days[day - 1].Name ?? $"第 {day} 天" : null;
+        string status = _save.Finished ? $"12 天全都走完啦！" : "";
         _titleScreen.Setup(saved, status);
         _titleScreen.Visible = true;
         _titleScreen.FadeIn(fadeSeconds > 0 ? fadeSeconds : firstTime ? 2.5f : 1.5f);
@@ -332,12 +332,12 @@ public partial class ChamberGame
         int day = _game.Level.Number;
         bool canPause = CanPauseLooks;   // 追加版: the day-7 show's first parts still read as days 1–6
         string state = !canPause ? NoPauseLine
-            : _game.Status != LevelRunStatus.Playing ? "这一天已经结束。"
+            : _game.Status != LevelRunStatus.Playing ? "今天已经结束啦。"
             : _readyToStart ? "时间还没开始走。"
             : "已暂停。";
         bool vitalityGoal = _game.Level.Goal.All.Any(c => c.Type == Conditions.Vitality);
         string best = vitalityGoal && _save.Best.TryGetValue(day.ToString(), out int v) ? $"这一天最好　生机 {v}" : "";
-        _pauseMenu.Open($"{_texts.JournalNameOn(_masked ? _texts.LaterFromDay - 1 : day)} · 第 {day} 天", state, best);
+        _pauseMenu.Open($"{_texts.JournalNameOn(_masked ? _texts.LaterFromDay - 1 : day)} · {Days[day - 1].Name ?? $"第 {day} 天"}", state, best);
         if (canPause) _sound.SetPaused(true);
         _sound.Play(Sfx.F2);
     }
